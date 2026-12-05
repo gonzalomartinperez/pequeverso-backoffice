@@ -1,4 +1,5 @@
 import { es } from "#shared/i18n/es.ts";
+import { Heatmap } from "#shared/ui/charts/heatmap.tsx";
 import { Facts, Section, TableRegion, td, th } from "#shared/ui/sections.tsx";
 import type { AnalyticsReading } from "../application/ports.ts";
 import type { Selection } from "../domain/report.ts";
@@ -174,48 +175,23 @@ function ReportBody({ report }: { report: Report }) {
         {!report.grid.available ? (
           <p>{es.analytics.selectGrid}</p>
         ) : (
-          <>
-            <div aria-hidden="true" className="grid max-w-md grid-cols-8 gap-1">
-              {Array.from({ length: 64 }, (_, cell) => {
-                const x = cell % 8,
-                  y = Math.floor(cell / 8);
-                const row = report.grid.cells.find((row) => row.x === x && row.y === y);
-                return (
-                  <span
-                    key={`${x}:${y}`}
-                    className={`flex aspect-square items-center justify-center rounded text-small ${row ? "bg-chip text-ink" : "border border-line bg-surface-sunken text-muted"}`}
-                  >
-                    {row ? number(row.count) : es.common.dash}
-                  </span>
-                );
-              })}
-            </div>
-            <TableRegion label={es.analytics.gridTextAlternative}>
-              <table className="mt-4 w-full">
-                <caption className="p-3 text-left text-small">{es.analytics.gridCaption}</caption>
-                <thead>
-                  <tr>
-                    {[es.analytics.column, es.analytics.row, es.analytics.pointerClicks].map(
-                      (label) => (
-                        <th scope="col" key={label} className={th}>
-                          {label}
-                        </th>
-                      ),
-                    )}
-                  </tr>
-                </thead>
-                <tbody>
-                  {report.grid.cells.map((row) => (
-                    <tr key={`${row.x}:${row.y}`}>
-                      <td className={td}>{row.x}</td>
-                      <td className={td}>{row.y}</td>
-                      <td className={td}>{number(row.count)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </TableRegion>
-          </>
+          <Heatmap
+            id="click-grid"
+            label={es.analytics.clickGrid}
+            columns={8}
+            rows={8}
+            cells={report.grid.cells.map((cell) => ({
+              x: cell.x,
+              y: cell.y,
+              state: "value" as const,
+              value: cell.count,
+            }))}
+            twin={{
+              caption: es.analytics.gridCaption,
+              headLabel: es.analytics.gridCell,
+              valueLabel: es.analytics.pointerClicks,
+            }}
+          />
         )}
         <p className="mt-4 text-small text-copy">
           {es.analytics.gridCounts(

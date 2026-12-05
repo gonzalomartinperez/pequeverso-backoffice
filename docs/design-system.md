@@ -50,7 +50,7 @@ has them and there is no pre-paint script. `system` (the default) resolves in CS
 | `ring` | navy | turquoise | Focus outline (3 px, offset 2 px) |
 
 Automated axe scans pass on the backoffice pages in both themes ([verification.md](explanation/history/verification-2026-10.md));
-that is not a full contrast audit of every state. Chart series use `--chart-*` roles and never use coral.
+that is not a full contrast audit of every state. Chart marks use the `--sys-viz-*` series and status tokens (the `--chart-*` roles were removed in M5.7), always with a pattern and a glyph, and never use coral.
 
 ## Typography
 
@@ -93,9 +93,9 @@ custom size is registered in `src/shared/lib/cn.ts` so `tailwind-merge` does not
 | `BrandMark` | sizes 24/32/40/56 | Isotipo |
 
 Feature components: `Dashboard` (server component; availability, service, catalog, budget with a
-native `<meter>`, runs per window, daily table and Recharts trend from two days, recent runs),
-`DailyCharts` (client; no animation; SVG hidden from assistive technology because the table carries
-the data), `SignInPanel` (buttons disabled until hydrated), `InviteForm` (one-time link with copy
+native `<meter>`, runs per window, daily table and owned SVG column charts from two days, recent runs),
+`ColumnChart` and `Heatmap` (`src/shared/ui/charts`, server components, no client JavaScript; each has a
+"Ver como tabla" data twin, [ADR 0012](decisions/0012-owned-svg-charts.md)), `SignInPanel` (buttons disabled until hydrated), `InviteForm` (one-time link with copy
 feedback bound to that link and the secret warning), `ConfirmDialog` (kit `Dialog`; optional
 type-to-confirm of an e-mail; Escape cancels, focus returns to the trigger or, after success, to the
 section heading), `MemberRow` and `InvitationRow` (stack under 640 px of container width, so a long

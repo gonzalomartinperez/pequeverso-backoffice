@@ -44,7 +44,7 @@ test("real fixture API aggregates render accessible counts and filters @mobile",
     page.getByRole("heading", { name: "Actividad del sitio · prueba local" }),
   ).toBeVisible();
   await expect(page.getByText("Datos sintéticos.", { exact: false })).toBeVisible();
-  await expect(page.getByRole("table")).toHaveCount(3);
+  await expect(page.locator("table")).toHaveCount(3);
   await expect(page.getByRole("region", { name: "Eventos por grupo de país" })).toContainText("9");
   await expect(page.getByRole("region", { name: "Eventos por día" })).toContainText("2");
   await page.getByLabel("Página", { exact: true }).selectOption("/grafismo-fonetico/");

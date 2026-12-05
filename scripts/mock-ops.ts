@@ -1,6 +1,6 @@
 // Deterministic stand-in for the API's private ops endpoint (tests and local previews only).
 // Serves contracts/ops/summary.fixture.json — explicitly SYNTHETIC data — behind the same bearer
-// check as the API. Variants for tests: GET /__variant?name=single|missing|invalid|down|runs-rich|current|budget-over|budget-zero|catalog-stale|catalog-error|catalog-aged|catalog-elapsed.
+// check as the API. Variants for tests: GET /__variant?name=single|missing|invalid|down|runs-rich|current|budget-over|budget-zero|catalog-stale|catalog-error|catalog-aged|catalog-elapsed|gaps|long.
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
@@ -82,6 +82,23 @@ function payload(): unknown {
   if (variant === "catalog-aged") return withCatalog({ verified_at: hoursAgo(43) });
   if (variant === "budget-zero")
     return withBudget({ monthly_limit: "0.00", monthly_cutoff: "0.00" });
+  // A day the API did not report (third row dropped) and one day without estimated spend.
+  if (variant === "gaps") {
+    const daily = (fixture.daily as Record<string, unknown>[])
+      .filter((_, index) => index !== 2)
+      .map((row, index) => (index === 4 ? { ...row, estimated: null } : row));
+    return { ...fixture, daily };
+  }
+  // 45 consecutive days ending on the last fixture day, for label thinning.
+  if (variant === "long") {
+    const base = fixture.daily as Record<string, unknown>[];
+    const last = Date.parse(`${base.at(-1)?.day}T00:00:00Z`);
+    const daily = Array.from({ length: 45 }, (_, index) => ({
+      ...base[index % base.length],
+      day: new Date(last - (44 - index) * 86_400_000).toISOString().slice(0, 10),
+    }));
+    return { ...fixture, daily };
+  }
   if (variant === "single") {
     const daily = fixture.daily as unknown[];
     return {

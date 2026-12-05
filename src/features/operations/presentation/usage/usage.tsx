@@ -3,7 +3,7 @@ import * as f from "#shared/lib/format.ts";
 import { Badge } from "#shared/ui/badge.tsx";
 import { Section, TableRegion, td, th } from "#shared/ui/sections.tsx";
 import { hasTrend, type OpsSummary } from "../../domain/summary.ts";
-import { LazyDailyCharts } from "../daily-charts-lazy.tsx";
+import { CostChart, RunsChart } from "../daily-charts.tsx";
 import { projection } from "./budget-model.ts";
 
 export function Daily({ summary, now }: { summary: OpsSummary; now: Date }) {
@@ -27,17 +27,10 @@ export function Daily({ summary, now }: { summary: OpsSummary; now: Date }) {
             </p>
           ) : null}
           {hasTrend(rows) ? (
-            <LazyDailyCharts
-              rows={rows.map((row) => ({
-                day: f.day(row.day),
-                completed: row.completed,
-                failed: row.failed,
-                cancelled: row.cancelled,
-                interrupted: row.interrupted,
-                confirmed: row.confirmed == null ? null : Number(row.confirmed),
-                estimated: row.estimated == null ? null : Number(row.estimated),
-              }))}
-            />
+            <div className="grid min-w-0 grid-cols-1 gap-5">
+              <RunsChart id="daily-runs" rows={rows} />
+              <CostChart id="daily-cost" rows={rows} />
+            </div>
           ) : (
             <p className="text-small text-copy">{es.operations.daily.singleReading}</p>
           )}

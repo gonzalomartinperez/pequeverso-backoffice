@@ -209,6 +209,18 @@ export const es = {
       missing: (labels: string) => `Sin fecha: ${labels}.`,
     },
   },
+  charts: {
+    asTable: "Ver como tabla",
+    gapLegend: "Sin dato",
+    atLeast: (value: string) => `≥ ${value}`,
+    summary: (days: number, peak: string | null, missing: number) =>
+      `${days} ${days === 1 ? "día" : "días"}.${peak ? ` Máximo: ${peak}.` : ""}${
+        missing > 0 ? ` ${missing} sin dato (rayado, no es cero).` : ""
+      }`,
+    heatRange: (from: number, to: number) => `${from} a ${to}`,
+    heatWithheld: "Reservado: valor no publicado",
+    heatEmpty: "Sin registro visible",
+  },
   common: {
     siteTitle: "Backoffice · Asistente Pequeverso",
     siteDescription: "Operaciones privadas del asistente de Pequeverso.",
@@ -351,10 +363,8 @@ export const es = {
     clickGridDescription:
       "8 × 8 celdas de la sección; solo se muestran grupos de al menos 3 clics. Una celda ausente puede no tener eventos o estar retenida; no se representa como cero.",
     selectGrid: "Selecciona una página y una sección concretas para ver la cuadrícula.",
-    gridTextAlternative: "Alternativa de texto de la cuadrícula",
     gridCaption: "Solo celdas publicadas; coordenadas enteras de 0 a 7.",
-    column: "Columna",
-    row: "Fila",
+    gridCell: "Celda (columna, fila)",
     currentInterval: "Intervalo actual parcial.",
     pastInterval: "Intervalo calendario anterior.",
     noRecords: "Sin registros",
@@ -486,6 +496,8 @@ export const es = {
     },
     daily: {
       runsChart: "Ejecuciones por día",
+      runsTable: "Ejecuciones por resultado y día (UTC)",
+      costTable: "Costo por tipo y día (UTC)",
       costChart: "Costo por día (US$)",
       navLabel: "Actividad",
       title: "Actividad diaria",
@@ -688,9 +700,7 @@ export const es = {
     week: {
       title: "Últimos 7 días",
       description:
-        "Ejecuciones completadas y fallidas por día UTC. Un día ausente no cuenta como cero.",
-      asTable: "Ver como tabla",
-      tableCaption: "Ejecuciones completadas y fallidas por día (UTC)",
+        "Ejecuciones completadas, fallidas, canceladas e interrumpidas por día UTC. Un día ausente no cuenta como cero.",
       none: "Todavía no hay días con registros.",
     },
     outcomes: {

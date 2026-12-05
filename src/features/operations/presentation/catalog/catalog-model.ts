@@ -30,6 +30,11 @@ export function formatDuration(ms: number): string {
   );
 }
 
+/** Stale when the API says so or the verification window has elapsed (Catálogo and Resumen agree). */
+export function pricesStale(summary: OpsSummary, now: Date): boolean {
+  return catalogFreshness(summary, now) === "stale" || priceExpiry(summary, now).state === "stale";
+}
+
 /** Stale and failed sync are distinct states; a missing catalogue overrides the other two. */
 export function notices(summary: OpsSummary, now: Date): CatalogNotice[] {
   const c = summary.catalog;
@@ -45,7 +50,7 @@ export function notices(summary: OpsSummary, now: Date): CatalogNotice[] {
     ];
   const out: CatalogNotice[] = [];
   // One source of truth with the key line: stale when the API says so or the window has elapsed.
-  if (catalogFreshness(summary, now) === "stale" || priceExpiry(summary, now).state === "stale")
+  if (pricesStale(summary, now))
     out.push({
       id: "stale",
       tone: "notice",

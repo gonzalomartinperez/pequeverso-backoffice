@@ -2,7 +2,8 @@ import { es } from "#shared/i18n/es.ts";
 import * as f from "#shared/lib/format.ts";
 import type { TelemetryReading } from "../../application/ports.ts";
 import { priceExpiry } from "../../domain/metric.ts";
-import { budgetUse, catalogFreshness, type OpsSummary } from "../../domain/summary.ts";
+import { budgetUse, type OpsSummary } from "../../domain/summary.ts";
+import { pricesStale } from "../catalog/catalog-model.ts";
 import { window24 } from "./answer.ts";
 
 export type ReviewTone = "critical" | "warn" | "info";
@@ -28,8 +29,7 @@ function catalogItem(summary: OpsSummary, now: Date): ReviewItem | null {
   });
   if (summary.catalog.status === "missing")
     return text(es.resumen.review.catalogMissing, "critical");
-  if (catalogFreshness(summary, now) === "stale")
-    return text(es.resumen.review.catalogStale, "warn");
+  if (pricesStale(summary, now)) return text(es.resumen.review.catalogStale, "warn");
   const expiry = priceExpiry(summary, now);
   if (expiry.state !== "ok" || expiry.value.remainingMs >= EXPIRY_WINDOW_HOURS * 3_600_000)
     return null;
