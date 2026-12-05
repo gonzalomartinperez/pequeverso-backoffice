@@ -128,14 +128,6 @@
     0 1px 2px oklch(0.3175 0.1094 256.25 / 6%), 0 4px 12px oklch(0.3175 0.1094 256.25 / 6%);
   --shadow-md: 0 12px 32px oklch(0.3175 0.1094 256.25 / 12%);
   --shadow-purchase: 0 8px 20px oklch(0.5623 0.1722 28.49 / 22%);
-
-  /* Backoffice charts (status series; never coral, which stays commercial). */
-  --chart-completed: var(--pv-teal);
-  --chart-failed: var(--pv-navy);
-  --chart-cancelled: var(--pv-muted);
-  --chart-interrupted: oklch(0.72 0.15 75);
-  --chart-confirmed: var(--pv-navy);
-  --chart-estimated: oklch(0.72 0.15 75);
 }
 
 /* Dark: the storefront's night-sky bands, extended into a full theme for low-light reading. */
@@ -175,13 +167,6 @@
   --shadow-sm: 0 1px 2px oklch(0 0 0 / 30%);
   --shadow-md: 0 12px 32px oklch(0 0 0 / 40%);
   --shadow-purchase: 0 8px 20px oklch(0 0 0 / 35%);
-
-  --chart-completed: var(--pv-turquoise);
-  --chart-failed: oklch(0.78 0.09 256);
-  --chart-cancelled: oklch(1 0 0 / 55%);
-  --chart-interrupted: var(--pv-gold);
-  --chart-confirmed: var(--pv-turquoise);
-  --chart-estimated: var(--pv-gold);
 }
 
 /* Theme "system" (the default): the same dark roles when the system prefers dark. */
@@ -222,13 +207,6 @@
     --shadow-sm: 0 1px 2px oklch(0 0 0 / 30%);
     --shadow-md: 0 12px 32px oklch(0 0 0 / 40%);
     --shadow-purchase: 0 8px 20px oklch(0 0 0 / 35%);
-
-    --chart-completed: var(--pv-turquoise);
-    --chart-failed: oklch(0.78 0.09 256);
-    --chart-cancelled: oklch(1 0 0 / 55%);
-    --chart-interrupted: var(--pv-gold);
-    --chart-confirmed: var(--pv-turquoise);
-    --chart-estimated: var(--pv-gold);
   }
 }
 
@@ -485,5 +463,74 @@
 @media (prefers-reduced-motion: reduce) {
   [data-marker]::before {
     animation: none;
+  }
+}
+
+/*
+ * Owned charts (src/shared/ui/charts). The plot is a uniformly scaled SVG; the labels around it
+ * are HTML. Under forced colours hue is replaced by system colours, so every mark is redrawn in
+ * CanvasText and the pattern (hatch, dots, cross) plus the glyph carry the series.
+ */
+.chart-frame {
+  container-type: inline-size;
+}
+
+.chart-xlabel[data-skip] {
+  display: none;
+}
+
+@container (max-width: 30rem) {
+  .chart-xlabel[data-minor] {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .chart-plot,
+  .chart-key {
+    forced-color-adjust: none;
+  }
+
+  .chart-fill {
+    fill: CanvasText;
+  }
+
+  .chart-ink {
+    fill: Canvas;
+  }
+
+  .chart-gap {
+    fill: GrayText;
+  }
+
+  .chart-gap-edge {
+    stroke: GrayText;
+  }
+
+  .chart-bar {
+    stroke: Canvas;
+  }
+
+  .chart-glyph {
+    stroke: Canvas;
+  }
+
+  .chart-axis,
+  .chart-marker {
+    stroke: CanvasText;
+  }
+
+  .chart-grid {
+    stroke: GrayText;
+  }
+
+  .chart-heat {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+
+  .chart-heat-text {
+    fill: CanvasText;
+    stroke: Canvas;
   }
 }

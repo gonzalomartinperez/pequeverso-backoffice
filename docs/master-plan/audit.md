@@ -23,7 +23,7 @@ Subject: `gonzalomartinperez/pequeverso-backoffice` (public; default branch `mai
 | Clipped table | Dashboard daily table cut after "Interrumpidas" at 1440 px | `audit/screens/dashboard-1440-light.png` |
 | Lighthouse (n=1, desktop/mobile) | sign-in performance 0.98 / 0.78; dashboard 0.78 / **0.70**; accessibility 1.00; best practices 1.00; SEO 0.63 (noindex by design) | `audit/lighthouse-summary.json` |
 | Dashboard mobile | LCP 2.12 s, **TBT 2,966 ms**, CLS 0, bootup 3.77 s, total transfer 389 KB; sign-in mobile TBT 1,025 ms | `audit/lighthouse-summary.json` |
-| Chart library | Recharts 3.10.1, **391 KB** of client JavaScript | owner-reported measure; `package.json` |
+| Chart library | Recharts 3.10.1, **391 KB** raw / 111 KB gz of client JavaScript (measured by `check-bundle.ts`, 2026-11-14; removed in M5.7, [ADR 0012](../decisions/0012-owned-svg-charts.md)) | `quality/ratchets/bundle.json` history |
 | trivy config | app Dockerfile: 0 findings; postgres Dockerfile: DS-0026 LOW, no HEALTHCHECK | `audit/trivy-config.txt` |
 | OpenTelemetry | present: isolated manual provider, optional OTLP traces, private metrics endpoint with a distinct bearer | `src/server/observability.ts`, `docs/reference/observability.md` after move |
 | CI | 7 jobs in `quality.yml`, aggregate context "Required checks", SHA-pinned actions, `permissions: {}`, actionlint 1.7.12 and zizmor 1.30.1, gitleaks full history, PostgreSQL 18.6 service, image smoke, 3-engine browser suite | `.github/workflows/quality.yml` |

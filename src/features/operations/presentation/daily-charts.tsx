@@ -1,153 +1,63 @@
-"use client";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { es } from "#shared/i18n/es.ts";
+import * as f from "#shared/lib/format.ts";
+import { ChartTable } from "#shared/ui/charts/chart-table.tsx";
+import { ColumnChart } from "#shared/ui/charts/column-chart.tsx";
+import { twinRows } from "#shared/ui/charts/twin.ts";
+import type { DailyRow } from "../domain/summary.ts";
+import { COST_SERIES, costChartRows, RUN_SERIES, runChartRows } from "./overview/chart-rows.ts";
 
-export type ChartRow = {
-  day: string;
-  completed: number | null;
-  failed: number | null;
-  cancelled: number | null;
-  interrupted: number | null;
-  confirmed: number | null;
-  estimated: number | null;
-};
+const cents = new Intl.NumberFormat("es", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
-const axis = { stroke: "var(--muted)", fontSize: 12 };
-const tooltip = {
-  contentStyle: {
-    background: "var(--surface-raised)",
-    border: "1px solid var(--line)",
-    borderRadius: 12,
-    color: "var(--ink)",
-  },
-  cursor: { fill: "var(--line)" },
-};
-
-const legendStyle = { fontSize: 12 };
-/** Legend text in the reading colour: series colours (gold) are not legible as text. */
-const legendLabel = (value: string) => <span style={{ color: "var(--body)" }}>{value}</span>;
-
-/**
- * Daily trends (client only; Recharts). The table next to the charts carries the same data for
- * assistive technology, so the SVG is hidden from it and the keyboard layer is off. Missing
- * values stay gaps (null), they are not drawn as zero. No animation: values appear at once.
- */
-export function DailyCharts({ rows, runsOnly = false }: { rows: ChartRow[]; runsOnly?: boolean }) {
+/** Runs per day by outcome: owned server-rendered SVG, no client JavaScript. */
+export function RunsChart({
+  id,
+  rows,
+  valueLabels = false,
+}: {
+  id: string;
+  rows: readonly DailyRow[];
+  valueLabels?: boolean;
+}) {
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-5">
-      <figure className="m-0 min-w-0 rounded-md border border-line bg-surface p-3">
-        <figcaption className="mb-2 text-small font-extrabold text-ink">
-          {es.operations.daily.runsChart}
-        </figcaption>
-        <div aria-hidden="true" className="h-64 w-full" data-testid="chart-runs">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={rows}
-              accessibilityLayer={false}
-              margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
-            >
-              <CartesianGrid stroke="var(--line)" vertical={false} />
-              <XAxis
-                dataKey="day"
-                tick={axis}
-                tickLine={false}
-                axisLine={{ stroke: "var(--line-strong)" }}
-              />
-              <YAxis allowDecimals={false} tick={axis} tickLine={false} axisLine={false} />
-              <Tooltip {...tooltip} />
-              <Legend wrapperStyle={legendStyle} formatter={legendLabel} />
-              <Bar
-                dataKey="completed"
-                name={es.operations.runs.completed}
-                stackId="runs"
-                fill="var(--chart-completed)"
-                isAnimationActive={false}
-              />
-              <Bar
-                dataKey="failed"
-                name={es.operations.runs.failed}
-                stackId="runs"
-                fill="var(--chart-failed)"
-                isAnimationActive={false}
-              />
-              <Bar
-                dataKey="cancelled"
-                name={es.operations.runs.cancelled}
-                stackId="runs"
-                fill="var(--chart-cancelled)"
-                isAnimationActive={false}
-              />
-              <Bar
-                dataKey="interrupted"
-                name={es.operations.runs.interrupted}
-                stackId="runs"
-                fill="var(--chart-interrupted)"
-                isAnimationActive={false}
-              />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </figure>
-      {runsOnly ? null : (
-        <figure className="m-0 min-w-0 rounded-md border border-line bg-surface p-3">
-          <figcaption className="mb-2 text-small font-extrabold text-ink">
-            {es.operations.daily.costChart}
-          </figcaption>
-          <div aria-hidden="true" className="h-64 w-full" data-testid="chart-cost">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={rows}
-                accessibilityLayer={false}
-                margin={{ top: 8, right: 8, left: -4, bottom: 0 }}
-              >
-                <CartesianGrid stroke="var(--line)" vertical={false} />
-                <XAxis
-                  dataKey="day"
-                  tick={axis}
-                  tickLine={false}
-                  axisLine={{ stroke: "var(--line-strong)" }}
-                />
-                <YAxis
-                  tick={axis}
-                  tickLine={false}
-                  axisLine={false}
-                  tickFormatter={(v: number) => v.toFixed(2)}
-                />
-                <Tooltip
-                  {...tooltip}
-                  formatter={(value) =>
-                    typeof value === "number" ? `US$ ${value.toFixed(4)}` : String(value)
-                  }
-                />
-                <Legend wrapperStyle={legendStyle} formatter={legendLabel} />
-                <Bar
-                  dataKey="confirmed"
-                  name={es.operations.budget.confirmed}
-                  stackId="cost"
-                  fill="var(--chart-confirmed)"
-                  isAnimationActive={false}
-                />
-                <Bar
-                  dataKey="estimated"
-                  name={es.operations.budget.estimated}
-                  stackId="cost"
-                  fill="var(--chart-estimated)"
-                  isAnimationActive={false}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </figure>
-      )}
-    </div>
+    <ColumnChart
+      id={id}
+      testId="chart-runs"
+      title={es.operations.daily.runsChart}
+      series={RUN_SERIES}
+      rows={runChartRows(rows)}
+      integer
+      valueLabels={valueLabels}
+      format={(value) => f.count(value)}
+      twin={{ caption: es.operations.daily.runsTable, headLabel: es.operations.daily.dayUtc }}
+    />
+  );
+}
+
+/** Cost per day, confirmed and estimated stacked. */
+export function CostChart({ id, rows }: { id: string; rows: readonly DailyRow[] }) {
+  return (
+    <ColumnChart
+      id={id}
+      testId="chart-cost"
+      title={es.operations.daily.costChart}
+      series={COST_SERIES}
+      rows={costChartRows(rows)}
+      format={(value) => f.usd(String(value))}
+      tick={(value) => cents.format(value)}
+      twin={{ caption: es.operations.daily.costTable, headLabel: es.operations.daily.dayUtc }}
+    />
+  );
+}
+
+/** The twin alone, for a single daily reading that is too little for a trend chart. */
+export function RunsTable({ id, rows }: { id: string; rows: readonly DailyRow[] }) {
+  return (
+    <ChartTable
+      id={id}
+      caption={es.operations.daily.runsTable}
+      headLabel={es.operations.daily.dayUtc}
+      columns={RUN_SERIES.map((s) => s.label)}
+      rows={twinRows(runChartRows(rows), (value) => f.count(value), f.UNAVAILABLE)}
+    />
   );
 }

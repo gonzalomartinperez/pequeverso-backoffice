@@ -3,14 +3,20 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { parseOpsSummary } from "../../src/features/operations/adapters/validate.ts";
 import type { TelemetryReading } from "../../src/features/operations/application/ports.ts";
-import type { OpsSummary } from "../../src/features/operations/domain/summary.ts";
+import { catalogFreshness, type OpsSummary } from "../../src/features/operations/domain/summary.ts";
+import { pricesStale } from "../../src/features/operations/presentation/catalog/catalog-model.ts";
 import {
   answer,
   marginNote,
   sentenceText,
   stampLabel,
 } from "../../src/features/operations/presentation/overview/answer.ts";
-import { chartRows } from "../../src/features/operations/presentation/overview/chart-rows.ts";
+import {
+  costChartRows,
+  MAX_DAYS,
+  runChartRows,
+  withGaps,
+} from "../../src/features/operations/presentation/overview/chart-rows.ts";
 import { kpis } from "../../src/features/operations/presentation/overview/kpis.ts";
 import {
   proportion,
@@ -252,6 +258,18 @@ describe("review list", () => {
       reviewItems(stale, NO_TELEMETRY, now).find((i) => i.id === "catalog")?.text ?? "",
       /vencidos/,
     );
+    const elapsed = withSummary((s) => {
+      s.catalog.priceStatus = "verified";
+      s.catalog.verifiedAt = new Date(
+        now.getTime() - (s.catalog.priceMaxAgeHours ?? 168) * 3_600_000 - 1000,
+      );
+    });
+    assert.equal(catalogFreshness(elapsed, now), "fresh");
+    assert.equal(pricesStale(elapsed, now), true);
+    assert.match(
+      reviewItems(elapsed, NO_TELEMETRY, now).find((i) => i.id === "catalog")?.text ?? "",
+      /vencidos/,
+    );
     const missing = withSummary((s) => {
       s.catalog.status = "missing";
     });
@@ -352,12 +370,41 @@ describe("proportion", () => {
 });
 
 describe("chart rows", () => {
+  const day = (offset: number, patch: Partial<OpsSummary["daily"][number]> = {}) => ({
+    ...(summary.daily[0] as OpsSummary["daily"][number]),
+    day: `2026-10-${String(1 + offset).padStart(2, "0")}`,
+    ...patch,
+  });
+
   it("keeps null as a gap and converts money to numbers", () => {
-    const [row] = chartRows([
-      { ...summary.daily[0], completed: null, confirmed: null, estimated: "0.5" } as never,
+    const [run] = runChartRows([day(0, { completed: null })]);
+    assert.equal(run?.values[0], null);
+    const [cost] = costChartRows([day(0, { confirmed: null, estimated: "0.5" })]);
+    assert.deepEqual(cost?.values, [null, 0.5]);
+  });
+
+  it("turns a calendar day without a record into an all-null row, never zeros", () => {
+    const rows = runChartRows([day(0), day(3)]);
+    assert.deepEqual(
+      rows.map((row) => row.key),
+      ["2026-10-01", "2026-10-02", "2026-10-03", "2026-10-04"],
+    );
+    assert.deepEqual(rows[1]?.values, [null, null, null, null]);
+    assert.deepEqual(rows[2]?.values, [null, null, null, null]);
+  });
+
+  it("orders the days and keeps only the latest 45", () => {
+    assert.deepEqual(
+      withGaps([day(1), day(0)]).map((row) => row.day),
+      ["2026-10-01", "2026-10-02"],
+    );
+    assert.deepEqual(withGaps([]), []);
+    const long = withGaps([
+      { ...day(0), day: "2026-08-01" },
+      { ...day(0), day: "2026-10-01" },
     ]);
-    assert.equal(row?.completed, null);
-    assert.equal(row?.confirmed, null);
-    assert.equal(row?.estimated, 0.5);
+    assert.equal(long.length, MAX_DAYS);
+    assert.equal(long.at(-1)?.day, "2026-10-01");
+    assert.equal(long[0]?.day, "2026-08-18");
   });
 });
