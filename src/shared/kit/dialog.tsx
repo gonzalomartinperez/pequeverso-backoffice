@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
 import { cn } from "#shared/lib/cn.ts";
 
 /**
@@ -16,6 +16,7 @@ export function Dialog({
   closeLabel,
   side,
   className,
+  initialFocus,
   children,
 }: {
   open: boolean;
@@ -25,6 +26,8 @@ export function Dialog({
   side?: "right" | "bottom";
   /** Merged last: a sheet that needs another width passes a max-w class. */
   className?: string;
+  /** Control that takes focus on open instead of the first focusable one (a search field). */
+  initialFocus?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -34,14 +37,17 @@ export function Dialog({
     const node = ref.current;
     if (!node) return;
     syncing.current = true;
-    if (open && !node.open) node.showModal();
+    if (open && !node.open) {
+      node.showModal();
+      initialFocus?.current?.focus();
+    }
     if (!open && node.open) node.close();
     syncing.current = false;
     // Unmounting while open must still release the top layer and return focus to the opener.
     return () => {
       if (node.open) node.close();
     };
-  }, [open]);
+  }, [open, initialFocus]);
   return (
     <dialog
       ref={ref}

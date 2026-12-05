@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "kitHash": "dcc61f62774b09e9a7b0d6df35deab1024f452f78201ad73cbf78f9717d5ae37",
+  "kitHash": "109025d21e0113610e6d5839961ca7381e46a674fb09e39e96541dc3653bdb83",
   "files": [
     {
       "path": "src/shared/kit/button.tsx",
@@ -8,7 +8,15 @@
     },
     {
       "path": "src/shared/kit/dialog.tsx",
-      "sha256": "0a6478c8ecf0cb9d5f810a5dd32bccb59f7593b27d733a49bdb9d23e3f07a4ec"
+      "sha256": "5259938191bccff5a5f841d225be9b284c34e2633c7a9ab7a1f99531254ea0d7"
+    },
+    {
+      "path": "src/shared/kit/dialog.tsx",
+      "sha256": "5259938191bccff5a5f841d225be9b284c34e2633c7a9ab7a1f99531254ea0d7"
+    },
+    {
+      "path": "src/shared/kit/dialog.tsx",
+      "sha256": "5259938191bccff5a5f841d225be9b284c34e2633c7a9ab7a1f99531254ea0d7"
     },
     {
       "path": "src/shared/kit/field.tsx",

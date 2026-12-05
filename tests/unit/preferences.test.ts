@@ -51,6 +51,7 @@ describe("interface preferences", () => {
         density: "comfortable",
         timeZone: "America/Argentina/Buenos_Aires",
         nav: "expanded",
+        keys: "on",
       },
     );
     const jar: Record<string, string> = {
@@ -58,10 +59,11 @@ describe("interface preferences", () => {
       pv_density: "<script>",
       pv_tz: "UTC",
       pv_nav: "rail",
+      pv_keys: "off",
     };
     assert.deepEqual(
       readPreferences((name) => jar[name]),
-      { theme: "dark", density: "comfortable", timeZone: "UTC", nav: "rail" },
+      { theme: "dark", density: "comfortable", timeZone: "UTC", nav: "rail", keys: "off" },
     );
   });
 
@@ -88,6 +90,15 @@ describe("decidePreference", () => {
       /^pv_theme=dark; Path=\/; Max-Age=31536000; HttpOnly; SameSite=Lax; Secure$/,
     );
     assert.doesNotMatch(decidePreference({ ...ok, secure: false }).setCookie ?? "", /Secure/);
+  });
+
+  it("stores the single-key shortcuts choice and refuses other values", () => {
+    const off = decidePreference({ ...ok, body: { name: "keys", value: "off" } });
+    assert.equal(off.status, 204);
+    assert.match(off.setCookie ?? "", /^pv_keys=off; Path=\/;/);
+    assert.equal(decidePreference({ ...ok, body: { name: "keys", value: "on" } }).status, 204);
+    assert.equal(decidePreference({ ...ok, body: { name: "keys", value: "maybe" } }).status, 400);
+    assert.equal(decidePreference({ ...ok, body: { name: "keys", value: true } }).status, 400);
   });
 
   it("refuses a missing or foreign origin first, then a non-JSON body, then bad names and values", () => {
