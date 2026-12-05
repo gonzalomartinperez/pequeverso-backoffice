@@ -9,7 +9,7 @@ RUN apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 update \
         libpcre2-8-0=10.46-1~deb13u3 \
         libperl5.40=5.40.1-6+deb13u1 perl=5.40.1-6+deb13u1 \
         perl-base=5.40.1-6+deb13u1 perl-modules-5.40=5.40.1-6+deb13u1 \
-        libssl3t64=3.5.7-1~deb13u3 openssl=3.5.7-1~deb13u3 \
+        libssl3t64=3.5.10-1~deb13u1 openssl=3.5.10-1~deb13u1 \
         tzdata=2026f-0+deb13u1 \
         apt=3.0.4 libapt-pkg7.0=3.0.4 \
         zlib1g=1:1.3.dfsg+really1.3.1-1+deb13u1 \
