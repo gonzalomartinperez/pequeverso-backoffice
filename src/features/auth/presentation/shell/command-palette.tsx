@@ -41,6 +41,7 @@ export function PaletteTrigger({
     <KitButton
       ref={triggerRef}
       variant="secondary"
+      className="px-2.5 sm:px-4"
       onClick={onOpen}
       aria-keyshortcuts={PALETTE_KEYSHORTCUTS}
     >

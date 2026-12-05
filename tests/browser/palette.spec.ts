@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { axe, OWNER_STATE, openPanel, prepare, VIEWER_STATE } from "./support.ts";
+import { axe, OWNER_STATE, prepare, VIEWER_STATE } from "./support.ts";
 
 // M5.2 PR 2: command palette (native dialog + owned combobox) and the global shortcut model.
 // The key sequence and matcher are covered by unit tests; this proves them in real browsers.
@@ -16,19 +16,22 @@ test.beforeEach(async ({ page }) => {
   await prepare(page);
 });
 
-/** Presses `key` until `target` shows: a press before hydration finds no listener yet. */
-/** Hydration is done once the palette key works: later single-key presses are not lost. */
+/** The shortcut hook sets this attribute once its listener is attached: no key is lost before it. */
 async function hydrated(page: Page) {
-  await pressUntil(page, "/", palette(page));
-  await page.keyboard.press("Escape");
-  await expect(palette(page)).toBeHidden();
+  await expect(page.locator("html")).toHaveAttribute("data-shortcuts-ready", "true");
 }
 
+/** Opens a /panel page and waits until the shortcut listener is attached. */
+async function openReady(page: Page, path = "/panel") {
+  await page.goto(path);
+  await expect(page).toHaveURL(new RegExp(`${path}$`));
+  await hydrated(page);
+}
+
+/** Presses `key` (the page is ready: see `openReady`) and waits for `target`. */
 async function pressUntil(page: Page, key: string, target: ReturnType<typeof palette>) {
-  await expect(async () => {
-    if (!(await target.isVisible())) await page.keyboard.press(key);
-    await expect(target).toBeVisible({ timeout: 500 });
-  }).toPass();
+  await page.keyboard.press(key);
+  await expect(target).toBeVisible();
 }
 
 const setCookie = (page: Page, name: string, value: string) =>
@@ -37,7 +40,7 @@ const setCookie = (page: Page, name: string, value: string) =>
 test("Ctrl/Cmd+K opens the palette with focus in the combobox; filter, arrows and Enter navigate", async ({
   page,
 }) => {
-  await openPanel(page);
+  await openReady(page);
   await pressUntil(page, "ControlOrMeta+k", palette(page));
   const input = combobox(page);
   await expect(input).toBeFocused();
@@ -70,7 +73,7 @@ test("Ctrl/Cmd+K opens the palette with focus in the combobox; filter, arrows an
 });
 
 test("the palette ignores accents and says so when nothing matches", async ({ page }) => {
-  await openPanel(page);
+  await openReady(page);
   await pressUntil(page, "ControlOrMeta+k", palette(page));
   await combobox(page).fill("catalogo");
   await expect(page.getByRole("option").first()).toHaveText(/Catálogo/);
@@ -83,7 +86,7 @@ test("the palette ignores accents and says so when nothing matches", async ({ pa
 test("/ opens it; Escape closes and returns focus to the trigger; Ctrl+K toggles", async ({
   page,
 }) => {
-  await openPanel(page);
+  await openReady(page);
   await pressUntil(page, "/", palette(page));
   await expect(combobox(page)).toHaveValue("");
   await page.keyboard.press("Escape");
@@ -97,7 +100,7 @@ test("/ opens it; Escape closes and returns focus to the trigger; Ctrl+K toggles
 });
 
 test("an action runs from the palette: dark theme applies at once", async ({ page }) => {
-  await openPanel(page);
+  await openReady(page);
   await pressUntil(page, "/", palette(page));
   await combobox(page).fill("oscuro");
   await page.keyboard.press("Enter");
@@ -109,7 +112,7 @@ test("single keys: g then e navigates; t, d and [ change theme, density and the 
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await openPanel(page);
+  await openReady(page);
   const nav = page.getByRole("navigation", { name: "Principal" });
   await hydrated(page);
   await page.keyboard.press("t");
@@ -127,13 +130,13 @@ test("single keys: g then e navigates; t, d and [ change theme, density and the 
   await page.keyboard.press("r");
   await expect(page).toHaveURL(/\/panel$/);
   await page.keyboard.press("r");
-  await expect(page.getByRole("status").filter({ hasText: "Datos actualizados" })).toHaveCount(1);
+  await expect(page.getByText("Datos actualizados", { exact: true })).toHaveCount(1);
 });
 
 test("shortcuts stay quiet while typing in the palette and while a menu is open", async ({
   page,
 }) => {
-  await openPanel(page);
+  await openReady(page);
   await pressUntil(page, "/", palette(page));
   await combobox(page).pressSequentially("tdr?[g");
   await expect(combobox(page)).toHaveValue("tdr?[g");
@@ -156,7 +159,7 @@ test("shortcuts stay quiet while typing in the palette and while a menu is open"
 });
 
 test("? opens the single help dialog with every shortcut; Escape closes it", async ({ page }) => {
-  await openPanel(page);
+  await openReady(page);
   await pressUntil(page, "?", help(page));
   const list = help(page).getByRole("list", { name: "Atajos" });
   await expect(list.getByRole("listitem")).toHaveCount(13);
@@ -172,7 +175,7 @@ test("? opens the single help dialog with every shortcut; Escape closes it", asy
 test("single-key shortcuts can be turned off from the user menu and back on in the help", async ({
   page,
 }) => {
-  await openPanel(page);
+  await openReady(page);
   await hydrated(page);
   await page.getByRole("button", { name: /Menú de usuario/ }).click();
   const group = page.getByRole("group", { name: "Atajos de una tecla" });
@@ -201,7 +204,7 @@ test("single-key shortcuts can be turned off from the user menu and back on in t
 });
 
 test("the help is also reachable from the palette", async ({ page }) => {
-  await openPanel(page);
+  await openReady(page);
   await pressUntil(page, "/", palette(page));
   await combobox(page).fill("atajos");
   await page.keyboard.press("Enter");
@@ -213,7 +216,7 @@ for (const theme of ["light", "dark"] as const)
   test(`axe: the open palette and the help have no violations, ${theme}`, async ({ page }) => {
     await setCookie(page, "pv_theme", theme);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await openPanel(page);
+    await openReady(page);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await pressUntil(page, "/", palette(page));
     await axe(page);
@@ -228,8 +231,7 @@ test.describe("viewer", () => {
   test.use({ storageState: VIEWER_STATE });
 
   test("never sees Accesos in the palette, the help or as a shortcut", async ({ page }) => {
-    await page.goto("/panel/consumo");
-    await expect(page).toHaveURL(/\/panel\/consumo$/);
+    await openReady(page, "/panel/consumo");
     await pressUntil(page, "/", palette(page));
     await expect(page.getByRole("option")).toHaveCount(13);
     await expect(page.getByRole("option", { name: /Accesos/ })).toHaveCount(0);
@@ -251,7 +253,7 @@ test.describe("viewer", () => {
 });
 
 test("@mobile the palette opens from its trigger button and navigates", async ({ page }) => {
-  await openPanel(page);
+  await openReady(page);
   await expect(trigger(page)).toBeVisible();
   await expect(async () => {
     await trigger(page).click();

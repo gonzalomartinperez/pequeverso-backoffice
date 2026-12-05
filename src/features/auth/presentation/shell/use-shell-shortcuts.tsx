@@ -52,6 +52,12 @@ export function useShellShortcuts({
       if (result.action) run(result.action);
     };
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    // Observable readiness: browser tests wait for it instead of guessing when hydration ends.
+    const root = document.documentElement;
+    root.dataset.shortcutsReady = "true";
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      delete root.dataset.shortcutsReady;
+    };
   }, []);
 }

@@ -133,7 +133,7 @@ export function AppShell({
           </div>
         </div>
         <div className="min-w-0 flex-1">
-          <header className="shell-gutter sticky top-(--shell-strip) z-10 flex min-h-(--shell-topbar) items-center gap-3 border-b border-sys-line bg-sys-surface">
+          <header className="shell-gutter sticky top-(--shell-strip) z-10 flex min-h-(--shell-topbar) flex-wrap items-center gap-x-3 gap-y-1 border-b border-sys-line bg-sys-surface">
             <IconButton
               variant="ghost"
               label={es.shell.openMenu}
@@ -142,11 +142,12 @@ export function AppShell({
             >
               <MenuIcon aria-hidden="true" />
             </IconButton>
-            <span className="min-w-0 sm:hidden">{brand}</span>
+            {/* basis-0: the brand yields first; at extreme text zoom the controls wrap to a second row. */}
+            <span className="min-w-0 flex-1 basis-0 sm:hidden">{brand}</span>
             <div className="hidden min-w-0 sm:block">
               <Breadcrumbs pathname={pathname} />
             </div>
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ml-auto flex shrink-0 items-center gap-2">
               {failed ? (
                 <span role="alert" className="text-label text-sys-critical-fg">
                   {es.shell.preferenceFailed}
@@ -172,7 +173,8 @@ export function AppShell({
           </main>
         </div>
       </div>
-      <p role="status" className="sr-only">
+      {/* Not role="status": the page keeps one named status region per view (specs address it). */}
+      <p aria-live="polite" aria-atomic="true" className="sr-only">
         {announcement}
       </p>
       <CommandPalette
