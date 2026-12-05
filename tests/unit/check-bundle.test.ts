@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { describe, it, mock } from "node:test";
 import { gzipSync } from "node:zlib";
 import {
+  evaluateBundle,
   findViolations,
   main,
   measureBundle,
@@ -103,11 +104,11 @@ describe("check-bundle", () => {
     }
   });
 
-  it("fails safe in warn mode and fails only with --enforce", () => {
+  it("fails closed: a missing build or ratchet is an error, never a pass", () => {
     const quiet = mock.method(console, "log", () => {});
     try {
-      assert.equal(main(["--dist", "/nonexistent-dist"]), 0);
-      assert.equal(main(["--dist", "/nonexistent-dist", "--enforce"]), 1);
+      assert.equal(main(["--dist", "/nonexistent-dist"]), 1);
+      assert.equal(main(["--dist", "/nonexistent-dist", "--ratchet", "/nonexistent.json"]), 1);
     } finally {
       quiet.mock.restore();
     }
@@ -139,10 +140,63 @@ describe("check-bundle", () => {
       const regressed = findViolations(report, {
         baseline: { routes: { "/a": 1 }, fontsBytes: 1, rechartsGzBytes: 1 },
       });
-      assert.equal(regressed.length, 3);
+      // /a regressed, fonts, recharts; "/" and "/b" have no baseline.
+      assert.equal(regressed.filter((m) => m.includes("regressed")).length, 3);
+      assert.equal(regressed.filter((m) => m.includes("no baseline")).length, 2);
       assert.match(
         renderMarkdown(report, messages),
         /Recharts chunk\(s\): static\/chunks\/charts\.js/,
+      );
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("enforces a partial measurement, the tolerance and documented unmet budgets", () => {
+    const { dist, publicDir, cleanup } = fixture();
+    try {
+      const report = measureBundle(dist, publicDir);
+      const sizes = Object.fromEntries(report.routes.map((r) => [r.route, r.gzBytes]));
+      const exact = {
+        baseline: { routes: sizes, fontsBytes: report.fonts.bytes, rechartsGzBytes: 1e9 },
+      };
+      assert.deepEqual(evaluateBundle(report, exact), { violations: [], unmet: [] });
+      // One byte over the baseline fails with no tolerance and passes inside one.
+      const lower = {
+        ...exact,
+        baseline: { ...exact.baseline, routes: { ...sizes, "/a": (sizes["/a"] ?? 0) - 1 } },
+      };
+      assert.equal(evaluateBundle(report, lower).violations.length, 1);
+      assert.deepEqual(
+        evaluateBundle(report, { ...lower, regressionToleranceBytes: 1 }).violations,
+        [],
+      );
+      // A baselined route the build no longer contains is a partial measurement.
+      const missing = { baseline: { routes: { ...sizes, "/gone": 1 } } };
+      assert.match(
+        evaluateBundle(report, missing).violations.join("\n"),
+        /\/gone: baselined route is missing/,
+      );
+      // A route over budget fails unless it is a documented unmet route; it still cannot grow.
+      const budget = { budgets: { routeFirstLoadGzBytes: 100 }, ...exact };
+      const over = report.routes.filter((r) => r.gzBytes > 100).length;
+      assert.ok(over >= 2);
+      assert.equal(evaluateBundle(report, budget).violations.length, over);
+      const accepted = evaluateBundle(report, {
+        ...budget,
+        budgetUnmet: { routes: ["/", "/a", "/b"] },
+      });
+      assert.deepEqual(accepted.violations, []);
+      assert.equal(accepted.unmet.length, over);
+      assert.match(accepted.unmet[0] ?? "", /documented unmet target/);
+      const grown = {
+        ...budget,
+        budgetUnmet: { routes: ["/", "/a", "/b"] },
+        baseline: { ...exact.baseline, routes: { ...sizes, "/b": 1 } },
+      };
+      assert.match(
+        evaluateBundle(report, grown).violations.join("\n"),
+        /\/b: first-load JS .* regressed/,
       );
     } finally {
       cleanup();

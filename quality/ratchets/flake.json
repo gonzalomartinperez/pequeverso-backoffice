@@ -1,0 +1,4 @@
+{
+  "$comment": "Flaky tests (passed only on retry) in the Playwright JSON reports of the latest green develop browser and kit runs, counted by scripts/scorecard.ts (--flake). PW_FAIL_ON_FLAKY=1 fails any flaky pass on every pull request and push, so the ceiling is 0. This is the per-run count; the 30-day flake window of the 95-point criterion is calendar-gated and is not claimed here.",
+  "count": 0
+}
