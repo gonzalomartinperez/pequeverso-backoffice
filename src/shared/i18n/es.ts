@@ -93,6 +93,7 @@ export const es = {
     brand: "Pequeverso",
     actionFailed: "No se pudo completar. Recarga la página y vuelve a intentarlo.",
     cancel: "Cancelar",
+    close: "Cerrar",
     processing: "Procesando…",
     yes: "Sí",
     no: "No",
@@ -116,15 +117,32 @@ export const es = {
     activeSessions: "Sesiones activas",
     membershipStart: "Alta",
     actions: "Acciones",
-    configuredOwner: "Propietario configurado",
     removeAccess: "Quitar acceso",
     removeTitle: "¿Quitar el acceso?",
-    removeDescription:
-      "Se cierran sus sesiones de inmediato. Para volver a entrar necesitará una invitación nueva.",
+    removeConsequence: (email: string, sessions: number) =>
+      `${email} saldrá de ${sessions === 1 ? "su sesión" : `sus ${sessions} sesiones`} y no podrá volver sin una invitación nueva.`,
+    typeToConfirm: (email: string) => `Escribe ${email} para confirmar`,
+    blocks: {
+      self: "No puedes quitar tu propio acceso.",
+      configuredOwner: "Es el propietario configurado: su acceso no se quita desde aquí.",
+      lastOwner: "Es la última persona propietaria: no se puede quitar.",
+    },
+    sessionsCount: (count: number) =>
+      count === 1 ? "1 sesión activa" : `${count} sesiones activas`,
+    joinedOn: (when: string) => `Alta: ${when}`,
+    memberList: "Cuentas",
+    membersHint: "Cada cuenta entró con un e-mail verificado por su proveedor.",
     invitations: "Invitaciones",
+    invitationsHint:
+      "Una invitación abierta por e-mail; un enlace sirve una sola vez y no se vuelve a mostrar.",
     noInvitations: "Todavía no creaste invitaciones.",
-    status: "Estado",
-    expires: "Vence",
+    invitationList: "Lista de invitaciones",
+    expiresIn: (hours: number) => (hours < 1 ? "Caduca en menos de 1 h" : `Caduca en ${hours} h`),
+    endedOn: {
+      expired: (when: string) => `Venció el ${when}`,
+      accepted: (when: string) => `Aceptada el ${when}`,
+      revoked: (when: string) => `Revocada el ${when}`,
+    },
     revoke: "Revocar",
     revokeTitle: "¿Revocar la invitación?",
     revokeDescription: "El enlace deja de servir de inmediato.",
@@ -297,7 +315,6 @@ export const es = {
     viewerInline: "lectura",
     skipToContent: "Saltar al contenido",
     name: "Backoffice",
-    status: "Estado",
     account: "Cuenta",
   },
   invitation: {
@@ -305,12 +322,14 @@ export const es = {
     viewerOption: "Lectura (viewer)",
     ownerOption: "Propietario (owner)",
     create: "Crear invitación",
-    createdPrefix: "Invitación para",
     copied: "Copiado",
     copyLink: "Copiar enlace",
     copyFailed: "No se pudo copiar; selecciona el enlace y cópialo a mano.",
-    createdDetails: (role: string, expiresAt: string) =>
-      `(${role}). Vence el ${expiresAt} UTC y sirve una sola vez. Este enlace no se vuelve a mostrar: envíalo por un canal privado.`,
+    expiryHint: (hours: number) => `Caduca en ${hours} h y sirve una sola vez.`,
+    createdStatus: (email: string) =>
+      `Invitación creada para ${email}. Copia el enlace ahora: no se vuelve a mostrar.`,
+    secretWarning:
+      "Este enlace es un secreto: quien lo tenga puede entrar con ese e-mail. Envíalo solo por un canal privado.",
   },
   format: {
     ageUnderMinute: "hace menos de 1 min",

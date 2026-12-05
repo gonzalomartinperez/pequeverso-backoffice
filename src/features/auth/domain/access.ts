@@ -89,3 +89,23 @@ const INVITATION_TOKEN = /^[A-Za-z0-9_-]{43}$/;
 export function isInvitationToken(value: unknown): value is string {
   return typeof value === "string" && INVITATION_TOKEN.test(value);
 }
+
+export type RemovalBlock = "self" | "configured_owner" | "last_owner";
+
+/**
+ * Why an account cannot be removed, or null when it can. Shared by the use case (which enforces it)
+ * and the access screen (which shows the reason inline instead of a button that would be refused).
+ */
+export function removalBlock(
+  target: { id: string; email: string; role: Role },
+  actorId: string,
+  ownerEmail: string | null,
+  members: readonly { role: Role }[],
+): RemovalBlock | null {
+  if (target.id === actorId) return "self";
+  const owner = normalizeEmail(ownerEmail);
+  if (owner !== null && normalizeEmail(target.email) === owner) return "configured_owner";
+  if (target.role === "owner" && members.filter((member) => member.role === "owner").length <= 1)
+    return "last_owner";
+  return null;
+}
