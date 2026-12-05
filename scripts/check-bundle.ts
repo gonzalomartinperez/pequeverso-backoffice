@@ -1,9 +1,12 @@
 // Per-route first-load JavaScript, fonts and the Recharts client chunk, read from a Next 16 build.
 //
-//   node scripts/check-bundle.ts [--dist .next] [--public public] [--json out.json] [--enforce]
+//   node scripts/check-bundle.ts [--dist .next] [--public public] [--json out.json]
 //
-// Warn mode by default: budget overruns and regressions against quality/ratchets/bundle.json are
-// printed (as GitHub annotations in CI) and the exit code stays 0. `--enforce` makes them fail.
+// Enforced: a regression against the CI-recorded baseline in quality/ratchets/bundle.json, a route
+// over budget that is not a documented `budgetUnmet` route, a baselined route missing from the build
+// (a partial measurement) and a route without a baseline all fail with exit 1. Routes in
+// `budgetUnmet` are over the rubric budget on purpose (owner decision pending); they are printed as
+// notices and may not grow past their baseline. Any error (missing build, odd manifest) fails too.
 //
 // Spike result (Next 16.4.4, `next build --webpack`): there is no app-build-manifest.json and no
 // diagnostics/route-bundle-stats.json. The per-route chunk list lives in
@@ -33,8 +36,13 @@ export type BundleReport = {
 };
 export type BundleRatchet = {
   budgets?: { routeFirstLoadGzBytes?: number; fontsBytes?: number };
+  /** Routes allowed over `budgets.routeFirstLoadGzBytes` until the budget decision is made. */
+  budgetUnmet?: { routes?: string[] };
+  /** Bytes a route may exceed its baseline by before failing (build noise, never a feature). */
+  regressionToleranceBytes?: number;
   baseline?: { routes?: Record<string, number>; fontsBytes?: number; rechartsGzBytes?: number };
 };
+export type BundleVerdict = { violations: string[]; unmet: string[] };
 
 function size(file: string, cache: Map<string, ChunkSize>, rel: string): ChunkSize {
   const hit = cache.get(rel);
@@ -151,34 +159,62 @@ export function measureBundle(dist: string, publicDir: string): BundleReport {
   };
 }
 
-/** Every budget overrun and every regression against the ratchet baseline, as plain sentences. */
-export function findViolations(report: BundleReport, ratchet: BundleRatchet = {}): string[] {
+/** Failures and documented unmet-budget notices, as plain sentences. */
+export function evaluateBundle(report: BundleReport, ratchet: BundleRatchet = {}): BundleVerdict {
   const routeBudget = ratchet.budgets?.routeFirstLoadGzBytes ?? ROUTE_BUDGET_GZ_BYTES;
   const fontBudget = ratchet.budgets?.fontsBytes ?? FONT_BUDGET_BYTES;
-  const out: string[] = [];
+  const tolerance = ratchet.regressionToleranceBytes ?? 0;
+  const unmetRoutes = new Set(ratchet.budgetUnmet?.routes ?? []);
+  const baselines = ratchet.baseline?.routes;
+  const violations: string[] = [];
+  const unmet: string[] = [];
   for (const route of report.routes) {
-    if (route.gzBytes > routeBudget)
-      out.push(`${route.route}: first-load JS ${route.gzBytes} B gz exceeds budget ${routeBudget}`);
-    const baseline = ratchet.baseline?.routes?.[route.route];
-    if (baseline !== undefined && route.gzBytes > baseline)
-      out.push(`${route.route}: first-load JS ${route.gzBytes} B gz regressed from ${baseline}`);
+    if (route.gzBytes > routeBudget) {
+      const sentence = `${route.route}: first-load JS ${route.gzBytes} B gz exceeds budget ${routeBudget}`;
+      if (unmetRoutes.has(route.route)) unmet.push(`${sentence} (documented unmet target)`);
+      else violations.push(sentence);
+    }
+    const baseline = baselines?.[route.route];
+    if (baseline !== undefined && route.gzBytes > baseline + tolerance)
+      violations.push(
+        `${route.route}: first-load JS ${route.gzBytes} B gz regressed from ${baseline}` +
+          (tolerance ? ` (tolerance ${tolerance} B)` : ""),
+      );
+    if (baselines && baseline === undefined)
+      violations.push(
+        `${route.route}: no baseline in quality/ratchets/bundle.json (record the CI-measured ${route.gzBytes} B gz)`,
+      );
   }
+  const measured = new Set(report.routes.map((r) => r.route));
+  for (const route of Object.keys(baselines ?? {}))
+    if (!measured.has(route))
+      violations.push(`${route}: baselined route is missing from the build (partial measurement)`);
   if (report.fonts.bytes > fontBudget)
-    out.push(`fonts: ${report.fonts.bytes} B exceeds budget ${fontBudget}`);
+    violations.push(`fonts: ${report.fonts.bytes} B exceeds budget ${fontBudget}`);
   const fontBaseline = ratchet.baseline?.fontsBytes;
   if (fontBaseline !== undefined && report.fonts.bytes > fontBaseline)
-    out.push(`fonts: ${report.fonts.bytes} B regressed from ${fontBaseline}`);
+    violations.push(`fonts: ${report.fonts.bytes} B regressed from ${fontBaseline}`);
   const rechartsBaseline = ratchet.baseline?.rechartsGzBytes;
   if (rechartsBaseline !== undefined && report.recharts.gzBytes > rechartsBaseline)
-    out.push(`recharts chunk: ${report.recharts.gzBytes} B gz regressed from ${rechartsBaseline}`);
-  return out;
+    violations.push(
+      `recharts chunk: ${report.recharts.gzBytes} B gz regressed from ${rechartsBaseline}`,
+    );
+  return { violations, unmet };
 }
+
+/** Every budget overrun and regression that fails the gate. */
+export const findViolations = (report: BundleReport, ratchet: BundleRatchet = {}): string[] =>
+  evaluateBundle(report, ratchet).violations;
 
 const kb = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`;
 
-export function renderMarkdown(report: BundleReport, violations: string[]): string {
+export function renderMarkdown(
+  report: BundleReport,
+  violations: string[],
+  unmet: string[] = [],
+): string {
   const lines = [
-    "### Bundle size (warn mode)",
+    "### Bundle size (enforced)",
     "",
     "| Route | Chunks | First-load JS gz | Raw |",
     "| --- | ---: | ---: | ---: |",
@@ -190,7 +226,14 @@ export function renderMarkdown(report: BundleReport, violations: string[]): stri
       `${report.recharts.chunks.map((c) => c.path).join(", ") || "none"}, ` +
       `${kb(report.recharts.rawBytes)} raw, ${kb(report.recharts.gzBytes)} gz.`,
     "",
-    violations.length ? violations.map((v) => `- ${v}`).join("\n") : "No budget overruns.",
+    violations.length ? violations.map((v) => `- FAIL ${v}`).join("\n") : "No violations.",
+    ...(unmet.length
+      ? [
+          "",
+          "Documented unmet targets (owner budget decision pending):",
+          ...unmet.map((u) => `- ${u}`),
+        ]
+      : []),
   ];
   return lines.join("\n");
 }
@@ -202,27 +245,23 @@ function run(argv: string[]): number {
   };
   const dist = flag("--dist") ?? ".next";
   const ratchetPath = flag("--ratchet") ?? "quality/ratchets/bundle.json";
-  let ratchet: BundleRatchet = {};
-  try {
-    ratchet = JSON.parse(readFileSync(ratchetPath, "utf8"));
-  } catch {
-    console.warn(`No ratchet file at ${ratchetPath}; using the default budgets.`);
-  }
+  const ratchet: BundleRatchet = JSON.parse(readFileSync(ratchetPath, "utf8"));
   const report = measureBundle(dist, flag("--public") ?? "public");
-  const violations = findViolations(report, ratchet);
-  const markdown = renderMarkdown(report, violations);
+  const { violations, unmet } = evaluateBundle(report, ratchet);
+  const markdown = renderMarkdown(report, violations, unmet);
   console.log(markdown);
   const jsonPath = flag("--json");
   if (jsonPath) writeFileSync(jsonPath, `${JSON.stringify(report, null, 2)}\n`);
   if (process.env.GITHUB_STEP_SUMMARY)
     writeFileSync(process.env.GITHUB_STEP_SUMMARY, `${markdown}\n`, { flag: "a" });
-  const enforce = argv.includes("--enforce");
-  for (const violation of violations)
-    console.log(process.env.GITHUB_ACTIONS ? `::warning title=bundle::${violation}` : violation);
-  return enforce && violations.length ? 1 : 0;
+  const annotate = (level: string, message: string) =>
+    console.log(process.env.GITHUB_ACTIONS ? `::${level} title=bundle::${message}` : message);
+  for (const violation of violations) annotate("error", violation);
+  for (const note of unmet) annotate("notice", note);
+  return violations.length ? 1 : 0;
 }
 
-/** Warn mode is fail-safe: an unexpected error (missing build, odd manifest) warns and exits 0. */
+/** Enforced: an unexpected error (missing ratchet, missing build, odd manifest) fails the gate. */
 export function main(argv: string[]): number {
   try {
     return run(argv);
@@ -230,10 +269,10 @@ export function main(argv: string[]): number {
     const message = error instanceof Error ? error.message : String(error);
     console.log(
       process.env.GITHUB_ACTIONS
-        ? `::warning title=bundle::check-bundle failed: ${message}`
+        ? `::error title=bundle::check-bundle failed: ${message}`
         : `check-bundle failed: ${message}`,
     );
-    return argv.includes("--enforce") ? 1 : 0;
+    return 1;
   }
 }
 
