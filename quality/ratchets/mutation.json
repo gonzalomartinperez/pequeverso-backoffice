@@ -9,6 +9,8 @@
   "files": {
     "src/features/auth/application/access.ts": 87,
     "src/features/auth/domain/access.ts": 84,
+    "src/features/auth/application/account.ts": 92,
+    "src/features/auth/domain/audit.ts": 93,
     "src/features/analytics/adapters/validate.ts": 78,
     "src/features/operations/adapters/telemetry-validate.ts": 77,
     "src/features/operations/adapters/validate.ts": 63,
