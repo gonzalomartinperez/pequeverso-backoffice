@@ -24,6 +24,9 @@ for (const theme of ["light", "dark"]) {
     ).toBeVisible();
     // The shell stays: navigation is one click away.
     await expect(await primaryNav(page)).toBeVisible();
+    // Below 1024 px the navigation is a modal drawer: close it before using the page.
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await axe(page);
     await page.getByRole("link", { name: "Volver al resumen" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Resumen" })).toBeVisible();
