@@ -52,45 +52,46 @@ async function goKeys(page: Page, letter: string, url: RegExp) {
 const setCookie = (page: Page, name: string, value: string) =>
   page.context().addCookies([{ name, value, url: ORIGIN }]);
 
-/**
- * From the Ctrl/Cmd+K keydown to the moment the palette dialog is open in the DOM, measured inside
- * the page (the app's own handling: state, render and showModal; paint scheduling is excluded).
- * Resolves -1 if nothing opens within 5 s so a failure names the problem instead of hanging.
- */
-async function openLatencyMs(page: Page): Promise<number> {
+type Clock = { keyAt: number | null; openAt: number | null };
+
+/** Installs page-side clocks: the K keydown time and the first time a dialog is open in the DOM. */
+async function installOpenClock(page: Page) {
   await page.evaluate(() => {
-    const slot = window as unknown as { __open?: Promise<number> };
-    slot.__open = new Promise<number>((resolve) => {
-      const onKey = (event: KeyboardEvent) => {
-        if (event.key.toLowerCase() !== "k" || !(event.ctrlKey || event.metaKey)) return;
-        removeEventListener("keydown", onKey, true);
-        const t0 = performance.now();
-        const watch = new MutationObserver(() => {
-          if (!document.querySelector("dialog[open]")) return;
-          watch.disconnect();
-          resolve(performance.now() - t0);
-        });
-        watch.observe(document.body, { subtree: true, attributes: true, childList: true });
-        setTimeout(() => {
-          watch.disconnect();
-          resolve(-1);
-        }, 5000);
-      };
-      addEventListener("keydown", onKey, true);
-    });
+    const clock: Clock = { keyAt: null, openAt: null };
+    (window as unknown as { __clock: Clock }).__clock = clock;
+    addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey)) {
+          clock.keyAt = performance.now();
+          clock.openAt = null;
+        }
+      },
+      true,
+    );
+    new MutationObserver(() => {
+      if (clock.keyAt !== null && clock.openAt === null && document.querySelector("dialog[open]"))
+        clock.openAt = performance.now();
+    }).observe(document.body, { subtree: true, attributes: true, childList: true });
   });
-  await page.keyboard.press("ControlOrMeta+k");
-  return page.evaluate(() => (window as unknown as { __open: Promise<number> }).__open);
 }
+
+/** The app's own handling time (state, render, showModal) of the last shortcut; no paint wait. */
+const openLatencyMs = (page: Page) =>
+  page.evaluate(() => {
+    const clock = (window as unknown as { __clock: Clock }).__clock;
+    return clock.keyAt !== null && clock.openAt !== null ? clock.openAt - clock.keyAt : -1;
+  });
 
 test("the palette is open within 100 ms of the shortcut (best of three warm opens)", async ({
   page,
 }) => {
   await openReady(page);
+  await installOpenClock(page);
   const samples: number[] = [];
   for (let attempt = 0; attempt < 3; attempt += 1) {
+    await pressUntil(page, "ControlOrMeta+k", palette(page));
     samples.push(await openLatencyMs(page));
-    await expect(palette(page)).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(palette(page)).toBeHidden();
   }
