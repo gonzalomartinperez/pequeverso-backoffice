@@ -59,6 +59,8 @@ export async function axe(page: Page) {
   // a transient empty <title> then). A page whose title never appears still fails here.
   await page.waitForLoadState("load");
   await expect(page).toHaveTitle(/\S/);
+  // A colour transition still running (a theme just switched) would be read half-way by axe.
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
