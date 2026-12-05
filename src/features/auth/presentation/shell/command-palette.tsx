@@ -8,7 +8,12 @@ import { Input } from "#shared/kit/field.tsx";
 import { Kbd } from "#shared/kit/kbd.tsx";
 import { cn } from "#shared/lib/cn.ts";
 import { type Command, comboStep, filterCommands, groupCommands } from "./command-model.ts";
-import { type CommandAction, PALETTE_KEYSHORTCUTS, paletteHint } from "./shortcut-model.ts";
+import {
+  type CommandAction,
+  isComposing,
+  PALETTE_KEYSHORTCUTS,
+  paletteHint,
+} from "./shortcut-model.ts";
 
 const subscribe = () => () => {};
 /** Platform hint for the trigger: the server and the first client render say Ctrl, so hydration matches. */
@@ -105,7 +110,11 @@ function PaletteBody({
   const flat = sections.flatMap((section) => section.items);
   const current = Math.min(active, flat.length - 1);
   const optionId = (index: number) => `${id}-option-${index}`;
+  // Only a keyboard move scrolls: a hover must not make the list jump under the pointer.
+  const byKeyboard = useRef(false);
   useEffect(() => {
+    if (!byKeyboard.current) return;
+    byKeyboard.current = false;
     document.getElementById(`${id}-option-${current}`)?.scrollIntoView({ block: "nearest" });
   }, [id, current]);
   let offset = 0;
@@ -128,11 +137,16 @@ function PaletteBody({
           setActive(0);
         }}
         onKeyDown={(event) => {
-          const step = event.nativeEvent.isComposing ? null : comboStep(event.key, current, flat);
+          const step = isComposing({ ...event, ...event.nativeEvent })
+            ? null
+            : comboStep(event.key, current, flat);
           if (!step) return;
           event.preventDefault();
           if (step.type === "run") onRun(step.command.action);
-          else setActive(step.index);
+          else {
+            byKeyboard.current = true;
+            setActive(step.index);
+          }
         }}
       />
       <p
@@ -197,15 +211,19 @@ function PaletteOption({
 }) {
   return (
     // The combobox input keeps focus and owns the keyboard (aria-activedescendant): options are
-    // pointer targets, activated on the up-event (WCAG 2.5.2) and never in the tab order.
+    // pointer targets (a click needs press and release on the same option, WCAG 2.5.2) and never in
+    // the tab order; the key handler only covers a programmatic focus.
     <div
       id={id}
       role="option"
       tabIndex={-1}
       aria-selected={selected}
       onMouseMove={onHover}
-      onPointerUp={(event) => {
-        if (event.button === 0) onRun(command.action);
+      // Keeping the press from moving focus leaves the caret in the input.
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => onRun(command.action)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") onRun(command.action);
       }}
       className={cn(
         "flex min-h-[var(--sys-density-control)] cursor-pointer items-center justify-between gap-3 rounded-control px-3 text-compact pointer-coarse:min-h-11",

@@ -12,6 +12,8 @@ export const PREFERENCES = {
     fallback: "America/Argentina/Buenos_Aires",
   },
   nav: { cookie: "pv_nav", values: ["expanded", "rail"], fallback: "expanded" },
+  /** Single-key shortcuts (WCAG 2.1.4): on by default; off leaves only Ctrl/Cmd+K. */
+  keys: { cookie: "pv_keys", values: ["on", "off"], fallback: "on" },
 } as const;
 
 export type PreferenceName = keyof typeof PREFERENCES;
@@ -43,6 +45,7 @@ export function readPreferences(get: (cookie: string) => string | undefined): Pr
     density: read("density"),
     timeZone: read("timeZone"),
     nav: read("nav"),
+    keys: read("keys"),
   };
 }
 

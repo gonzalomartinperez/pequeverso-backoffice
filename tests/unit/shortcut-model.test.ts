@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   goDestination,
   handleKey,
+  isComposing,
   isTypingTarget,
   type KeyContext,
   type KeyEventLike,
@@ -15,7 +16,13 @@ import {
   shortcutsFor,
 } from "../../src/features/auth/presentation/shell/shortcut-model.ts";
 
-const base: KeyContext = { owner: true, typing: false, modalOpen: false, paletteOpen: false };
+const base: KeyContext = {
+  owner: true,
+  singleKeys: true,
+  typing: false,
+  modalOpen: false,
+  paletteOpen: false,
+};
 const press = (key: string, extra: Partial<KeyEventLike> = {}): KeyEventLike => ({
   key,
   ctrlKey: false,
@@ -86,6 +93,45 @@ describe("single keys", () => {
   it("leaves a pending prefix alone when only a modifier key is pressed", () => {
     const pending = { at: 900 };
     assert.deepEqual(run("Shift", { shiftKey: true }, {}, pending).pending, pending);
+  });
+});
+
+describe("single-key preference and input methods", () => {
+  it("with single keys off only Ctrl/Cmd+K is honoured", () => {
+    for (const key of ["t", "d", "r", "[", "/", "g"]) {
+      const result = run(key, {}, { singleKeys: false });
+      assert.equal(result.action, null, key);
+      assert.equal(result.pending, null, key);
+    }
+    assert.equal(run("?", { shiftKey: true }, { singleKeys: false }).action, null);
+    assert.deepEqual(run("k", { ctrlKey: true }, { singleKeys: false }).action, {
+      type: "palette",
+    });
+    assert.equal(run("e", {}, { singleKeys: false }, { at: 1000 }, 1100).action, null);
+  });
+
+  it("AltGraph types a character: `[` still works (Windows reports Ctrl+Alt with it)", () => {
+    const altGraph = {
+      ctrlKey: true,
+      altKey: true,
+      getModifierState: (name: string) => name === "AltGraph",
+    };
+    assert.deepEqual(run("[", altGraph).action, { type: "rail" });
+    assert.deepEqual(run("[", { altKey: true, getModifierState: () => true }).action, {
+      type: "rail",
+    });
+    // A real Alt (no AltGraph) is still a modifier.
+    assert.equal(run("[", { altKey: true, getModifierState: () => false }).action, null);
+    // AltGr+K is a character, not the palette shortcut.
+    assert.equal(run("k", altGraph).action, null);
+  });
+
+  it("keyCode 229 and Process mean an IME is composing", () => {
+    assert.equal(run("t", { keyCode: 229 }).action, null);
+    assert.equal(isComposing({ key: "a", keyCode: 229 }), true);
+    assert.equal(isComposing({ key: "Process" }), true);
+    assert.equal(isComposing({ key: "a", isComposing: true }), true);
+    assert.equal(isComposing({ key: "a", keyCode: 65 }), false);
   });
 });
 

@@ -1,7 +1,7 @@
 "use client";
 import { Menu as MenuIcon, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { es } from "#shared/i18n/es.ts";
 import { IconButton } from "#shared/kit/button.tsx";
 import { Dialog } from "#shared/kit/dialog.tsx";
@@ -9,14 +9,12 @@ import { cn } from "#shared/lib/cn.ts";
 import type { Preferences } from "#shared/lib/preferences.ts";
 import { BrandMark } from "#shared/ui/brand-mark.tsx";
 import { Breadcrumbs } from "./breadcrumbs.tsx";
-import { commandsFor } from "./command-model.ts";
 import { CommandPalette, PaletteTrigger } from "./command-palette.tsx";
 import type { Choose } from "./preference-client.ts";
-import { type CommandAction, nextDensity, nextTheme } from "./shortcut-model.ts";
 import { ShortcutsHelp } from "./shortcuts-help.tsx";
 import { SidebarNav } from "./sidebar-nav.tsx";
 import { useSetPreference } from "./use-preference.tsx";
-import { useShellShortcuts } from "./use-shell-shortcuts.tsx";
+import { useShellActions } from "./use-shell-actions.tsx";
 import { UserMenu } from "./user-menu.tsx";
 
 /**
@@ -49,6 +47,7 @@ export function AppShell({
     density: preferences.density,
   });
   const [drawer, setDrawer] = useState(false);
+  const [keys, setKeys] = useState(preferences.keys);
   const { set, failed } = useSetPreference();
   // biome-ignore lint/correctness/useExhaustiveDependencies: the drawer closes whenever the route changes
   useEffect(() => setDrawer(false), [pathname]);
@@ -71,59 +70,28 @@ export function AppShell({
       },
     });
   };
-  const [paletteOpen, setPaletteOpen] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const [refreshing, startRefresh] = useTransition();
-  const [announcement, setAnnouncement] = useState("");
-  // `refreshing` stays true until the refreshed route has rendered: only then say it is done.
-  useEffect(() => {
-    if (!refreshing)
-      setAnnouncement((now) => (now === es.shell.refreshing ? es.shell.refreshed : now));
-  }, [refreshing]);
-  const commands = useMemo(() => commandsFor(owner), [owner]);
-  const run = (action: CommandAction) => {
-    switch (action.type) {
-      case "palette":
-        setHelpOpen(false);
-        setPaletteOpen((now) => !now);
-        break;
-      case "help":
-        setPaletteOpen(false);
-        setHelpOpen(true);
-        break;
-      case "go":
-        setPaletteOpen(false);
-        router.push(action.href);
-        break;
-      case "rail":
-        setPaletteOpen(false);
-        // Below 1024 px there is no rail: the same key opens the drawer instead.
-        if (window.matchMedia("(min-width: 64rem)").matches) toggleRail();
-        else setDrawer(true);
-        break;
-      case "theme":
-        choose("theme", nextTheme(choices.theme));
-        break;
-      case "density":
-        choose("density", nextDensity(choices.density));
-        break;
-      case "setTheme":
-        setPaletteOpen(false);
-        choose("theme", action.value);
-        break;
-      case "setDensity":
-        setPaletteOpen(false);
-        choose("density", action.value);
-        break;
-      case "refresh":
-        setPaletteOpen(false);
-        setAnnouncement(es.shell.refreshing);
-        startRefresh(() => router.refresh());
-        break;
-    }
+  const chooseKeys = (value: Preferences["keys"]) => {
+    const before = keys;
+    setKeys(value);
+    set("keys", value, { onFail: () => setKeys(before) });
   };
-  useShellShortcuts({ owner, paletteOpen, run });
+  const {
+    paletteOpen,
+    setPaletteOpen,
+    helpOpen,
+    setHelpOpen,
+    announcement,
+    commands,
+    run,
+    trigger,
+  } = useShellActions({
+    owner,
+    singleKeys: keys === "on",
+    choices,
+    choose,
+    toggleRail,
+    openDrawer: () => setDrawer(true),
+  });
   const brand = (
     <span className="flex min-w-0 items-center gap-2.5">
       <BrandMark size={32} />
@@ -188,8 +156,9 @@ export function AppShell({
               <UserMenu
                 email={email}
                 owner={owner}
-                preferences={choices}
+                preferences={{ ...choices, keys }}
                 choose={choose}
+                chooseKeys={chooseKeys}
                 onAccount={() => router.push("/panel/cuenta")}
               />
             </div>
@@ -213,7 +182,13 @@ export function AppShell({
         onRun={run}
         triggerRef={trigger}
       />
-      <ShortcutsHelp open={helpOpen} onClose={() => setHelpOpen(false)} owner={owner} />
+      <ShortcutsHelp
+        open={helpOpen}
+        onClose={() => setHelpOpen(false)}
+        owner={owner}
+        singleKeys={keys === "on"}
+        onSingleKeys={(on) => chooseKeys(on ? "on" : "off")}
+      />
       <Dialog
         open={drawer}
         onClose={() => setDrawer(false)}

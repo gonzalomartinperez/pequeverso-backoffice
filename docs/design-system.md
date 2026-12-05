@@ -129,12 +129,12 @@ the `.tsx` files only render and wire. Strings live in `es.shell` (`palette`, `c
   the trigger when `/` opened it from the page body) around an owned ARIA 1.2 combobox: the input
   keeps focus (`role="combobox"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`), the
   list is a `listbox` of `option`s in two labelled groups (Ir a, Acciones), a polite status says the
-  result count or "Sin resultados". Arrows wrap, Enter runs, a click runs. The body mounts on open,
+  result count or "Sin resultados". Arrows wrap, Enter runs, a click runs (the press does not take focus from the input, and only a keyboard move scrolls the list). The body mounts on open,
   so each opening starts empty. Matching ignores case and accents; every word must match; a prefix
-  ranks above a word start, a substring, an alias and letters in order. No animation of its own.
+  ranks above a word start, a substring, an alias and three or more letters in order. No animation of its own.
 - **Registry:** destinations come from the sidebar's role filter (Accesos never exists for a viewer);
-  actions are theme (3), density (2), expand or collapse the sidebar, refresh (`router.refresh()`, announced
-  politely as "Actualizando datos…" then "Datos actualizados") and the shortcuts list. Seams, not
+  actions are theme (3), density (2), expand or collapse the sidebar, refresh (`router.refresh()`; "Datos actualizados" is announced politely when the route has
+  rendered and clears after 4 s) and the shortcuts list. Seams, not
   built because the data is not available to the shell without a new endpoint: copy the build version
   (it renders only in the server footer slot) and find a run by id prefix (the runs list belongs to
   Ejecuciones). Conversation content is never searched.
@@ -143,8 +143,14 @@ the `.tsx` files only render and wire. Strings live in `es.shell` (`palette`, `c
   (below 1024 px, where there is no rail, it opens the drawer); `t` cycles the theme; `d` flips the
   density; `r` refreshes; `?` opens the help dialog. A wrong second key cancels the sequence.
   Single keys are off while typing in an input, textarea, select or contenteditable, with
-  Ctrl, Cmd or Alt held, during IME composition, on key repeat, and while any dialog or menu is open;
-  only `Ctrl/Cmd+K` works while typing (it toggles the palette, and yields to any other dialog).
+  Ctrl, Cmd or Alt held (AltGraph does not count: `[` is AltGr+key on Spanish layouts), during IME
+  composition (`isComposing`, `Process` and Safari's keyCode 229), on key repeat, and while any dialog
+  or menu is open; only `Ctrl/Cmd+K` works while typing (it toggles the palette, and yields to any
+  other dialog). A key press that another handler already prevented also drops a pending `g`.
+- **Turning single keys off (WCAG 2.1.4):** the preference "Atajos de una tecla" (cookie `pv_keys`,
+  `on` by default, same closed table and `POST /panel/preferences` as theme and density) is a radio
+  group in the user menu and a switch in the help dialog. Off leaves only `Ctrl/Cmd+K`; the help is then
+  reached through the palette.
 - **WCAG:** 2.1.4 each shortcut has a visible control (sidebar links, rail button, user menu for
   theme and density, palette trigger, and the palette's own commands for refresh and help); 3.2.6 the
   only help entry is the one "Atajos de teclado" dialog, reached by `?` or the palette; 2.5.3 the trigger's

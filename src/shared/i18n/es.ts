@@ -244,12 +244,12 @@ export const es = {
     userMenuLabel: (role: string) => `Cuenta, ${role}`,
     theme: { light: "Tema claro", dark: "Tema oscuro", system: "Tema del sistema" },
     density: { comfortable: "Densidad cómoda", compact: "Densidad compacta" },
-    groups: { theme: "Tema", density: "Densidad" },
+    groups: { theme: "Tema", density: "Densidad", keys: "Atajos de una tecla" },
+    keys: { on: "Activados", off: "Desactivados" },
     unknownPage: "Página no disponible",
     account: "Cuenta",
     signOut: "Salir",
     preferenceFailed: "No se pudo guardar la preferencia.",
-    refreshing: "Actualizando datos…",
     refreshed: "Datos actualizados",
     palette: {
       trigger: "Buscar",
@@ -272,7 +272,9 @@ export const es = {
     shortcuts: {
       title: "Atajos de teclado",
       close: "Cerrar los atajos",
-      intro: "Los atajos de una tecla no funcionan mientras escribes ni con un diálogo abierto.",
+      intro:
+        "Los atajos de una tecla no funcionan mientras escribes ni con un diálogo abierto. Ctrl/⌘ K funciona siempre.",
+      singleKeys: "Atajos de una tecla",
       list: "Atajos",
       mod: "Ctrl/⌘",
       next: "luego",

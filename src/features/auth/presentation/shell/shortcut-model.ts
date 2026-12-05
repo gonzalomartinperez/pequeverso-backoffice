@@ -31,6 +31,10 @@ export type KeyEventLike = {
   shiftKey: boolean;
   repeat?: boolean;
   isComposing?: boolean;
+  /** Safari reports 229 for keys that belong to an IME composition. */
+  keyCode?: number;
+  /** AltGraph types characters on many layouts (`[` is AltGr+8 or AltGr+` in Spanish ones). */
+  getModifierState?: (key: string) => boolean;
 };
 
 export type KeyContext = {
@@ -39,6 +43,8 @@ export type KeyContext = {
   typing: boolean;
   /** Any dialog or menu is open. */
   modalOpen: boolean;
+  /** Single-key shortcuts are switched on (the "Atajos de una tecla" preference). */
+  singleKeys: boolean;
   /** The command palette is the open dialog (Ctrl/Cmd+K then closes it). */
   paletteOpen: boolean;
 };
@@ -121,16 +127,25 @@ function sequenceKey(pending: Pending, key: string, owner: boolean, now: number)
   return key === "g" ? null : idle(null);
 }
 
-const isModified = (event: KeyEventLike) => event.ctrlKey || event.metaKey || event.altKey;
+const isAltGraph = (event: KeyEventLike) => Boolean(event.getModifierState?.("AltGraph"));
+
+/** True while an IME composes: Enter and letters then belong to the input method. */
+export const isComposing = (event: Pick<KeyEventLike, "isComposing" | "key" | "keyCode">) =>
+  Boolean(event.isComposing) || event.key === "Process" || event.keyCode === 229;
+
+/** A held Ctrl, Cmd or Alt; AltGraph (Windows reports it as Ctrl+Alt) is just typing a character. */
+const isModified = (event: KeyEventLike) =>
+  !isAltGraph(event) && (event.ctrlKey || event.metaKey || event.altKey);
 
 function isCommandK(event: KeyEventLike): boolean {
-  const command = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey;
+  const command =
+    (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && !isAltGraph(event);
   return command && event.key.toLowerCase() === "k";
 }
 
 /** Text focus, an open dialog or menu, or a held modifier: a plain key is not a shortcut then. */
 const isBlocked = (event: KeyEventLike, context: KeyContext) =>
-  context.typing || context.modalOpen || isModified(event);
+  !context.singleKeys || context.typing || context.modalOpen || isModified(event);
 
 /**
  * One key press. Ctrl/Cmd+K works everywhere (it is not a character); every other shortcut is a
@@ -143,7 +158,7 @@ export function handleKey(
   context: KeyContext,
   now: number,
 ): KeyResult {
-  if (event.isComposing || event.key === "Process") return idle(null);
+  if (isComposing(event)) return idle(null);
   if (MODIFIER_KEYS.has(event.key) && !isModified(event)) return idle(pending);
   if (isCommandK(event)) return commandKey(event, context);
   if (isBlocked(event, context)) return idle(null);

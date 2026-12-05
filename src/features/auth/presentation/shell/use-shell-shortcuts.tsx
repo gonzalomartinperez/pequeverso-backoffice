@@ -22,24 +22,29 @@ const typingIn = (event: KeyboardEvent) =>
  */
 export function useShellShortcuts({
   owner,
+  singleKeys,
   paletteOpen,
   run,
 }: {
   owner: boolean;
+  singleKeys: boolean;
   paletteOpen: boolean;
   run: (action: ShortcutAction) => void;
 }) {
-  const latest = useRef({ owner, paletteOpen, run });
-  latest.current = { owner, paletteOpen, run };
+  const latest = useRef({ owner, singleKeys, paletteOpen, run });
+  latest.current = { owner, singleKeys, paletteOpen, run };
   useEffect(() => {
     let pending: Pending = null;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
-      const { owner, paletteOpen, run } = latest.current;
+      if (event.defaultPrevented) {
+        pending = null;
+        return;
+      }
+      const { owner, singleKeys, paletteOpen, run } = latest.current;
       const result = handleKey(
         pending,
         event,
-        { owner, paletteOpen, typing: typingIn(event), modalOpen: modalOpen() },
+        { owner, singleKeys, paletteOpen, typing: typingIn(event), modalOpen: modalOpen() },
         event.timeStamp,
       );
       pending = result.pending;

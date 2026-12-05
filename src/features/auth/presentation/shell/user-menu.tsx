@@ -15,12 +15,14 @@ export function UserMenu({
   owner,
   preferences,
   choose,
+  chooseKeys,
   onAccount,
 }: {
   email: string;
   owner: boolean;
-  preferences: Pick<Preferences, "theme" | "density">;
+  preferences: Pick<Preferences, "theme" | "density" | "keys">;
   choose: Choose;
+  chooseKeys: (value: Preferences["keys"]) => void;
   onAccount: () => void;
 }) {
   const role = owner ? es.common.owner : es.common.viewer;
@@ -38,6 +40,13 @@ export function UserMenu({
       label: es.shell.density[value],
       checked: preferences.density === value,
       onSelect: () => choose("density", value),
+    })),
+    ...(["on", "off"] as const).map((value) => ({
+      id: `keys-${value}`,
+      group: es.shell.groups.keys,
+      label: es.shell.keys[value],
+      checked: preferences.keys === value,
+      onSelect: () => chooseKeys(value),
     })),
     { id: "account", label: es.shell.account, onSelect: onAccount },
     {

@@ -17,6 +17,13 @@ test.beforeEach(async ({ page }) => {
 });
 
 /** Presses `key` until `target` shows: a press before hydration finds no listener yet. */
+/** Hydration is done once the palette key works: later single-key presses are not lost. */
+async function hydrated(page: Page) {
+  await pressUntil(page, "/", palette(page));
+  await page.keyboard.press("Escape");
+  await expect(palette(page)).toBeHidden();
+}
+
 async function pressUntil(page: Page, key: string, target: ReturnType<typeof palette>) {
   await expect(async () => {
     if (!(await target.isVisible())) await page.keyboard.press(key);
@@ -104,14 +111,13 @@ test("single keys: g then e navigates; t, d and [ change theme, density and the 
   await page.setViewportSize({ width: 1440, height: 900 });
   await openPanel(page);
   const nav = page.getByRole("navigation", { name: "Principal" });
-  await expect(async () => {
-    await page.keyboard.press("t");
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "light", { timeout: 500 });
-  }).toPass();
+  await hydrated(page);
+  await page.keyboard.press("t");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.keyboard.press("d");
   await expect(page.locator("html")).toHaveAttribute("data-density", "compact");
   const width = async () => (await nav.boundingBox())?.width ?? 0;
-  expect(await width()).toBeGreaterThan(150);
+  await expect.poll(width).toBeGreaterThan(150);
   await page.keyboard.press("[");
   await expect.poll(width).toBeLessThan(60);
   await page.keyboard.press("g");
@@ -136,12 +142,17 @@ test("shortcuts stay quiet while typing in the palette and while a menu is open"
   await expect(help(page)).toBeHidden();
   await page.keyboard.press("Escape");
   await expect(palette(page)).toBeHidden();
+  // Positive marker: the listener is live, so the silence above was the rule and not a miss.
   await page.getByRole("button", { name: /Menú de usuario/ }).click();
   await expect(page.getByRole("menu")).toBeVisible();
   await page.keyboard.press("t");
   await page.keyboard.press("/");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "system");
   await expect(palette(page)).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toBeHidden();
+  await page.keyboard.press("t");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
 
 test("? opens the single help dialog with every shortcut; Escape closes it", async ({ page }) => {
@@ -154,6 +165,39 @@ test("? opens the single help dialog with every shortcut; Escape closes it", asy
   await expect(page.locator("html")).toHaveAttribute("data-theme", "system");
   await page.keyboard.press("Escape");
   await expect(help(page)).toBeHidden();
+  await page.keyboard.press("t");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+});
+
+test("single-key shortcuts can be turned off from the user menu and back on in the help", async ({
+  page,
+}) => {
+  await openPanel(page);
+  await hydrated(page);
+  await page.getByRole("button", { name: /Menú de usuario/ }).click();
+  const group = page.getByRole("group", { name: "Atajos de una tecla" });
+  await group.getByRole("menuitemradio", { name: "Desactivados" }).click();
+  await expect
+    .poll(
+      async () => (await page.context().cookies(ORIGIN)).find((c) => c.name === "pv_keys")?.value,
+    )
+    .toBe("off");
+  await page.keyboard.press("t");
+  await page.keyboard.press("?");
+  await expect(help(page)).toBeHidden();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "system");
+  // Ctrl/Cmd+K is not a single key: it keeps working and reaches the help through the palette.
+  await pressUntil(page, "ControlOrMeta+k", palette(page));
+  await combobox(page).fill("atajos");
+  await page.keyboard.press("Enter");
+  const toggle = help(page).getByRole("switch", { name: "Atajos de una tecla" });
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+  await expect(help(page)).toBeHidden();
+  await page.keyboard.press("t");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
 
 test("the help is also reachable from the palette", async ({ page }) => {
@@ -184,7 +228,8 @@ test.describe("viewer", () => {
   test.use({ storageState: VIEWER_STATE });
 
   test("never sees Accesos in the palette, the help or as a shortcut", async ({ page }) => {
-    await openPanel(page);
+    await page.goto("/panel/consumo");
+    await expect(page).toHaveURL(/\/panel\/consumo$/);
     await pressUntil(page, "/", palette(page));
     await expect(page.getByRole("option")).toHaveCount(13);
     await expect(page.getByRole("option", { name: /Accesos/ })).toHaveCount(0);
@@ -194,7 +239,11 @@ test.describe("viewer", () => {
     await expect(palette(page)).toBeHidden();
     await page.keyboard.press("g");
     await page.keyboard.press("s");
-    await expect(page).toHaveURL(/\/panel$/);
+    await expect(page).toHaveURL(/\/panel\/consumo$/);
+    // Positive marker: the same sequence with an allowed destination does navigate.
+    await page.keyboard.press("g");
+    await page.keyboard.press("e");
+    await expect(page).toHaveURL(/\/panel\/ejecuciones$/);
     await pressUntil(page, "?", help(page));
     await expect(help(page)).not.toContainText("Accesos");
     await expect(help(page).getByRole("listitem")).toHaveCount(12);

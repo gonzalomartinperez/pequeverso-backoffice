@@ -115,7 +115,7 @@ function tokenScore(token: string, label: string, keywords: string): number {
   if (label.split(" ").some((word) => word.startsWith(token))) return 80;
   if (label.includes(token)) return 60;
   if (keywords.includes(token)) return 40;
-  return token.length >= 2 && isSubsequence(token, label) ? 20 : 0;
+  return token.length >= 3 && isSubsequence(token, label) ? 20 : 0;
 }
 
 /** Every word of the query must match; the sum ranks (prefix, word start, substring, alias, letters in order). */

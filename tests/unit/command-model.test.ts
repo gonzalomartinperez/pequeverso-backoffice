@@ -62,6 +62,9 @@ describe("fuzzy filter", () => {
     assert.equal(matchScore("tema oscuro", { label: "Tema oscuro", keywords: "" }), 180);
     assert.equal(matchScore("tema zzz", { label: "Tema oscuro", keywords: "" }), 0);
     assert.equal(matchScore("q", { label: "Resumen", keywords: "" }), 0);
+    // Two letters in order would match almost anything: only three or more count.
+    assert.equal(matchScore("rn", { label: "Resumen", keywords: "" }), 0);
+    assert.equal(matchScore("rmn", { label: "Resumen", keywords: "" }), 20);
   });
 
   it("filters, orders by score then registry order, and can be empty", () => {
