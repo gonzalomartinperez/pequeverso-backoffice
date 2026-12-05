@@ -6,7 +6,7 @@ import { KitButton } from "#shared/kit/button.tsx";
 import { Field, Input, Select } from "#shared/kit/field.tsx";
 import { Callout } from "#shared/ui/callout.tsx";
 import { INVITATION_TTL_HOURS } from "../../domain/access.ts";
-import { useReady } from "../use-ready.ts";
+import { useReady } from "../use-ready.tsx";
 import { type CopyResult, copyResultFor } from "./access-model.ts";
 
 export type InviteState =

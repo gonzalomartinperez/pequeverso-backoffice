@@ -4,7 +4,7 @@ import { es } from "#shared/i18n/es.ts";
 import { KitButton } from "#shared/kit/button.tsx";
 import { Dialog } from "#shared/kit/dialog.tsx";
 import { Field, Input } from "#shared/kit/field.tsx";
-import { useReady } from "../use-ready.ts";
+import { useReady } from "../use-ready.tsx";
 import { confirmMatches } from "./access-model.ts";
 
 /**
