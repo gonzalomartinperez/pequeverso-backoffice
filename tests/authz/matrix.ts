@@ -50,6 +50,21 @@ export const MATRIX: readonly Row[] = [
     covers: { file: AUTHZ, needle: "revokeInvitationAction" },
   },
   {
+    id: `${accesos}revokeSessionAction`,
+    guard: "read_operations",
+    covers: { file: AUTHZ, needle: "revokeSessionAction" },
+  },
+  {
+    id: `${accesos}revokeOtherSessionsAction`,
+    guard: "read_operations",
+    covers: { file: AUTHZ, needle: "revokeOtherSessionsAction" },
+  },
+  {
+    id: "route:src/app/panel/accesos/auditoria/export/route.ts#GET",
+    guard: "manage_access",
+    covers: { file: browser("auditoria"), needle: "/panel/accesos/auditoria/export" },
+  },
+  {
     id: "route:src/app/panel/preferences/route.ts#POST",
     guard: "read_operations",
     covers: { file: browser("shell"), needle: "/panel/preferences" },
@@ -146,6 +161,11 @@ export const MATRIX: readonly Row[] = [
     id: "page:src/app/panel/accesos/page.tsx#default",
     guard: "manage_access",
     covers: { file: browser("invitation"), needle: "/panel/accesos" },
+  },
+  {
+    id: "page:src/app/panel/accesos/auditoria/page.tsx#default",
+    guard: "manage_access",
+    covers: { file: browser("auditoria"), needle: "/panel/accesos/auditoria" },
   },
 ];
 

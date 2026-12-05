@@ -9,6 +9,7 @@ import type {
   SessionStore,
 } from "../application/ports.ts";
 import { type InvitationRecord, isRole, type Role } from "../domain/access.ts";
+import { AUDIT_ACTIONS, type AuditFilter, auditBounds, NO_FILTER } from "../domain/audit.ts";
 import type { AuditCursor } from "../domain/sessions.ts";
 
 /**
@@ -84,13 +85,6 @@ type SessionRow = {
   user_agent: string | null;
 };
 
-const AUDIT_ACTIONS = [
-  "invitation_created",
-  "invitation_revoked",
-  "invitation_accepted",
-  "member_removed",
-] as const;
-
 type AuditRow = {
   id: string;
   action: string;
@@ -115,8 +109,15 @@ const AUDIT_SELECT = `
     LEFT JOIN auth_user actor ON actor.id = a.actor_id
     LEFT JOIN auth_user member ON member.id = a.subject_id
     LEFT JOIN backoffice_invitation invitation ON invitation.id = a.subject_id
-   WHERE $1::timestamptz IS NULL
-      OR (date_trunc('milliseconds', a.at), a.id) < ($1::timestamptz, $2::text)
+   WHERE ($1::timestamptz IS NULL
+          OR (date_trunc('milliseconds', a.at), a.id) < ($1::timestamptz, $2::text))
+     AND ($4::text IS NULL OR a.action = $4)
+     AND ($5::text IS NULL
+          OR lower(actor.email) LIKE $5 ESCAPE '\\'
+          OR lower(CASE WHEN a.action = 'member_removed' THEN member.email ELSE invitation.email END)
+               LIKE $5 ESCAPE '\\')
+     AND ($6::timestamptz IS NULL OR a.at >= $6)
+     AND ($7::timestamptz IS NULL OR a.at < $7)
    ORDER BY date_trunc('milliseconds', a.at) DESC, a.id DESC
    LIMIT $3`;
 
@@ -328,11 +329,21 @@ export class PostgresAccessStore implements AccessStore, SessionStore, AuditStor
     return result.rowCount ?? 0;
   }
 
-  async listAudit(cursor: AuditCursor | null, limit: number): Promise<AuditEntry[]> {
+  async listAudit(
+    cursor: AuditCursor | null,
+    limit: number,
+    filter: AuditFilter = NO_FILTER,
+  ): Promise<AuditEntry[]> {
+    const { from, until } = auditBounds(filter);
     const { rows } = await this.pool.query<AuditRow>(AUDIT_SELECT, [
       cursor?.at ?? null,
       cursor?.id ?? null,
       limit,
+      filter.action,
+      // Contains-match on the actor's current e-mail; the person's text is data, not a pattern.
+      filter.who === null ? null : `%${filter.who.replace(/[\\%_]/g, "\\$&")}%`,
+      from,
+      until,
     ]);
     return rows.map(auditEntry);
   }

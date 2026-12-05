@@ -9,11 +9,13 @@ import { migrate } from "../../scripts/db-migrate.ts";
 import { PostgresAccessStore } from "../../src/features/auth/adapters/postgres-access-store.ts";
 import type { Actor } from "../../src/features/auth/application/access.ts";
 import {
+  exportAudit,
   listAudit,
   listSessions,
   revokeOtherSessions,
   revokeSession,
 } from "../../src/features/auth/application/account.ts";
+import { type AuditFilter, NO_FILTER } from "../../src/features/auth/domain/audit.ts";
 import { assertDisposableDatabase } from "../../src/server/fixture-safety.ts";
 
 const rawUrl = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL;
@@ -184,6 +186,40 @@ describe("account sessions and audit (PostgreSQL)", {
     assert.equal(byId.get("5")?.subjectEmail, viewer.email);
     assert.equal(byId.get("2")?.at.toISOString(), "2026-11-21T10:00:00.123Z");
     assert.deepEqual(await listAudit({ audit: store }, viewer, null), {
+      ok: false,
+      reason: "forbidden",
+    });
+    // Filters narrow the same keyset pages: action, actor e-mail (text, never a pattern), UTC days.
+    const ids = async (filter: Partial<AuditFilter>) => {
+      const page = await listAudit({ audit: store }, owner, null, 50, { ...NO_FILTER, ...filter });
+      assert.ok(page.ok);
+      return page.entries.map((entry) => entry.id.slice(-1));
+    };
+    assert.deepEqual(await ids({ action: "member_removed" }), ["5", "3"]);
+    assert.deepEqual(await ids({ who: owner.email }), ["5", "3", "1"]);
+    assert.deepEqual(
+      await ids({ who: owner.email.slice(0, 3).toUpperCase() }),
+      [],
+      "who is stored lower-case by the parser",
+    );
+    assert.deepEqual(
+      await ids({ who: "new@example.test" }),
+      ["4", "2", "1"],
+      "the subject is searchable too",
+    );
+    assert.deepEqual(await ids({ who: "%" }), [], "a percent sign is a character, not a wildcard");
+    assert.deepEqual(await ids({ who: "_" }), [], "an underscore is a character, not a wildcard");
+    assert.deepEqual(await ids({ from: "2026-11-22", to: "2026-11-22" }), ["5", "4"]);
+    assert.deepEqual(await ids({ to: "2026-11-21" }), ["3", "2", "1"]);
+    assert.deepEqual(await ids({ from: "2026-11-22", action: "member_removed" }), ["5"]);
+    const filtered = await exportAudit({ audit: store }, owner, NO_FILTER, 2);
+    assert.ok(filtered.ok);
+    assert.equal(filtered.entries.length, 2);
+    assert.equal(filtered.truncated, true);
+    const all = await exportAudit({ audit: store }, owner, NO_FILTER);
+    assert.ok(all.ok);
+    assert.equal(all.truncated, false);
+    assert.deepEqual(await exportAudit({ audit: store }, viewer, NO_FILTER), {
       ok: false,
       reason: "forbidden",
     });

@@ -4,6 +4,7 @@ import fc from "fast-check";
 import type { Actor } from "../../src/features/auth/application/access.ts";
 import {
   AUDIT_PAGE_SIZE,
+  exportAudit,
   listAudit,
   listSessions,
   revokeOtherSessions,
@@ -15,6 +16,7 @@ import type {
   SessionRecord,
   SessionStore,
 } from "../../src/features/auth/application/ports.ts";
+import { type AuditFilter, NO_FILTER } from "../../src/features/auth/domain/audit.ts";
 import {
   type AuditCursor,
   agentSummary,
@@ -288,12 +290,14 @@ describe("own sessions", () => {
 /** Newest-first keyset reads with the same ordering contract as the PostgreSQL adapter. */
 class MemoryAudit implements AuditStore {
   limits: number[] = [];
+  filters: unknown[] = [];
   entries: AuditEntry[];
   constructor(entries: AuditEntry[]) {
     this.entries = entries;
   }
-  async listAudit(cursor: AuditCursor | null, limit: number) {
+  async listAudit(cursor: AuditCursor | null, limit: number, filter?: AuditFilter) {
     this.limits.push(limit);
+    this.filters.push(filter);
     const before = (e: AuditEntry) =>
       !cursor ||
       e.at.getTime() < cursor.at.getTime() ||
@@ -388,5 +392,52 @@ describe("audit trail", () => {
       ),
       propertyOptions("property"),
     );
+  });
+});
+
+describe("audit export", () => {
+  const many = (count: number) =>
+    Array.from({ length: count }, (_, index) => entry(String(index).padStart(4, "0"), index + 1));
+
+  it("is for owners only and never reaches the store otherwise", async () => {
+    const audit = new MemoryAudit(many(3));
+    assert.deepEqual(await exportAudit({ audit }, viewer, NO_FILTER), {
+      ok: false,
+      reason: "forbidden",
+    });
+    assert.deepEqual(audit.limits, []);
+  });
+
+  it("walks every page and is not truncated when the cap equals the row count", async () => {
+    const audit = new MemoryAudit(many(230));
+    const result = await exportAudit({ audit }, owner, NO_FILTER, 230);
+    assert.ok(result.ok);
+    assert.equal(result.entries.length, 230);
+    assert.equal(result.truncated, false);
+    assert.equal(new Set(result.entries.map((e) => e.id)).size, 230);
+    assert.equal(result.entries[0]?.id, "0229");
+  });
+
+  it("stops at the cap and says so when more rows exist", async () => {
+    const audit = new MemoryAudit(many(230));
+    const result = await exportAudit({ audit }, owner, NO_FILTER, 150);
+    assert.ok(result.ok);
+    assert.equal(result.entries.length, 150);
+    assert.equal(result.truncated, true);
+    // Pages of at most 100 rows, the last one only as large as the room left under the cap.
+    assert.deepEqual(
+      audit.limits.map((limit) => limit - 1),
+      [100, 50],
+    );
+  });
+
+  it("returns a single short page untruncated and forwards the filter to every read", async () => {
+    const audit = new MemoryAudit(many(5));
+    const filter: AuditFilter = { action: "member_removed", who: "a@b.co", from: null, to: null };
+    const result = await exportAudit({ audit }, owner, filter, 10);
+    assert.ok(result.ok);
+    assert.equal(result.entries.length, 5);
+    assert.equal(result.truncated, false);
+    assert.deepEqual(audit.filters, [filter]);
   });
 });

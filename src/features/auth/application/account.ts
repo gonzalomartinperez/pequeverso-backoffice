@@ -1,4 +1,5 @@
 import { can } from "../domain/access.ts";
+import { type AuditFilter, NO_FILTER } from "../domain/audit.ts";
 import {
   type AgentSummary,
   agentSummary,
@@ -8,6 +9,9 @@ import {
 } from "../domain/sessions.ts";
 import type { Actor } from "./access.ts";
 import type { AuditEntry, AuditStore, Clock, SessionStore } from "./ports.ts";
+
+/** Everything the account use cases need, as one composition-root value. */
+export type AccountDeps = { sessions: SessionStore; audit: AuditStore; clock: Clock };
 
 // Account self-service (own sessions) and the owner's audit trail. The role is re-read per
 // request by `requireActor` before any of these run; sessions are always scoped to the actor.
@@ -92,6 +96,7 @@ export async function listAudit(
   actor: Actor,
   cursor: string | null,
   limit = AUDIT_PAGE_SIZE,
+  filter: AuditFilter = NO_FILTER,
 ): Promise<AuditPage> {
   if (!can(actor.role, "manage_access")) return { ok: false, reason: "forbidden" };
   const after = cursor === null ? null : decodeAuditCursor(cursor);
@@ -99,7 +104,7 @@ export async function listAudit(
   const size = Number.isSafeInteger(limit)
     ? Math.min(Math.max(limit, 1), AUDIT_PAGE_MAX)
     : AUDIT_PAGE_SIZE;
-  const rows = await deps.audit.listAudit(after, size + 1);
+  const rows = await deps.audit.listAudit(after, size + 1, filter);
   const entries = rows.slice(0, size);
   const last = entries.at(-1);
   return {
@@ -107,4 +112,37 @@ export async function listAudit(
     entries,
     next: rows.length > size && last ? encodeAuditCursor({ at: last.at, id: last.id }) : null,
   };
+}
+
+/** Most entries one CSV export carries; an export that hits it says so (header), never silently. */
+export const AUDIT_EXPORT_MAX = 5000;
+
+export type AuditExport =
+  | { ok: true; entries: AuditEntry[]; truncated: boolean }
+  | { ok: false; reason: "forbidden" };
+
+/** Every entry matching `filter` (newest first) up to the cap, for the owner's CSV download. */
+export async function exportAudit(
+  deps: { audit: AuditStore },
+  actor: Actor,
+  filter: AuditFilter,
+  max = AUDIT_EXPORT_MAX,
+): Promise<AuditExport> {
+  if (!can(actor.role, "manage_access")) return { ok: false, reason: "forbidden" };
+  const entries: AuditEntry[] = [];
+  let cursor: string | null = null;
+  for (;;) {
+    const page = await listAudit(
+      deps,
+      actor,
+      cursor,
+      Math.min(AUDIT_PAGE_MAX, max - entries.length),
+      filter,
+    );
+    if (!page.ok) return { ok: false, reason: "forbidden" };
+    entries.push(...page.entries);
+    if (page.next === null) return { ok: true, entries, truncated: false };
+    if (entries.length >= max) return { ok: true, entries, truncated: true };
+    cursor = page.next;
+  }
 }

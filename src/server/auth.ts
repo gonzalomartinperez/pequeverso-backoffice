@@ -14,13 +14,14 @@ export { INVITATION_COOKIE, SECURE_INVITATION_COOKIE };
 import { nodeSecrets } from "../features/auth/adapters/node-secrets.ts";
 import { PostgresAccessStore } from "../features/auth/adapters/postgres-access-store.ts";
 import { type AccessDeps, type Actor, resolveActor } from "../features/auth/application/access.ts";
+import type { AccountDeps } from "../features/auth/application/account.ts";
 import { type Action, can } from "../features/auth/domain/access.ts";
 import { config } from "./env.ts";
 import { log } from "./log.ts";
 import { currentRequestId } from "./request-context.ts";
 
 /** Composition root for authentication and access (server only). */
-type Composition = { pool: Pool; access: AccessDeps; auth: Auth };
+type Composition = { pool: Pool; access: AccessDeps; account: AccountDeps; auth: Auth };
 let composition: Composition | null = null;
 
 function compose(): Composition {
@@ -36,10 +37,13 @@ function compose(): Composition {
   // An idle client dropped by the server (restart, failover) emits 'error' on the pool; unhandled,
   // it would crash the process. The next query reconnects; requests fail closed meanwhile.
   pool.on("error", () => console.error(JSON.stringify({ event: "database_connection_lost" })));
+  const store = new PostgresAccessStore(pool);
+  const clock = { now: () => new Date() };
+  const account: AccountDeps = { sessions: store, audit: store, clock };
   const access: AccessDeps = {
-    store: new PostgresAccessStore(pool),
+    store,
     secrets: nodeSecrets,
-    clock: { now: () => new Date() },
+    clock,
     ownerEmail: settings.ownerEmail,
   };
   const auth = createAuth(
@@ -57,7 +61,7 @@ function compose(): Composition {
     pool,
     access,
   );
-  composition = { pool, access, auth };
+  composition = { pool, access, account, auth };
   return composition;
 }
 
@@ -67,6 +71,23 @@ export function auth(): Auth {
 
 export function accessDeps(): AccessDeps {
   return compose().access;
+}
+
+/** Own-session and audit use cases (ports bound to the same PostgreSQL store). */
+export function accountDeps(): AccountDeps {
+  return compose().account;
+}
+
+/**
+ * Id of the session that made this request (never its token). Call after `requireActor`; "" when
+ * there is none, which the use cases treat as "not one of the actor's sessions".
+ */
+export async function currentSessionId(): Promise<string> {
+  const session = await auth().api.getSession({
+    headers: await headers(),
+    query: { disableCookieCache: true },
+  });
+  return session?.session.id ?? "";
 }
 
 function databasePool(): Pool {

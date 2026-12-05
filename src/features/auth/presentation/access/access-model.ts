@@ -1,3 +1,5 @@
+import { es } from "#shared/i18n/es.ts";
+import { age } from "#shared/lib/format.ts";
 import {
   type InvitationRecord,
   type InvitationState,
@@ -100,4 +102,36 @@ export type CopyResult = { link: string; result: "copied" | "failed" };
 /** The clipboard answer for `link`; an answer about another (older) link counts as none. */
 export function copyResultFor(copy: CopyResult | null, link: string): "copied" | "failed" | null {
   return copy?.link === link ? copy.result : null;
+}
+
+export type SessionRowView = {
+  id: string;
+  device: string;
+  network: string;
+  lastActive: string;
+  /** Absolute time for the tooltip. */
+  lastActiveAt: Date;
+  current: boolean;
+};
+
+/** One session as the row shows it; the network is already a prefix (ADR 0017). */
+export function sessionRowView(
+  session: {
+    id: string;
+    browser: string | null;
+    system: string | null;
+    network: string | null;
+    lastSeenAt: Date;
+    current: boolean;
+  },
+  now: Date,
+): SessionRowView {
+  return {
+    id: session.id,
+    device: es.sessions.device(session.browser, session.system),
+    network: es.sessions.network(session.network),
+    lastActive: es.sessions.lastActive(age(session.lastSeenAt, now)),
+    lastActiveAt: session.lastSeenAt,
+    current: session.current,
+  };
 }
