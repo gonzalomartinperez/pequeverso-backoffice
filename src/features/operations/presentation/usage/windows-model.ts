@@ -41,7 +41,7 @@ export function failureBars(failures: RunWindow["failures"]): HBarItem[] {
 export function failureEmptyMessage(failed: number | null): string {
   if (failed === 0) return es.operations.runs.noFailures;
   if (failed === null) return es.operations.runs.failuresUnknown;
-  return es.operations.runs.failuresWithoutReasons(f.count(failed));
+  return es.operations.runs.failuresWithoutReasons(f.count(failed), failed === 1);
 }
 
 export function windowFacts(window: RunWindow): WindowFacts {
