@@ -122,6 +122,39 @@ test("Enter opens the peek sheet, J and K move rows and Esc returns focus to the
   await expect(page).toHaveURL(/\/panel\/ejecuciones\/9531985d5d9dc9f8$/);
 });
 
+test("journey: from Resumen to the reason of a failed run in at most 3 interactions and 15 s @mobile", async ({
+  page,
+}) => {
+  await page.goto("/panel");
+  await expect(page.getByRole("heading", { level: 1, name: "Resumen" })).toBeVisible();
+  const started = Date.now();
+  let interactions = 0;
+  const act = async (action: () => Promise<void>) => {
+    interactions += 1;
+    await action();
+  };
+  await act(() => page.getByRole("link", { name: "Ver ejecuciones fallidas" }).click());
+  await expect(page).toHaveURL(/resultado=fallida/);
+  const failed = rows(page).first();
+  await expect(failed).toContainText("Fallida");
+  await ready(page);
+  const quick = failed.getByRole("button", { name: "Vista rápida" });
+  if (await quick.isVisible()) {
+    await act(() => quick.click());
+    await act(() =>
+      page.getByRole("dialog").getByRole("link", { name: "Abrir el detalle" }).click(),
+    );
+  } else {
+    // On a phone the row is the link to the route: the reason is one tap away.
+    await act(() => failed.locator("time").click());
+  }
+  await expect(page).toHaveURL(/\/panel\/ejecuciones\/[0-9a-f]{16}$/);
+  await expect(page.getByTestId("run-header")).toContainText("Fallida");
+  await expect(page.locator("main dt", { hasText: "Código" })).toBeVisible();
+  expect(interactions).toBeLessThanOrEqual(3);
+  expect(Date.now() - started).toBeLessThanOrEqual(15_000);
+});
+
 test("copy reports the real clipboard result", async ({ page }) => {
   await page.addInitScript(() => {
     const w = window as unknown as { __fail: boolean; __copied: string[] };

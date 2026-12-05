@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { axe, OWNER_STATE, prepare } from "./support.ts";
+import { axe, OWNER_STATE, prepare, primaryNav } from "./support.ts";
 
 // /panel/accesos as the owner (stored session). Members: the owner (oneself, protected) and the
 // viewer invited by auth.setup.ts, who the stored viewer session depends on: never removed here.
@@ -46,6 +46,38 @@ for (const scheme of ["light", "dark"] as const)
       await expect(page.getByRole("dialog", { name: "¿Quitar el acceso?" })).toBeVisible();
       await axe(page);
     });
+
+test("journey: from Resumen to a copied invitation link in at most 5 interactions and 30 s", async ({
+  context,
+  page,
+  browserName,
+}, info) => {
+  if (browserName === "chromium")
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const email = `journey-${attemptOf(info)}@example.test`;
+  await page.goto("/panel");
+  await expect(page.getByRole("heading", { level: 1, name: "Resumen" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-shortcuts-ready", "true");
+  const started = Date.now();
+  let interactions = 0;
+  const act = async (action: () => Promise<void>) => {
+    interactions += 1;
+    await action();
+  };
+  await act(async () =>
+    (await primaryNav(page)).getByRole("link", { name: "Accesos", exact: true }).click(),
+  );
+  await expect(page.getByRole("heading", { level: 1, name: "Accesos" })).toBeVisible();
+  await act(() => page.getByLabel("E-mail verificado de la persona").fill(email));
+  await act(() => page.getByRole("button", { name: "Crear invitación" }).click());
+  await expect(page.getByTestId("invitation-link")).toBeVisible();
+  await act(() => page.getByRole("button", { name: "Copiar enlace" }).click());
+  await expect(
+    page.getByRole("status").filter({ hasText: /Copiado|No se pudo copiar/ }),
+  ).toBeVisible();
+  expect(interactions).toBeLessThanOrEqual(5);
+  expect(Date.now() - started).toBeLessThanOrEqual(30_000);
+});
 
 test("oneself is protected with an inline reason and no removal control @mobile", async ({
   page,

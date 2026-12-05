@@ -52,6 +52,45 @@ async function goKeys(page: Page, letter: string, url: RegExp) {
 const setCookie = (page: Page, name: string, value: string) =>
   page.context().addCookies([{ name, value, url: ORIGIN }]);
 
+/** From the keydown to the first frame that shows the open palette, measured inside the page. */
+async function openLatencyMs(page: Page): Promise<number> {
+  await page.evaluate(() => {
+    const slot = window as unknown as { __open?: Promise<number> };
+    slot.__open = new Promise<number>((resolve) => {
+      addEventListener(
+        "keydown",
+        () => {
+          const t0 = performance.now();
+          const watch = new MutationObserver(() => {
+            if (!document.querySelector("dialog[open]")) return;
+            watch.disconnect();
+            requestAnimationFrame(() => resolve(performance.now() - t0));
+          });
+          watch.observe(document.body, { subtree: true, attributes: true, childList: true });
+        },
+        { capture: true, once: true },
+      );
+    });
+  });
+  await page.keyboard.press("ControlOrMeta+k");
+  return page.evaluate(() => (window as unknown as { __open: Promise<number> }).__open);
+}
+
+test("the palette is on screen within 100 ms of the shortcut (best of three warm opens)", async ({
+  page,
+}) => {
+  await openReady(page);
+  const samples: number[] = [];
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    samples.push(await openLatencyMs(page));
+    await expect(palette(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(palette(page)).toBeHidden();
+  }
+  // Best of three: the budget is the interface's own latency, not CPU contention on a shared runner.
+  expect(Math.min(...samples), `samples ms: ${samples.map(Math.round)}`).toBeLessThanOrEqual(100);
+});
+
 test("Ctrl/Cmd+K opens the palette with focus in the combobox; filter, arrows and Enter navigate", async ({
   page,
 }) => {
