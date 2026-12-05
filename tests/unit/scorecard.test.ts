@@ -558,7 +558,9 @@ test("open high or critical alerts are a lower-is-better reading; without a feed
     (c.axes as Record<string, { metrics: { id: string; status: string }[] }>).D5?.metrics ?? [];
   const withAlerts = (count: number) =>
     buildScorecard({ ratchets, local, alerts: { openHighCritical: count } }, meta);
-  const limit = (ratchets.security?.openHighCritical as unknown as { limit: number }).limit;
+  const limit = Number(
+    (ratchets.security?.openHighCritical as { limit?: number } | undefined)?.limit,
+  );
   assert.equal(typeof limit, "number");
   assert.equal(
     d5(withAlerts(limit)).find((m) => m.id === "security.openHighCritical")?.status,
