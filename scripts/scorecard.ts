@@ -572,6 +572,7 @@ const VALUE_FLAGS = [
   "--lighthouse",
   "--mutation",
   "--flake",
+  "--ci-runs",
   "--base",
 ];
 /** Every flag takes a value; a missing value, one starting with `--` or an unknown flag throws. */

@@ -537,3 +537,17 @@ test("CI duration percentiles use nearest rank over wall-clock minutes and rejec
   assert.equal(loosening("ci-duration", { p95Minutes: 15 }, { p95Minutes: 17 }).length, 1);
   assert.equal(typeof ratchets["ci-duration"]?.p95Minutes, "number");
 });
+
+test("every input flag the nightly workflow passes is a known value flag", () => {
+  const flags = [
+    "--coverage",
+    "--bundle",
+    "--lighthouse",
+    "--mutation",
+    "--flake",
+    "--ci-runs",
+    "--base",
+  ];
+  for (const flag of flags) assert.deepEqual(parseFlags([flag, "x"]), { [flag]: "x" });
+  assert.throws(() => parseFlags(["--nope", "x"]), /unknown argument/);
+});
