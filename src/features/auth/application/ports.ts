@@ -1,4 +1,5 @@
 import type { InvitationRecord, Role } from "../domain/access.ts";
+import type { AuditAction, AuditFilter } from "../domain/audit.ts";
 import type { AuditCursor } from "../domain/sessions.ts";
 
 /** A backoffice account as the access screens show it. Never includes tokens or provider data. */
@@ -86,12 +87,6 @@ export interface SessionStore {
   revokeOtherSessions(userId: string, keepSessionId: string, now: Date): Promise<number>;
 }
 
-type AuditAction =
-  | "invitation_created"
-  | "invitation_revoked"
-  | "invitation_accepted"
-  | "member_removed";
-
 /**
  * One audit entry with names resolved at read time (live join): the stored row keeps ids only,
  * so a removed account or an unknown subject reads as null rather than a stale copy.
@@ -107,6 +102,9 @@ export type AuditEntry = {
 };
 
 export interface AuditStore {
-  /** Up to `limit` entries, newest first (`at` then `id` descending), strictly after `cursor`. */
-  listAudit(cursor: AuditCursor | null, limit: number): Promise<AuditEntry[]>;
+  /**
+   * Up to `limit` entries, newest first (`at` then `id` descending), strictly after `cursor`,
+   * narrowed by `filter` (action, actor or subject e-mail contains, UTC day range).
+   */
+  listAudit(cursor: AuditCursor | null, limit: number, filter?: AuditFilter): Promise<AuditEntry[]>;
 }

@@ -40,19 +40,19 @@ const summary = (
 const ratchet: Ratchet = { branchRepo: 80, branchAuth: 80, linesStore: 80 };
 
 describe("coverage gate (synthetic fixtures)", () => {
-  it("passes when floors and ratchet hold, warning below the auth target", () => {
+  it("passes when floors and ratchet hold; the auth target is a hard floor", () => {
     const measured = measure(summary([9, 10], [19, 20], [8, 10]), root);
     assert.deepEqual(measured, { branchRepo: 90, branchAuth: 93.3, linesStore: 90 });
-    assert.deepEqual(evaluate(measured, ratchet), { errors: [], warnings: [] });
-    const { warnings } = evaluate({ ...measured, branchAuth: 85 }, ratchet);
-    assert.match(warnings[0] ?? "", /below the 90% plan target/);
+    assert.deepEqual(evaluate(measured, ratchet), { errors: [] });
+    const { errors } = evaluate({ ...measured, branchAuth: 85 }, ratchet);
+    assert.match(errors.join("\n"), /branchAuth 85% is below the 90% floor/);
   });
 
   it("fails below the floors (negative fixture)", () => {
     const measured = measure(summary([1, 10], [8, 10], [5, 10]), root);
     const { errors } = evaluate(measured, ratchet);
     assert.equal(errors.length, 6);
-    assert.match(errors.join("\n"), /branchAuth 45% is below the 80% floor/);
+    assert.match(errors.join("\n"), /branchAuth 45% is below the 90% floor/);
     assert.match(errors.join("\n"), /linesStore 10% is below the 80% floor/);
   });
 

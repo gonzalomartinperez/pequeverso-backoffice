@@ -21,6 +21,7 @@ import {
   resolveActor,
   revokeInvitation,
 } from "../../src/features/auth/application/access.ts";
+import { revokeOtherSessions, revokeSession } from "../../src/features/auth/application/account.ts";
 import { can, type Role } from "../../src/features/auth/domain/access.ts";
 import { assertDisposableDatabase } from "../../src/server/fixture-safety.ts";
 import { type Caller, expectedOutcome, MATRIX, type Outcome } from "../authz/matrix.ts";
@@ -53,7 +54,8 @@ describe("authorization matrix (PostgreSQL)", {
       SELECT (SELECT count(*) FROM auth_user) AS users,
              (SELECT count(*) FROM backoffice_invitation WHERE revoked_at IS NULL) AS open,
              (SELECT count(*) FROM backoffice_invitation) AS invitations,
-             (SELECT count(*) FROM backoffice_access_audit) AS audit`);
+             (SELECT count(*) FROM backoffice_access_audit) AS audit,
+             (SELECT count(*) FROM auth_session) AS sessions`);
     return rows[0];
   }
 
@@ -147,6 +149,54 @@ describe("authorization matrix (PostgreSQL)", {
       denied: "forbidden",
       deniedStale: "not_found",
     },
+  };
+
+  /** Two live sessions for a real account (none for an id that is not one); returns their ids. */
+  async function sessionsOf(actor: Actor): Promise<{ current: string; other: string }> {
+    const ids = {
+      current: `s-${randomBytes(4).toString("hex")}`,
+      other: `s-${randomBytes(4).toString("hex")}`,
+    };
+    const exists = await pool.query("SELECT 1 FROM auth_user WHERE id = $1", [actor.id]);
+    if (exists.rowCount === 0) return ids;
+    for (const id of Object.values(ids))
+      await pool.query(
+        `INSERT INTO auth_session (id, "expiresAt", token, "updatedAt", "userId")
+         VALUES ($1, now() + interval '1 day', $1, now(), $2)`,
+        [id, actor.id],
+      );
+    return ids;
+  }
+  const sessionDeps = () => ({ sessions: new PostgresAccessStore(pool), clock: deps.clock });
+  // Session actions are the caller's own, for any signed-in role: only anonymous callers are denied,
+  // and a forged identity that owns no session ends nothing.
+  drivers[`${prefix}revokeSessionAction`] = {
+    target: async () => {
+      // A clean slate, so a run's net effect (two sessions in, at most one out) is visible.
+      await pool.query("DELETE FROM auth_session");
+      return "own-session";
+    },
+    run: async (actor) => {
+      const { current, other } = await sessionsOf(actor);
+      const result = await revokeSession(sessionDeps(), actor, other, current);
+      return result === "revoked" ? "ok" : result;
+    },
+    denied: "not_found",
+    deniedStale: "not_found",
+  };
+  drivers[`${prefix}revokeOtherSessionsAction`] = {
+    target: async () => {
+      // A clean slate, so a run's net effect (two sessions in, at most one out) is visible.
+      await pool.query("DELETE FROM auth_session");
+      return "own-session";
+    },
+    run: async (actor) => {
+      const { current } = await sessionsOf(actor);
+      const result = await revokeOtherSessions(sessionDeps(), actor, current);
+      return result.ok ? "ok" : result.reason;
+    },
+    denied: "unknown_current",
+    deniedStale: "unknown_current",
   };
 
   it("has a driver for exactly the server actions listed in the matrix", () => {

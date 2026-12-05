@@ -285,6 +285,69 @@ export const es = {
     revokeDescription: "El enlace deja de servir de inmediato.",
     revokeInvitation: "Revocar invitación",
   },
+  sessions: {
+    title: "Sesiones",
+    hint: "Dispositivos con la sesión abierta en tu cuenta. La dirección se muestra solo como red.",
+    list: "Lista de sesiones",
+    thisOne: "Esta sesión",
+    device: (browser: string | null, system: string | null) =>
+      browser && system
+        ? `${browser} en ${system}`
+        : (browser ?? system ?? "Dispositivo desconocido"),
+    network: (prefix: string | null) => (prefix ? `Red ${prefix}` : "Red no disponible"),
+    lastActive: (age: string) => `Activa ${age}`,
+    revoke: "Cerrar sesión",
+    revokeTitle: "¿Cerrar esta sesión?",
+    revokeConsequence: "Ese dispositivo tendrá que volver a ingresar.",
+    revokeOthers: "Cerrar todas las demás",
+    revokeOthersTitle: "¿Cerrar las demás sesiones?",
+    revokeOthersConsequence:
+      "Los demás dispositivos tendrán que volver a ingresar. Esta sesión sigue abierta.",
+    noOthers: "No hay otras sesiones abiertas.",
+  },
+  audit: {
+    title: "Auditoría",
+    description: "Quién invitó, revocó o quitó accesos, y cuándo.",
+    appendOnly: "Estos eventos solo se agregan, nunca se editan.",
+    open: "Ver la auditoría",
+    back: "Volver a Accesos",
+    deleted: "cuenta eliminada",
+    system: "el sistema",
+    filters: {
+      label: "Filtrar la auditoría",
+      action: "Acción",
+      anyAction: "Todas",
+      who: "Quién (e-mail)",
+      from: "Desde",
+      to: "Hasta",
+      apply: "Filtrar",
+      clear: "Quitar filtros",
+    },
+    actions: {
+      invitationCreated: "Invitación creada",
+      invitationRevoked: "Invitación revocada",
+      invitationAccepted: "Invitación aceptada",
+      memberRemoved: "Acceso quitado",
+    },
+    sentence: {
+      invitationCreated: (actor: string, subject: string) =>
+        `${actor} creó una invitación para ${subject}`,
+      invitationRevoked: (actor: string, subject: string) =>
+        `${actor} revocó la invitación de ${subject}`,
+      invitationAccepted: (_actor: string, subject: string) => `${subject} aceptó su invitación`,
+      memberRemoved: (actor: string, subject: string) => `${actor} quitó el acceso de ${subject}`,
+    },
+    list: "Eventos",
+    empty: "Todavía no hay eventos. Aparecen cuando alguien invita, revoca o quita un acceso.",
+    emptyFiltered: "Ningún evento coincide con los filtros.",
+    older: "Eventos anteriores",
+    newest: "Volver a los más recientes",
+    exportCsv: "Descargar CSV",
+    exportNote: "El CSV incluye nombres y es solo para propietarios.",
+    truncated: (count: number) =>
+      `Exportación incompleta: solo los ${count} eventos más recientes que coinciden.`,
+    detail: { at: "Fecha (UTC)", actor: "Quién", subject: "Sobre", ids: "Identificadores" },
+  },
   account: {
     title: "Tu cuenta",
     linkedIdentities: "Identidades vinculadas",

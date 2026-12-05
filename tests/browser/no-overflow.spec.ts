@@ -12,6 +12,7 @@ const ROUTES = [
   "/panel/analitica",
   "/panel/catalogo",
   "/panel/accesos",
+  "/panel/accesos/auditoria",
   "/panel/cuenta",
 ] as const;
 const WIDTHS = [320, 390, 768, 1440] as const;

@@ -8,9 +8,12 @@ A dash means the entry has no matrix row. See the [permissions matrix](permissio
 | Server action | `inviteAction` | `src/app/panel/accesos/actions.ts` | `manage_access` |
 | Server action | `removeMemberAction` | `src/app/panel/accesos/actions.ts` | `manage_access` |
 | Server action | `revokeInvitationAction` | `src/app/panel/accesos/actions.ts` | `manage_access` |
+| Server action | `revokeOtherSessionsAction` | `src/app/panel/accesos/actions.ts` | `read_operations` |
+| Server action | `revokeSessionAction` | `src/app/panel/accesos/actions.ts` | `read_operations` |
 | Page (development only) | `/__kit` | `src/app/%5F%5Fkit/page.dev.tsx` | `public` |
 | Page | `/ingresar` | `src/app/ingresar/page.tsx` | `public` |
 | Page | `/` | `src/app/page.tsx` | `public` |
+| Page | `/panel/accesos/auditoria` | `src/app/panel/accesos/auditoria/page.tsx` | `manage_access` |
 | Page | `/panel/accesos` | `src/app/panel/accesos/page.tsx` | `manage_access` |
 | Page | `/panel/analitica` | `src/app/panel/analitica/page.tsx` | `read_operations` |
 | Page | `/panel/catalogo` | `src/app/panel/catalogo/page.tsx` | `read_operations` |
@@ -24,5 +27,6 @@ A dash means the entry has no matrix row. See the [permissions matrix](permissio
 | Route handler | `GET /healthz` | `src/app/healthz/route.ts` | `public` |
 | Route handler | `GET /internal/v1/ops/metrics` | `src/app/internal/v1/ops/metrics/route.ts` | `bearer-token` |
 | Route handler | `GET /invitacion/[token]` | `src/app/invitacion/[token]/route.ts` | `public` |
+| Route handler | `GET /panel/accesos/auditoria/export` | `src/app/panel/accesos/auditoria/export/route.ts` | `manage_access` |
 | Route handler | `POST /panel/preferences` | `src/app/panel/preferences/route.ts` | `read_operations` |
 | Route handler | `GET /readyz` | `src/app/readyz/route.ts` | `public` |

@@ -10,6 +10,9 @@ source drift apart.
 | action | `src/app/panel/accesos/actions.ts#inviteAction` | `manage_access` | `allowed` | `redirect:/panel` | `redirect:/ingresar` |
 | action | `src/app/panel/accesos/actions.ts#removeMemberAction` | `manage_access` | `allowed` | `redirect:/panel` | `redirect:/ingresar` |
 | action | `src/app/panel/accesos/actions.ts#revokeInvitationAction` | `manage_access` | `allowed` | `redirect:/panel` | `redirect:/ingresar` |
+| action | `src/app/panel/accesos/actions.ts#revokeSessionAction` | `read_operations` | `allowed` | `allowed` | `redirect:/ingresar` |
+| action | `src/app/panel/accesos/actions.ts#revokeOtherSessionsAction` | `read_operations` | `allowed` | `allowed` | `redirect:/ingresar` |
+| route | `src/app/panel/accesos/auditoria/export/route.ts#GET` | `manage_access` | `allowed` | `redirect:/panel` | `redirect:/ingresar` |
 | route | `src/app/panel/preferences/route.ts#POST` | `read_operations` | `allowed` | `allowed` | `redirect:/ingresar` |
 | route | `src/app/api/auth/[...all]/route.ts#GET` | `better-auth` | `delegated:better-auth` | `delegated:better-auth` | `delegated:better-auth` |
 | route | `src/app/api/auth/[...all]/route.ts#POST` | `better-auth` | `delegated:better-auth` | `delegated:better-auth` | `delegated:better-auth` |
@@ -31,3 +34,4 @@ source drift apart.
 | page | `src/app/panel/analitica/page.tsx#default` | `read_operations` | `allowed` | `allowed` | `redirect:/ingresar` |
 | page | `src/app/panel/cuenta/page.tsx#default` | `read_operations` | `allowed` | `allowed` | `redirect:/ingresar` |
 | page | `src/app/panel/accesos/page.tsx#default` | `manage_access` | `allowed` | `redirect:/panel` | `redirect:/ingresar` |
+| page | `src/app/panel/accesos/auditoria/page.tsx#default` | `manage_access` | `allowed` | `redirect:/panel` | `redirect:/ingresar` |
