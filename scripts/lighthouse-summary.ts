@@ -68,29 +68,68 @@ export function summarize(runs: RunMetrics[]): Summary {
   return { runs: runs.length, median: result };
 }
 
-/** One sentence per budget the medians miss. Budgets come from testing.md. */
-export function findMisses(name: string, summary: Summary, budgets: Budgets): string[] {
+/**
+ * Per-scenario ceilings or floors that replace a budget the scenario is known to miss, with the
+ * measured CI value behind them (quality/ratchets/lighthouse.json `unmetBudgets`). The rubric
+ * budget stays in `budgets`; an unmet one is reported as a notice and the replacement is enforced.
+ */
+export type UnmetBudgets = Record<string, Partial<Budgets>>;
+
+type Verdict = { misses: string[]; unmet: string[] };
+
+/** Misses (fail) and documented unmet budgets (notice) for one scenario. Budgets come from testing.md. */
+export function evaluate(
+  name: string,
+  summary: Summary,
+  budgets: Budgets,
+  unmetBudgets: UnmetBudgets = {},
+): Verdict {
   const m = summary.median;
-  const misses: string[] = [];
-  const atLeast = (label: string, value: number, floor: number) => {
-    if (value < floor) misses.push(`${name}: ${label} ${value} is below ${floor}`);
+  const accepted = unmetBudgets[name] ?? {};
+  const out: Verdict = { misses: [], unmet: [] };
+  const check = (
+    key: keyof Budgets,
+    label: string,
+    value: number,
+    budget: number,
+    below: boolean,
+  ) => {
+    const bad = (limit: number) => (below ? value < limit : value > limit);
+    const relation = below ? "below" : "above";
+    const replacement = accepted[key];
+    if (replacement !== undefined) {
+      if (bad(replacement))
+        out.misses.push(
+          `${name}: ${label} ${value} is ${relation} ${replacement} (documented replacement for the ${budget} budget)`,
+        );
+      else if (bad(budget))
+        out.unmet.push(
+          `${name}: ${label} ${value} is ${relation} the ${budget} budget (documented unmet target, enforced at ${replacement})`,
+        );
+    } else if (bad(budget)) out.misses.push(`${name}: ${label} ${value} is ${relation} ${budget}`);
   };
-  const atMost = (label: string, value: number, ceiling: number) => {
-    if (value > ceiling) misses.push(`${name}: ${label} ${value} is above ${ceiling}`);
-  };
-  atLeast("performance", m.performance, budgets.performance);
-  atLeast("accessibility", m.accessibility, budgets.accessibility);
-  atLeast("best practices", m.bestPractices, budgets.bestPractices);
-  atMost("TBT ms", m.tbtMs, budgets.tbtMs);
-  atMost("LCP ms", m.lcpMs, budgets.lcpMs);
-  atMost("CLS", m.cls, budgets.cls);
-  return misses;
+  check("performance", "performance", m.performance, budgets.performance, true);
+  check("accessibility", "accessibility", m.accessibility, budgets.accessibility, true);
+  check("bestPractices", "best practices", m.bestPractices, budgets.bestPractices, true);
+  check("tbtMs", "TBT ms", m.tbtMs, budgets.tbtMs, false);
+  check("lcpMs", "LCP ms", m.lcpMs, budgets.lcpMs, false);
+  check("cls", "CLS", m.cls, budgets.cls, false);
+  return out;
 }
+
+/** One sentence per budget the medians miss. */
+export const findMisses = (
+  name: string,
+  summary: Summary,
+  budgets: Budgets,
+  unmetBudgets: UnmetBudgets = {},
+): string[] => evaluate(name, summary, budgets, unmetBudgets).misses;
 
 export function renderMarkdown(
   results: Record<string, Summary>,
   misses: string[],
   version: string,
+  unmet: string[] = [],
 ): string {
   const rows = Object.entries(results).map(([name, { runs, median: m }]) =>
     [
@@ -105,12 +144,19 @@ export function renderMarkdown(
     ].join(" | "),
   );
   return [
-    `### Lighthouse medians (lighthouse ${version}, warn mode)`,
+    `### Lighthouse medians (lighthouse ${version}, enforced)`,
     "",
     "| Target | Runs | Perf | A11y | BP | TBT ms | LCP ms | CLS |",
     "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ...rows.map((row) => `| ${row} |`),
     "",
-    misses.length ? misses.map((miss) => `- ${miss}`).join("\n") : "All budgets met.",
+    misses.length ? misses.map((miss) => `- FAIL ${miss}`).join("\n") : "No budget failures.",
+    ...(unmet.length
+      ? [
+          "",
+          "Documented unmet targets (owner budget decision pending):",
+          ...unmet.map((u) => `- ${u}`),
+        ]
+      : []),
   ].join("\n");
 }

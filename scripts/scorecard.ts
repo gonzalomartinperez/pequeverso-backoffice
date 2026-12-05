@@ -428,6 +428,24 @@ export function parseRenames(nameStatus: string): Map<string, string> {
   return renames;
 }
 
+/**
+ * A bundle or Lighthouse baseline may be re-recorded from CI, never from a local run: the file then
+ * carries `rebaseline: { ciRun, reason }` with a CI run id that differs from the one at the base.
+ */
+export function rebaselined(base: Json, current: Json): boolean {
+  const run = (file: Json) =>
+    isObject(file.rebaseline) && typeof file.rebaseline.ciRun === "string"
+      ? file.rebaseline.ciRun
+      : undefined;
+  const reason = isObject(current.rebaseline) ? current.rebaseline.reason : undefined;
+  return (
+    run(current) !== undefined &&
+    run(current) !== run(base) &&
+    typeof reason === "string" &&
+    reason.length > 0
+  );
+}
+
 /** Ratchets that got looser than at the base revision; a file new at the base is not compared. */
 export function loosening(
   name: string,
@@ -450,9 +468,12 @@ export function loosening(
   // budget silences later regressions just as much as a looser number does.
   if (modeOf(base) === "enforce" && modeOf(current) === "warn")
     out.push(`${name}.mode: "warn" is looser than "enforce" at the base revision`);
-  if (typeof base.warnSince === "string" && current.warnSince !== base.warnSince)
+  // The warn window only matters while the file is in warn mode; an enforced file has none.
+  const warnWindow = modeOf(current) === "warn";
+  if (warnWindow && typeof base.warnSince === "string" && current.warnSince !== base.warnSince)
     out.push(`${name}.warnSince: ${String(current.warnSince)} differs from ${base.warnSince}`);
   if (
+    warnWindow &&
     typeof base.enforceAfterDays === "number" &&
     !(
       typeof current.enforceAfterDays === "number" &&
@@ -489,6 +510,8 @@ export function loosening(
       files[to] = typeof seen === "number" && typeof v === "number" ? Math.max(seen, v) : v;
     }
     walk(files, current.files, "files", "files", "higher");
+  } else if ((name === "bundle" || name === "lighthouse") && rebaselined(base, current)) {
+    // A documented re-baseline to CI-measured values: reviewed in the PR, not a silent loosening.
   } else if (name === "bundle" || name === "lighthouse")
     for (const [k, v] of Object.entries(isObject(base.baseline) ? base.baseline : {}))
       walk(

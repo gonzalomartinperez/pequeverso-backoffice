@@ -13,6 +13,7 @@ import {
   parseFlags,
   parseRenames,
   type Run,
+  rebaselined,
   validate,
 } from "../../scripts/scorecard.ts";
 
@@ -380,4 +381,23 @@ test("every file in quality/ratchets parses to an object with sane leaves", () =
     assert.ok(typeof parsed === "object" && parsed !== null && !Array.isArray(parsed), file);
     walk(parsed, file);
   }
+});
+
+test("a bundle or Lighthouse baseline may only rise through a documented CI re-baseline", () => {
+  const base = { mode: "warn", baseline: { routes: { "/panel": 100 } } };
+  const raised = { mode: "enforce", baseline: { routes: { "/panel": 120 } } };
+  assert.equal(loosening("bundle", base, raised).length, 1);
+  const documented = { ...raised, rebaseline: { ciRun: "1", reason: "CI value" } };
+  assert.deepEqual(loosening("bundle", base, documented), []);
+  // The same run id twice, a missing reason or a mode downgrade is not a new re-baseline.
+  assert.equal(rebaselined({ rebaseline: { ciRun: "1" } }, documented), false);
+  assert.equal(rebaselined(base, { rebaseline: { ciRun: "2", reason: "" } }), false);
+  assert.equal(
+    loosening("bundle", { ...base, mode: "enforce" }, { ...documented, mode: "warn" }).length,
+    1,
+  );
+  // An enforced file has no warn window to extend.
+  const window = { mode: "warn", warnSince: "2026-11-14", enforceAfterDays: 14, baseline: {} };
+  assert.equal(loosening("lighthouse", window, { mode: "enforce", baseline: {} }).length, 0);
+  assert.equal(loosening("lighthouse", window, { mode: "warn", baseline: {} }).length, 2);
 });
