@@ -1,20 +1,24 @@
 {
-  "$comment": "Mutation ratchet (M2.2, ADR 0018). Measured by the full mutation run on a GitHub-hosted ubuntu-24.04 runner (PR #140, run 44956309025, 2026-11-21; StrykerJS 10.1.1, tap-runner, FC_SEED=20261114, FC_NUM_RUNS=25): 1,680 mutants in scope, 1,273 killed, score 75.77. The hosted runner is the gating environment; a loaded local run counted 4 timeouts as detected (76.8). Per-file values are floors of the measured per-file scores. Values may only go up (scripts/scorecard.ts flags a decrease); raise them by hand toward the targets (break 70, permission module 85). RuntimeError, CompileError and Ignored mutants are excluded, as in scripts/mutation-gate.ts.",
+  "$comment": "Mutation ratchet (M2.2, ADR 0018), raised 2026-12-05 to CI measurements minus a 0.5 margin (floored to one decimal). Global score and per-file values: nightly full run 47530389121 on develop (919542767, hosted ubuntu-24.04, StrykerJS, tap-runner): 1,813 killed, 0 timeout, 297 survived, 49 no coverage, score 83.97. account.ts and audit.ts: green #185 CI run 47557662401 (59c1771, incremental run): account.ts 93.81, audit.ts 94.62 (audit.ts was not in the nightly report). Score = (killed + timeout) / (all mutants except RuntimeError, CompileError, Ignored), as in scripts/mutation-gate.ts. Values may only go up (scripts/scorecard.ts flags a decrease). Targets still open: permission module 85 (domain/access.ts is 84.31), server/csp.ts 75 (37.50). Two files keep their previous integer floor (analytics validate.ts 78, auth domain access.ts 84) because measured minus 0.5 would be lower and floors never decrease.",
   "values": [
     {
       "key": "score",
-      "value": 75.7
+      "value": 83.4
     }
   ],
   "files": {
-    "src/features/auth/application/access.ts": 87,
+    "src/features/auth/application/access.ts": 87.2,
+    "src/features/auth/application/account.ts": 93.3,
     "src/features/auth/domain/access.ts": 84,
+    "src/features/auth/domain/audit.ts": 94.1,
+    "src/features/auth/domain/sessions.ts": 90.8,
     "src/features/analytics/adapters/validate.ts": 78,
-    "src/features/operations/adapters/telemetry-validate.ts": 77,
-    "src/features/operations/adapters/validate.ts": 63,
-    "src/features/operations/domain/summary.ts": 66,
-    "src/server/csp.ts": 37,
-    "src/server/fixture-safety.ts": 72,
-    "src/server/env-parse.ts": 83
+    "src/features/operations/adapters/telemetry-validate.ts": 77.2,
+    "src/features/operations/adapters/validate.ts": 77.2,
+    "src/features/operations/domain/metric.ts": 88.9,
+    "src/features/operations/domain/summary.ts": 78.2,
+    "src/server/csp.ts": 37.0,
+    "src/server/fixture-safety.ts": 72.2,
+    "src/server/env-parse.ts": 88.1
   }
 }
