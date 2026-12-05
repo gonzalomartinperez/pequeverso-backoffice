@@ -1,6 +1,6 @@
 // Deterministic stand-in for the API's private ops endpoint (tests and local previews only).
 // Serves contracts/ops/summary.fixture.json — explicitly SYNTHETIC data — behind the same bearer
-// check as the API. Variants for tests: GET /__variant?name=single|missing|invalid|down|runs-rich|current|budget-over|budget-zero.
+// check as the API. Variants for tests: GET /__variant?name=single|missing|invalid|down|runs-rich|current|budget-over|budget-zero|catalog-stale|catalog-error|catalog-aged|catalog-elapsed.
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
@@ -35,6 +35,14 @@ function withBudget(patch: Record<string, unknown>): unknown {
   return { ...fixture, budget: { ...(fixture.budget as Record<string, unknown>), ...patch } };
 }
 
+function withCatalog(patch: Record<string, unknown>): unknown {
+  return { ...fixture, catalog: { ...(fixture.catalog as Record<string, unknown>), ...patch } };
+}
+
+function hoursAgo(hours: number): string {
+  return new Date(Date.now() - hours * 3_600_000).toISOString();
+}
+
 function isoDay(offset: number): string {
   const now = new Date();
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + offset))
@@ -58,6 +66,20 @@ function payload(): unknown {
       month_spend: { confirmed: "10.400000", estimated: "0.100000", pending: "0.200000" },
       remaining_month: "-1.700000",
     });
+  // Prices verified nine days ago, past the 168 h window: the API itself says unverified.
+  if (variant === "catalog-stale")
+    return withCatalog({ price_status: "unverified", verified_at: hoursAgo(9 * 24) });
+  // The API still says "verified" but the 168 h window has elapsed: stale all the same.
+  if (variant === "catalog-elapsed") return withCatalog({ verified_at: hoursAgo(9 * 24) });
+  // Active catalogue whose last sync failed an hour ago.
+  if (variant === "catalog-error")
+    return withCatalog({
+      verified_at: hoursAgo(1),
+      last_failure: "HTTPStatusError",
+      last_failure_at: hoursAgo(1),
+    });
+  // Prices verified 43 h ago of a 168 h window: about 5 d 4 h left.
+  if (variant === "catalog-aged") return withCatalog({ verified_at: hoursAgo(43) });
   if (variant === "budget-zero")
     return withBudget({ monthly_limit: "0.00", monthly_cutoff: "0.00" });
   if (variant === "single") {
