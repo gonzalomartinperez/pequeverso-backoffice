@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import { es } from "#shared/i18n/es.ts";
 import { buttonStyles, KitButton } from "#shared/kit/button.tsx";
