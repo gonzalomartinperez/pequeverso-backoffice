@@ -5,6 +5,7 @@
 //   node scripts/scorecard.ts [--out scorecard.json] [--coverage coverage-summary.json]
 //     [--bundle bundle-report.json] [--lighthouse lighthouse-summary.json]
 //     [--mutation stryker-mutation.json] [--flake results.json[,kit-results.json...]]
+//     [--alerts alerts.json]   `{ "openHighCritical": <count> }` from the code-scanning alert API
 //     [--ci-runs ci-runs.json]   `gh run list --json startedAt,updatedAt` of recent green PR runs
 //     [--base origin/develop]   fail when a ratchet is looser than at that base revision
 import { spawnSync } from "node:child_process";
@@ -37,6 +38,8 @@ export type Inputs = {
   flake?: Json[];
   /** Recent green pull-request CI runs: `{ startedAt, updatedAt }` each. */
   ciRuns?: Json[];
+  /** Open high or critical code-scanning alerts: `{ openHighCritical: number }`. */
+  alerts?: Json;
 };
 
 export const AXES = [
@@ -355,6 +358,20 @@ export function readings(input: Inputs): { readings: Reading[]; gaps: Gap[] } {
       ),
     );
   else gaps.push(pending("D3", "flake.count", "M2.5"));
+  const alertLimit = ratchets.security?.openHighCritical;
+  if (input.alerts && isObject(alertLimit))
+    out.push(
+      reading(
+        "D5",
+        "security.openHighCritical",
+        input.alerts.openHighCritical,
+        limit(alertLimit, "limit", "security.openHighCritical.limit"),
+        "lower",
+        ratchets.security,
+      ),
+    );
+  else if (!isObject(alertLimit) || alertLimit.status !== "gap")
+    gaps.push(pending("D5", "security.openHighCritical", "M1.7"));
   if (input.ciRuns) {
     const file = ratchets["ci-duration"];
     const d = ciDurations(input.ciRuns);
@@ -573,6 +590,7 @@ const VALUE_FLAGS = [
   "--mutation",
   "--flake",
   "--ci-runs",
+  "--alerts",
   "--base",
 ];
 /** Every flag takes a value; a missing value, one starting with `--` or an unknown flag throws. */
@@ -696,6 +714,14 @@ export function loosening(
         "lower",
       );
   else if (name === "flake") walk(base.count, current.count, "count", "count", "lower");
+  else if (name === "security")
+    walk(
+      isObject(base.openHighCritical) ? base.openHighCritical.limit : undefined,
+      isObject(current.openHighCritical) ? current.openHighCritical.limit : undefined,
+      "openHighCritical.limit",
+      "limit",
+      "lower",
+    );
   else if (name === "ci-duration")
     for (const k of ["p50Minutes", "p95Minutes"]) walk(base[k], current[k], k, k, "lower");
   else for (const k of keys) walk(base[k], current[k], k, k, "lower");
@@ -732,6 +758,8 @@ if (import.meta.main) {
         .split(",")
         .filter(Boolean)
         .map((file) => JSON.parse(readFileSync(file, "utf8")) as Json);
+    const alerts = read("--alerts");
+    if (alerts) input.alerts = alerts;
     const ciRuns = read("--ci-runs");
     if (ciRuns) input.ciRuns = ciRuns as unknown as Json[];
     const commit =

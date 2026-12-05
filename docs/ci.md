@@ -153,7 +153,7 @@ FC_NUM_RUNS=1000 FC_FUZZ_RUNS=5000 node --test tests/unit/properties.test.ts tes
 Nightly workflow wiring is deferred to M2.10. Tests use committed synthetic examples,
 bounded mutations and explicit invitation timestamps, with no network calls.
 
-## Performance budgets (warn mode, M2.8)
+## Performance budgets (enforced, M2.8 and audit task 7)
 
 - **Bundle**: the `build` job runs `node scripts/check-bundle.ts` after the build. Next 16
   (`--webpack`) has no `app-build-manifest.json` and no `route-bundle-stats.json`; first-load JS
@@ -198,6 +198,12 @@ digest move or a signed Debian security pin. The PostgreSQL artifact pins its se
 exact Debian versions and is built without cache, so a superseded version fails the build loudly;
 refresh the pins from the Debian archive (or move the base digest) in a normal task PR.
 
+The `attest` job (push to develop or main) saves the release-candidate app image
+(`docker save`, kept one day as `rc-image`), attests build provenance and the CycloneDX SBOM of the
+same image against the archive's SHA-256 digest with `actions/attest`, verifies both with
+`gh attestation verify --repo`, and keeps the bundles as `rc-provenance` (30 days). The subject is
+the archive, not a registry digest, because publication to GHCR stays off until M7 (DR-13).
+
 ## Scheduled supply-chain workflows
 
 All three call or copy the pinned `engineering-standards` v1.0.0 templates:
@@ -237,8 +243,12 @@ suppressions and missing doc links, reads every `quality/ratchets/*.json`, and w
 named gap with a reason and the milestone that closes it; a gap is never a number. It fails when a
 measurement is worse than its ratchet, when a command crashes or a ratchet or artifact is incomplete,
 and (on pull requests, `--base origin/<base>`) when a ratchet file is looser than at the base branch (a file may set `"mode": "warn"` for the 14-day maturity
-window). Coverage, bundle and Lighthouse readings are accepted through `--coverage`, `--bundle` and
-`--lighthouse` and are named gaps until a run supplies them.
+window). The job downloads the latest green develop artifacts and passes them: `--coverage`,
+`--bundle`, `--lighthouse`, `--mutation` (nightly report), `--flake` (Playwright JSON of every
+shard), `--ci-runs` (p50 and p95 of the last 30 green pull-request runs) and `--alerts` (open high
+or critical code-scanning alerts). An input that cannot be fetched leaves a named gap, never a zero.
+An axis with any named gap reports `partial`, never `pass`; the run prints every gap and whether it
+is judged by the evaluator or only waiting for an artifact.
 
 The `Contract drift` job runs `scripts/contract-drift.ts`: it fetches the pinned producer files
 from the API repository's `develop` branch over public raw GitHub URLs (no token), reports

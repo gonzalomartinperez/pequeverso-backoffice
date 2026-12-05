@@ -546,8 +546,36 @@ test("every input flag the nightly workflow passes is a known value flag", () =>
     "--mutation",
     "--flake",
     "--ci-runs",
+    "--alerts",
     "--base",
   ];
   for (const flag of flags) assert.deepEqual(parseFlags([flag, "x"]), { [flag]: "x" });
   assert.throws(() => parseFlags(["--nope", "x"]), /unknown argument/);
+});
+
+test("open high or critical alerts are a lower-is-better reading; without a feed they stay a named gap", () => {
+  const d5 = (c: ReturnType<typeof buildScorecard>) =>
+    (c.axes as Record<string, { metrics: { id: string; status: string }[] }>).D5?.metrics ?? [];
+  const withAlerts = (count: number) =>
+    buildScorecard({ ratchets, local, alerts: { openHighCritical: count } }, meta);
+  const limit = (ratchets.security?.openHighCritical as unknown as { limit: number }).limit;
+  assert.equal(typeof limit, "number");
+  assert.equal(
+    d5(withAlerts(limit)).find((m) => m.id === "security.openHighCritical")?.status,
+    "pass",
+  );
+  assert.equal(
+    d5(withAlerts(limit + 1)).find((m) => m.id === "security.openHighCritical")?.status,
+    "fail",
+  );
+  assert.throws(
+    () => buildScorecard({ ratchets, local, alerts: {} }, meta),
+    /not a finite number|missing/,
+  );
+  assert.equal(d5(card()).find((m) => m.id === "security.openHighCritical")?.status, "gap");
+  assert.equal(
+    loosening("security", { openHighCritical: { limit: 3 } }, { openHighCritical: { limit: 4 } })
+      .length,
+    1,
+  );
 });

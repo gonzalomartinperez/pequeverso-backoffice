@@ -429,6 +429,90 @@ jobs:
         run: scripts/smoke-image.sh pequeverso-backoffice:rc
       - name: Compare bounded IAM settings and restore with the exact app image
         run: scripts/smoke-postgres.sh pequeverso-backoffice:rc /tmp/postgres-receipt pequeverso-backoffice-postgres:rc
+      - name: Save the release-candidate image archive (push only; input of the attest job)
+        if: github.event_name == 'push'
+        run: docker save pequeverso-backoffice:rc -o "$RUNNER_TEMP/rc-image.tar"
+      - name: Upload the release-candidate image archive
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rc-image
+          path: ${{ runner.temp }}/rc-image.tar
+          retention-days: 1
+          if-no-files-found: error
+
+  attest:
+    # Release-candidate evidence (audit task 16). The image that passed the container checks is
+    # archived (docker save), and on push (develop, main) its SHA-256 digest gets a build-provenance
+    # attestation and a CycloneDX SBOM attestation from the Syft SBOM above, then the job verifies
+    # both with `gh attestation verify`. Pull requests only record that the attestation is push-only.
+    # The subject is the OCI archive, not a registry digest: GHCR publication stays off until M7
+    # (DR-13), so no image is pushed anywhere. The job handles only GitHub-owned actions and this
+    # run's own artifacts; it is the only job holding id-token and attestations write.
+    name: Release-candidate provenance and SBOM
+    needs: [classify, container]
+    if: contains(fromJSON(needs.classify.outputs.jobs), 'attest')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Pull requests and other events attest nothing
+        if: github.event_name != 'push'
+        run: echo "Provenance and SBOM attestations are created on pushes to develop and main only."
+      - name: Download the release-candidate image archive
+        if: github.event_name == 'push'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rc-image
+          path: rc
+      - name: Download the SBOM of the same image
+        if: github.event_name == 'push'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sbom-pequeverso-backoffice.cdx.json
+          path: sbom
+      - name: Record the archive digest
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          digest=$(sha256sum rc/rc-image.tar | cut -d' ' -f1)
+          echo "RC_DIGEST=sha256:${digest}" >> "$GITHUB_ENV"
+          printf 'Release-candidate archive digest: sha256:%s\nSource commit: %s\n' "$digest" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - name: Attest build provenance of the archive
+        if: github.event_name == 'push'
+        id: provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: rc/rc-image.tar
+      - name: Attest the CycloneDX SBOM against the same archive
+        if: github.event_name == 'push'
+        id: sbom
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: rc/rc-image.tar
+          sbom-path: sbom/sbom-pequeverso-backoffice.cdx.json
+      - name: Verify both attestations on the archive digest
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh attestation verify rc/rc-image.tar --repo "$GITHUB_REPOSITORY" --predicate-type https://slsa.dev/provenance/v1
+          gh attestation verify rc/rc-image.tar --repo "$GITHUB_REPOSITORY" --predicate-type https://cyclonedx.org/bom
+          echo "Verified ${RC_DIGEST} (provenance and SBOM)." >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the attestation bundles
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rc-provenance
+          path: |
+            ${{ steps.provenance.outputs.bundle-path }}
+            ${{ steps.sbom.outputs.bundle-path }}
+          retention-days: 30
+          if-no-files-found: error
 
   browser:
     # The production build from the build job + real PostgreSQL + the real Better Auth callback
@@ -697,6 +781,7 @@ jobs:
         build,
         database,
         container,
+        attest,
         browser,
         lighthouse,
         visual,
