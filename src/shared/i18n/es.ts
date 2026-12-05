@@ -2,7 +2,16 @@ export const es = {
   kit: {
     metadataTitle: "Kit (solo desarrollo)",
     title: "Kit de componentes",
-    description: "Esqueleto de desarrollo: los componentes se añaden aquí con todos sus estados.",
+    description: "Página de desarrollo: cada componente compartido con todos sus estados.",
+    sections: {
+      outcomes: "Resultados de una ejecución",
+      surfaces: "Superficies",
+      loading: "Carga",
+      keys: "Teclas",
+    },
+    surfaceNames: { flat: "Plana", paper: "Papel", inset: "Hundida" },
+    keyLabels: { control: "Ctrl", k: "K" },
+    shortcutHint: "Abrir la paleta de comandos",
   },
   signIn: {
     metadataTitle: "Ingresar · Backoffice Pequeverso",

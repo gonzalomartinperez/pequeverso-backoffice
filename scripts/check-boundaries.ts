@@ -98,7 +98,7 @@ function place(src: string, file: string): Place | null {
       rel,
     );
   if (feature) return { feature: feature[1] ?? null, layer: feature[2] as Layer };
-  if (/^shared\/(?:ui|lib|i18n)\//.test(rel)) return { feature: null, layer: "shared" };
+  if (/^shared\/(?:ui|kit|lib|i18n)\//.test(rel)) return { feature: null, layer: "shared" };
   if (rel.startsWith("server/")) return { feature: null, layer: "server" };
   if (rel.startsWith("app/") || rel === "proxy.ts" || rel === "instrumentation.ts")
     return { feature: null, layer: "app" };
@@ -279,7 +279,7 @@ function lengthProblems(parsed: ReadonlyMap<string, Module>, src: string, root: 
   return [...parsed].flatMap(([file, module]) => {
     const rel = posix(path.relative(src, file));
     const layer = module.place?.layer;
-    if (layer !== "presentation" && !rel.startsWith("shared/ui/")) return [];
+    if (layer !== "presentation" && !/^shared\/(?:ui|kit)\//.test(rel)) return [];
     const lines = module.file.getLineStarts().length;
     return lines > PRESENTATION_MAX_LINES
       ? [

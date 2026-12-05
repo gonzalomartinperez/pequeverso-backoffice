@@ -11,6 +11,7 @@
       "!package-lock.json",
       "!next-env.d.ts",
       "!public",
+      "!src/shared/tokens/theme.css",
       "!contracts/ops/ops.schema.json",
       "!contracts/ops/ops.summary.example.json",
       "!contracts/telemetry/ops.telemetry.schema.json",
