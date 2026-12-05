@@ -12,7 +12,7 @@ test("operations routes show their own heading and section", async ({ page }) =>
   for (const { path, title, section } of [
     { path: "/panel/ejecuciones", title: "Ejecuciones", section: "#recent-title" },
     { path: "/panel/consumo", title: "Consumo", section: "#daily-title" },
-    { path: "/panel/catalogo", title: "Catálogo", section: "#catalog-title" },
+    { path: "/panel/catalogo", title: "Catálogo", section: '[data-testid="ficha"]' },
   ]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
