@@ -41,7 +41,7 @@ const legendLabel = (value: string) => <span style={{ color: "var(--body)" }}>{v
  * assistive technology, so the SVG is hidden from it and the keyboard layer is off. Missing
  * values stay gaps (null), they are not drawn as zero. No animation: values appear at once.
  */
-export function DailyCharts({ rows }: { rows: ChartRow[] }) {
+export function DailyCharts({ rows, runsOnly = false }: { rows: ChartRow[]; runsOnly?: boolean }) {
   return (
     <div className="grid min-w-0 grid-cols-1 gap-5">
       <figure className="m-0 min-w-0 rounded-md border border-line bg-surface p-3">
@@ -97,55 +97,57 @@ export function DailyCharts({ rows }: { rows: ChartRow[] }) {
           </ResponsiveContainer>
         </div>
       </figure>
-      <figure className="m-0 min-w-0 rounded-md border border-line bg-surface p-3">
-        <figcaption className="mb-2 text-small font-extrabold text-ink">
-          {es.operations.daily.costChart}
-        </figcaption>
-        <div aria-hidden="true" className="h-64 w-full" data-testid="chart-cost">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={rows}
-              accessibilityLayer={false}
-              margin={{ top: 8, right: 8, left: -4, bottom: 0 }}
-            >
-              <CartesianGrid stroke="var(--line)" vertical={false} />
-              <XAxis
-                dataKey="day"
-                tick={axis}
-                tickLine={false}
-                axisLine={{ stroke: "var(--line-strong)" }}
-              />
-              <YAxis
-                tick={axis}
-                tickLine={false}
-                axisLine={false}
-                tickFormatter={(v: number) => v.toFixed(2)}
-              />
-              <Tooltip
-                {...tooltip}
-                formatter={(value) =>
-                  typeof value === "number" ? `US$ ${value.toFixed(4)}` : String(value)
-                }
-              />
-              <Legend wrapperStyle={legendStyle} formatter={legendLabel} />
-              <Bar
-                dataKey="confirmed"
-                name={es.operations.budget.confirmed}
-                stackId="cost"
-                fill="var(--chart-confirmed)"
-                isAnimationActive={false}
-              />
-              <Bar
-                dataKey="estimated"
-                name={es.operations.budget.estimated}
-                stackId="cost"
-                fill="var(--chart-estimated)"
-                isAnimationActive={false}
-              />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </figure>
+      {runsOnly ? null : (
+        <figure className="m-0 min-w-0 rounded-md border border-line bg-surface p-3">
+          <figcaption className="mb-2 text-small font-extrabold text-ink">
+            {es.operations.daily.costChart}
+          </figcaption>
+          <div aria-hidden="true" className="h-64 w-full" data-testid="chart-cost">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={rows}
+                accessibilityLayer={false}
+                margin={{ top: 8, right: 8, left: -4, bottom: 0 }}
+              >
+                <CartesianGrid stroke="var(--line)" vertical={false} />
+                <XAxis
+                  dataKey="day"
+                  tick={axis}
+                  tickLine={false}
+                  axisLine={{ stroke: "var(--line-strong)" }}
+                />
+                <YAxis
+                  tick={axis}
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={(v: number) => v.toFixed(2)}
+                />
+                <Tooltip
+                  {...tooltip}
+                  formatter={(value) =>
+                    typeof value === "number" ? `US$ ${value.toFixed(4)}` : String(value)
+                  }
+                />
+                <Legend wrapperStyle={legendStyle} formatter={legendLabel} />
+                <Bar
+                  dataKey="confirmed"
+                  name={es.operations.budget.confirmed}
+                  stackId="cost"
+                  fill="var(--chart-confirmed)"
+                  isAnimationActive={false}
+                />
+                <Bar
+                  dataKey="estimated"
+                  name={es.operations.budget.estimated}
+                  stackId="cost"
+                  fill="var(--chart-estimated)"
+                  isAnimationActive={false}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </figure>
+      )}
     </div>
   );
 }

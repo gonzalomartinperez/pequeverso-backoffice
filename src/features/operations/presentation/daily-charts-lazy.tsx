@@ -8,10 +8,10 @@ import type { ChartRow } from "./daily-charts.tsx";
  * in the real charts does not shift the layout. The table next to the charts already carries
  * the data, so nothing is lost while the chart code loads.
  */
-function ChartsPlaceholder() {
+function Placeholder({ captions }: { captions: string[] }) {
   return (
     <div className="grid min-w-0 grid-cols-1 gap-5" data-testid="charts-loading">
-      {[es.operations.daily.runsChart, es.operations.daily.costChart].map((caption) => (
+      {captions.map((caption) => (
         <figure key={caption} className="m-0 min-w-0 rounded-md border border-line bg-surface p-3">
           <figcaption className="mb-2 text-small font-extrabold text-ink">{caption}</figcaption>
           <div aria-hidden="true" className="h-64 w-full" />
@@ -19,6 +19,14 @@ function ChartsPlaceholder() {
       ))}
     </div>
   );
+}
+
+function BothPlaceholder() {
+  return <Placeholder captions={[es.operations.daily.runsChart, es.operations.daily.costChart]} />;
+}
+
+function RunsPlaceholder() {
+  return <Placeholder captions={[es.operations.daily.runsChart]} />;
 }
 
 /**
@@ -29,9 +37,13 @@ function ChartsPlaceholder() {
  */
 const Charts = dynamic(() => import("./daily-charts.tsx").then((module) => module.DailyCharts), {
   ssr: false,
-  loading: ChartsPlaceholder,
+  loading: BothPlaceholder,
+});
+const RunsChart = dynamic(() => import("./daily-charts.tsx").then((module) => module.DailyCharts), {
+  ssr: false,
+  loading: RunsPlaceholder,
 });
 
-export function LazyDailyCharts({ rows }: { rows: ChartRow[] }) {
-  return <Charts rows={rows} />;
+export function LazyDailyCharts({ rows, runsOnly }: { rows: ChartRow[]; runsOnly?: boolean }) {
+  return runsOnly ? <RunsChart rows={rows} runsOnly /> : <Charts rows={rows} />;
 }

@@ -20,25 +20,35 @@ export function OpsFrame({
   reading,
   children,
   unavailableContent,
+  aside,
+  note,
 }: {
   title: string;
   refreshHref: string;
   reading: OpsReading;
   children: (summary: OpsSummary, fetchedAt: Date) => ReactNode;
   unavailableContent?: ReactNode;
+  /** Right of the title, before the refresh link (the Resumen stamp). */
+  aside?: ReactNode;
+  /** Margin note under the title; only passed when the data supports it. */
+  note?: string | null;
 }) {
   return (
     <div className="flex flex-col gap-5">
-      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-        <div className="flex flex-col gap-1">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-1">
           <h1 className="text-heading">{title}</h1>
+          {note ? <p className="text-small italic text-muted">{note}</p> : null}
           <p className="text-small text-muted">
             {es.operations.readingDescription(f.when(reading.fetchedAt))}
           </p>
         </div>
-        <LinkButton href={refreshHref} variant="outline" size="sm">
-          {es.operations.refresh}
-        </LinkButton>
+        <div className="flex flex-wrap items-center gap-4">
+          {aside}
+          <LinkButton href={refreshHref} variant="outline" size="sm">
+            {es.operations.refresh}
+          </LinkButton>
+        </div>
       </header>
       {reading.status === "ok" ? (
         children(reading.summary, reading.fetchedAt)
