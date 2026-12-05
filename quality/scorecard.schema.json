@@ -129,7 +129,7 @@
           "type": "string"
         },
         "status": {
-          "enum": ["pass", "warn", "fail", "gap"]
+          "enum": ["pass", "partial", "warn", "fail", "gap"]
         },
         "metrics": {
           "type": "array",
