@@ -16,7 +16,8 @@ const KINDS = {
  * never colour alone. The full warning is never cut: below 640 px a short visible form
  * replaces it while the full sentence stays in the accessible name and the `title`. It carries no
  * read time: a layout survives client navigation, so a time here would go stale. `null` data is
- * the neutral placeholder while the reading streams in, with the same height.
+ * the neutral placeholder while the reading streams in, with the same height; it carries no
+ * test id and is hidden from assistive technology, so only the final strip is addressable.
  */
 export function StatusStrip({ environment, data }: { environment: string; data: StripData }) {
   const synthetic = data?.kind === "synthetic";
@@ -24,8 +25,9 @@ export function StatusStrip({ environment, data }: { environment: string; data: 
   return (
     <section
       aria-label={es.shell.strip.label}
-      data-testid="status-strip"
-      data-kind={data?.kind ?? "pending"}
+      {...(data
+        ? { "data-testid": "status-strip", "data-kind": data.kind }
+        : { "aria-hidden": true })}
       className={cn(
         "shell-gutter flex min-h-(--shell-strip) items-center gap-3 border-b text-label",
         synthetic

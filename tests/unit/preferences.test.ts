@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  decidePreference,
   isPreferenceName,
   PREFERENCES,
   parsePreference,
@@ -67,5 +68,56 @@ describe("interface preferences", () => {
   it("uses distinct cookie names", () => {
     const names = Object.values(PREFERENCES).map((spec) => spec.cookie);
     assert.equal(new Set(names).size, names.length);
+  });
+});
+
+describe("decidePreference", () => {
+  const ok = {
+    origin: "https://panel.example",
+    expectedOrigin: "https://panel.example",
+    contentType: "application/json",
+    body: { name: "theme", value: "dark" },
+    secure: true,
+  };
+
+  it("sets an HttpOnly, SameSite=Lax cookie, Secure on https only", () => {
+    const secure = decidePreference(ok);
+    assert.equal(secure.status, 204);
+    assert.match(
+      secure.setCookie ?? "",
+      /^pv_theme=dark; Path=\/; Max-Age=31536000; HttpOnly; SameSite=Lax; Secure$/,
+    );
+    assert.doesNotMatch(decidePreference({ ...ok, secure: false }).setCookie ?? "", /Secure/);
+  });
+
+  it("refuses a missing or foreign origin first, then a non-JSON body, then bad names and values", () => {
+    assert.equal(decidePreference({ ...ok, origin: null }).status, 403);
+    assert.equal(decidePreference({ ...ok, origin: "https://evil.example" }).status, 403);
+    assert.equal(decidePreference({ ...ok, contentType: "text/plain" }).status, 415);
+    assert.equal(decidePreference({ ...ok, contentType: null }).status, 415);
+    for (const body of [
+      null,
+      "x",
+      {},
+      { name: "theme" },
+      { name: "theme", value: "pink" },
+      { name: "x", value: "dark" },
+    ])
+      assert.equal(decidePreference({ ...ok, body }).status, 400, JSON.stringify(body));
+    assert.equal(decidePreference({ ...ok, origin: null, body: null }).status, 403);
+    assert.equal(
+      decidePreference({ ...ok, body: { name: "theme", value: "dark" } }).setCookie !== undefined,
+      true,
+    );
+    assert.equal(decidePreference({ ...ok, contentType: "text/plain" }).setCookie, undefined);
+  });
+
+  it("writes the cookie name and value of each preference", () => {
+    for (const [name, spec] of Object.entries(PREFERENCES))
+      for (const value of spec.values)
+        assert.match(
+          decidePreference({ ...ok, body: { name, value } }).setCookie ?? "",
+          new RegExp(`^${spec.cookie}=${value};`),
+        );
   });
 });

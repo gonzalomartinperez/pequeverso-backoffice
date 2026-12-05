@@ -9,8 +9,9 @@ import { cn } from "#shared/lib/cn.ts";
 import type { Preferences } from "#shared/lib/preferences.ts";
 import { BrandMark } from "#shared/ui/brand-mark.tsx";
 import { Breadcrumbs } from "./breadcrumbs.tsx";
+import type { Choose } from "./preference-client.ts";
 import { SidebarNav } from "./sidebar-nav.tsx";
-import { type Choose, useSetPreference } from "./use-preference.ts";
+import { useSetPreference } from "./use-preference.tsx";
 import { UserMenu } from "./user-menu.tsx";
 
 /**

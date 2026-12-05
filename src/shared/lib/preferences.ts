@@ -45,3 +45,36 @@ export function readPreferences(get: (cookie: string) => string | undefined): Pr
     nav: read("nav"),
   };
 }
+
+export type PreferenceDecision =
+  | { status: 204; setCookie: string }
+  | { status: 400 | 403 | 415; setCookie?: undefined };
+
+/**
+ * What `POST /panel/preferences` answers, as a pure function of the request facts (the route
+ * only adds the signed-in check): same origin first, then JSON, then a name and value from the
+ * closed table. The cookie is HttpOnly, SameSite=Lax, one year, Secure on an https origin.
+ */
+export function decidePreference(input: {
+  origin: string | null;
+  expectedOrigin: string;
+  contentType: string | null;
+  body: unknown;
+  secure: boolean;
+}): PreferenceDecision {
+  if (input.origin !== input.expectedOrigin) return { status: 403 };
+  if (!input.contentType?.startsWith("application/json")) return { status: 415 };
+  const { name, value } = (input.body ?? {}) as { name?: unknown; value?: unknown };
+  if (!isPreferenceName(name)) return { status: 400 };
+  const parsed = parsePreference(name, value);
+  if (parsed === null) return { status: 400 };
+  const attributes = [
+    `${PREFERENCES[name].cookie}=${parsed}`,
+    "Path=/",
+    `Max-Age=${PREFERENCE_MAX_AGE_SECONDS}`,
+    "HttpOnly",
+    "SameSite=Lax",
+    ...(input.secure ? ["Secure"] : []),
+  ];
+  return { status: 204, setCookie: attributes.join("; ") };
+}

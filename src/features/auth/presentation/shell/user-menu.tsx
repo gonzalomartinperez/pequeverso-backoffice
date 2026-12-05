@@ -3,7 +3,7 @@ import { es } from "#shared/i18n/es.ts";
 import { Menu, type MenuItem } from "#shared/kit/menu.tsx";
 import type { Preferences } from "#shared/lib/preferences.ts";
 import { authClient } from "../auth-client.ts";
-import type { Choose } from "./use-preference.ts";
+import type { Choose } from "./preference-client.ts";
 
 /**
  * Account menu: initial avatar, role badge, an identity header (not interactive), theme and

@@ -295,7 +295,7 @@ test("layout shift on /panel stays under 0.05", async ({ page, browserName }) =>
     }).observe({ type: "layout-shift", buffered: true });
   });
   await openPanel(page);
-  await expect(page.getByTestId("status-strip")).not.toHaveAttribute("data-kind", "pending");
+  await expect(page.getByTestId("status-strip")).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(500);
   const value = await page.evaluate(
