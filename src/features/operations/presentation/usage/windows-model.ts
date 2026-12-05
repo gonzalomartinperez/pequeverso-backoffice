@@ -11,6 +11,7 @@ export type WindowFacts = {
   title: string;
   outcomes: LedgerItem[];
   failures: HBarItem[];
+  failuresEmpty: string;
   latency: LedgerItem[];
   tokens: LedgerItem[];
 };
@@ -36,6 +37,13 @@ export function failureBars(failures: RunWindow["failures"]): HBarItem[] {
   });
 }
 
+/** Message for a window without failure reasons: "none" only when zero failed runs are reported. */
+export function failureEmptyMessage(failed: number | null): string {
+  if (failed === 0) return es.operations.runs.noFailures;
+  if (failed === null) return es.operations.runs.failuresUnknown;
+  return es.operations.runs.failuresWithoutReasons(f.count(failed));
+}
+
 export function windowFacts(window: RunWindow): WindowFacts {
   const { runs, tokens } = window;
   const accepted = acceptedRuns(runs);
@@ -52,6 +60,7 @@ export function windowFacts(window: RunWindow): WindowFacts {
       { term: es.operations.runs.replacedByRules, value: f.count(window.replaced) },
     ],
     failures: failureBars(window.failures),
+    failuresEmpty: failureEmptyMessage(runs.failed),
     latency: [
       { term: es.operations.runs.firstTextQuantiles, value: pair(window.latency.firstDelta) },
       { term: es.operations.runs.fullReplyQuantiles, value: pair(window.latency.total) },

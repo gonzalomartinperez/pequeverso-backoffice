@@ -596,6 +596,9 @@ export const es = {
       code: "Código",
       count: "Cantidad",
       noFailures: "Sin fallos registrados en esta ventana.",
+      failuresWithoutReasons: (failed: string) =>
+        `${failed} ejecuciones fallidas, sin el motivo desglosado.`,
+      failuresUnknown: "No hay detalle de fallos disponible para esta ventana.",
       outcome: {
         completed: "Completada",
         failed: "Fallida",
