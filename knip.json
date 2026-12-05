@@ -9,7 +9,9 @@
     "tests/browser/**/*.spec.ts",
     "tests/browser/auth.setup.ts",
     "tests/visual/**/*.spec.ts",
-    "playwright.visual.config.ts"
+    "tests/kit/**/*.spec.ts",
+    "playwright.visual.config.ts",
+    "playwright.kit.config.ts"
   ],
   "ignore": ["tests/authz/fixtures/**"],
   "project": ["src/**/*.{ts,tsx,css}", "scripts/**/*.ts", "tests/**/*.ts", "*.config.ts"],
