@@ -49,14 +49,21 @@ function SortableHead({ label, sort }: { label: string; sort: SortHeader }) {
 export function RunsTable({ rows, sorts }: { rows: RunRow[]; sorts: Record<SortKey, SortHeader> }) {
   const router = useRouter();
   const [active, setActive] = useState(0);
-  const [peek, setPeek] = useState<number | null>(null);
+  const [peekAt, setPeek] = useState<number | null>(null);
+  // Rows can shrink between readings: a stale index closes the sheet instead of showing nothing.
+  const peek = peekAt !== null && peekAt < rows.length ? peekAt : null;
+  const opened = useRef<number | null>(null);
   const refs = useRef<(HTMLTableRowElement | null)[]>([]);
   const current = Math.min(active, rows.length - 1);
   const shown = rows[peek ?? current];
 
   const wide = () => window.matchMedia("(min-width: 768px)").matches;
   const go = (index: number) => router.push(rows[index]?.href as Route);
-  const open = (index: number) => (wide() ? setPeek(index) : go(index));
+  const open = (index: number) => {
+    if (!wide()) return go(index);
+    opened.current = index;
+    setPeek(index);
+  };
   const move = (delta: number) => {
     const next = Math.min(rows.length - 1, Math.max(0, current + delta));
     setActive(next);
@@ -88,19 +95,22 @@ export function RunsTable({ rows, sorts }: { rows: RunRow[]; sorts: Record<SortK
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const node = box.current;
+    if (node) node.dataset.ready = "true";
     const listener = (event: KeyboardEvent) => latest.current(event);
     node?.addEventListener("keydown", listener);
     return () => node?.removeEventListener("keydown", listener);
   }, []);
 
   const close = () => {
+    const moved = peek !== null && peek !== opened.current;
     setPeek(null);
-    // The browser returns focus to the opener; after J or K the row that was shown wins.
-    requestAnimationFrame(() => refs.current[peek ?? current]?.focus());
+    // The browser returns focus to the opener (the row or the "Vista rápida" button); only after
+    // J or K moved the sheet to another row does that row take focus.
+    if (moved) requestAnimationFrame(() => refs.current[peek]?.focus());
   };
 
   return (
-    <div ref={box}>
+    <div ref={box} data-testid="runs-box">
       <table className="w-full border-collapse" data-testid="runs-table">
         <caption className="sr-only">{t.tableCaption}</caption>
         <thead>

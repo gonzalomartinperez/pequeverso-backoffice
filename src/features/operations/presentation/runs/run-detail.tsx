@@ -19,7 +19,10 @@ const back = (
   </Link>
 );
 
-/** Typed state, not a 404: the page must keep its role guard and the reading may simply have moved on. */
+/**
+ * Typed state with HTTP 200, on purpose: the page reads a rolling window, and OpsFrame must render
+ * the API-down and stale states first, so a missing id is not proof of a missing resource.
+ */
 function RunNotFound() {
   return (
     <KitCard

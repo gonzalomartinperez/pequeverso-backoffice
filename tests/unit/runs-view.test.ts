@@ -24,6 +24,7 @@ import {
   toRow,
 } from "../../src/features/operations/presentation/runs/rows.ts";
 import { runLine } from "../../src/features/operations/presentation/runs/run-line.ts";
+import { CHIP } from "../../src/features/operations/presentation/runs/styles.ts";
 
 const summary = parseOpsSummary(
   JSON.parse(readFileSync("contracts/ops/summary.fixture.json", "utf8")),
@@ -225,10 +226,23 @@ describe("RunLine geometry", () => {
     );
     assert.equal((runLine({ ...base, firstMs: 10, totalMs: 0 }) as { first: number }).first, 0);
   });
+  it("flags a first text after the end and says so in the twin", () => {
+    const line = runLine({ ...base, firstMs: 5000, totalMs: 3000 });
+    assert.equal(line.kind === "timed" && line.late, true);
+    assert.match(line.twin, /figura después del fin/);
+    const ok = runLine({ ...base, firstMs: 3000, totalMs: 3000 });
+    assert.equal(ok.kind === "timed" && ok.late, false);
+  });
   it("gives a refused run a single mark", () => {
     const line = runLine({ outcome: "refused", modelCall: false, firstMs: null, totalMs: 0 });
     assert.equal(line.kind, "refused");
     assert.match(line.twin, /Rechazada antes de responder/);
+  });
+});
+
+describe("filter chips", () => {
+  it("show their state through aria-current, not colour alone", () => {
+    assert.match(CHIP, /aria-\[current=true\]/);
   });
 });
 

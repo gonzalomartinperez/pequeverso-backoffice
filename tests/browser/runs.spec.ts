@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { axe, OWNER_STATE, prepare, variant } from "./support.ts";
+import { axe, newPage, OWNER_STATE, prepare, VIEWER_STATE, variant } from "./support.ts";
 
 // Ejecuciones (design playbook 10.2): list, filters and sort in the URL, peek sheet and detail,
 // all on SYNTHETIC data from the mock ops API ("runs-rich" adds a slow run, a repeated code, an
@@ -18,6 +18,9 @@ test.beforeEach(async ({ page }) => {
 });
 
 const rows = (page: Page) => page.getByTestId("run-row");
+/** The table registers its key listener on hydration; acting before that would race it. */
+const ready = (page: Page) =>
+  expect(page.getByTestId("runs-box")).toHaveAttribute("data-ready", "true");
 
 test("filters and sort live in the URL and unknown values are ignored", async ({ page }) => {
   await page.goto(`${LIST}?resultado=failed&orden=-total`);
@@ -90,6 +93,7 @@ test("Enter opens the peek sheet, J and K move rows and Esc returns focus to the
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(LIST);
+  await ready(page);
   const all = rows(page);
   await all.nth(0).focus();
   await page.keyboard.press("j");
@@ -107,8 +111,13 @@ test("Enter opens the peek sheet, J and K move rows and Esc returns focus to the
   await expect(sheet).toBeHidden();
   await expect(all.nth(1)).toBeFocused();
   // The row action opens the same sheet and the route link leaves the list.
-  await all.nth(2).getByRole("button", { name: "Vista rápida" }).click();
+  const quick = all.nth(2).getByRole("button", { name: "Vista rápida" });
+  await quick.click();
   await expect(sheet).toContainText("Código");
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(quick).toBeFocused();
+  await quick.click();
   await sheet.getByRole("link", { name: "Abrir el detalle" }).click();
   await expect(page).toHaveURL(/\/panel\/ejecuciones\/9531985d5d9dc9f8$/);
 });
@@ -129,7 +138,9 @@ test("copy reports the real clipboard result", async ({ page }) => {
       },
     });
   });
+  await page.setViewportSize({ width: 320, height: 800 });
   await page.goto(LIST);
+  await ready(page);
   const button = rows(page)
     .first()
     .getByRole("button", { name: /Copiar identificador/ });
@@ -143,6 +154,12 @@ test("copy reports the real clipboard result", async ({ page }) => {
   });
   await button.click();
   await expect(rows(page).first().getByRole("status")).toContainText("No se pudo copiar");
+  // The failure text wraps inside its cell: the page still does not scroll sideways at 320 px.
+  const m = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  expect(m.scrollWidth).toBeLessThanOrEqual(m.clientWidth);
 });
 
 test("detail of a completed run shows header, ruler with twin, facts and the privacy line", async ({
@@ -163,8 +180,28 @@ test("detail of a completed run shows header, ruler with twin, facts and the pri
   await expect(page.getByTestId("privacy-line")).toHaveText(
     "Sin contenido de conversaciones: solo medidas operativas.",
   );
-  const html = await page.content();
-  expect(html).not.toMatch(/\b(prompt|buyer|cookie|conversation_id|answer_text|message_text)\b/i);
+  // Allowlist: only operational labels are rendered; any other field would show up here.
+  await expect(page.locator("main dt")).toHaveText([
+    "Resultado",
+    "Código",
+    "Modelo configurado (lectura actual)",
+    "Idioma",
+    "Reemplazada por reglas",
+    "Primer texto",
+    "Duración total",
+  ]);
+  await page.goto(LIST);
+  await expect(page.getByTestId("runs-table").locator("th[scope=col]")).toHaveText([
+    "Hora (Argentina)",
+    "Resultado",
+    "Código",
+    "Con modelo",
+    "Idioma",
+    "Primer texto",
+    "Total",
+    "Id",
+    "Acciones",
+  ]);
 });
 
 test("detail of a refused run has one mark, and related runs share the code", async ({ page }) => {
@@ -199,7 +236,10 @@ test("an id outside the recent window shows the not-found variant", async ({ pag
 test("on a phone the row opens the route @mobile", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(LIST);
-  await expect(page.getByRole("button", { name: "Vista rápida" }).first()).toBeHidden();
+  await ready(page);
+  const quick = page.locator("button", { hasText: "Vista rápida" });
+  await expect.poll(() => quick.count()).toBeGreaterThan(0);
+  await expect(quick.first()).toBeHidden();
   await rows(page).nth(1).locator("time").click();
   await expect(page).toHaveURL(/\/panel\/ejecuciones\/128b2f330c5c7fd0$/);
 });
@@ -243,3 +283,20 @@ for (const width of [320, 390, 768, 1440])
       expect(m.scrollWidth, `${path} ${JSON.stringify(m)}`).toBeLessThanOrEqual(m.clientWidth);
     }
   });
+
+test("a viewer reads a run detail and an anonymous visitor is sent to sign in", async ({
+  browser,
+}) => {
+  const viewer = await browser.newContext({ storageState: VIEWER_STATE });
+  const page = await viewer.newPage();
+  await page.goto(`${DETAIL}${COMPLETED}`);
+  await expect(page.getByTestId("run-header")).toContainText("Completada");
+  await viewer.close();
+  const anonymous = await newPage(browser);
+  try {
+    await anonymous.goto(`${DETAIL}${COMPLETED}`);
+    await expect(anonymous).toHaveURL(/\/ingresar/);
+  } finally {
+    await anonymous.context().close();
+  }
+});

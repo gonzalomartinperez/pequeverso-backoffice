@@ -2,9 +2,31 @@ import { es } from "#shared/i18n/es.ts";
 import { KitCard } from "#shared/kit/kit-card.tsx";
 import * as f from "#shared/lib/format.ts";
 import type { RunRow } from "./rows.ts";
-import { runLine } from "./run-line.ts";
+import { type RunLineModel, runLine } from "./run-line.ts";
 
 const t = es.runsView.detail;
+/** A late first mark stops just before the end mark (x 99) instead of hiding under it. */
+const LAST_X = 97;
+
+function Twin({ run, line }: { run: RunRow; line: RunLineModel }) {
+  return (
+    <ul className="mt-3 flex list-none flex-col gap-1 p-0 text-compact" data-testid="run-line-twin">
+      {line.kind === "refused" ? (
+        <li>{t.markRefused}</li>
+      ) : (
+        <>
+          <li>
+            {t.markFirst}: {run.firstMs === null ? f.UNAVAILABLE : run.firstText}
+          </li>
+          <li>
+            {t.markEnd}: {line.endLabel}
+          </li>
+          {line.late ? <li>{t.lineLate}</li> : null}
+        </>
+      )}
+    </ul>
+  );
+}
 
 /** Owned server-rendered SVG ruler (no client JavaScript) with its text twin right below. */
 export function RunLine({ run }: { run: RunRow }) {
@@ -59,8 +81,8 @@ export function RunLine({ run }: { run: RunRow }) {
             )}
             {line.first === null ? null : (
               <line
-                x1={line.first}
-                x2={line.first}
+                x1={Math.min(line.first, LAST_X)}
+                x2={Math.min(line.first, LAST_X)}
                 y1="2"
                 y2="10"
                 strokeWidth="2"
@@ -86,23 +108,7 @@ export function RunLine({ run }: { run: RunRow }) {
           <span>{line.endLabel}</span>
         </p>
       ) : null}
-      <ul
-        className="mt-3 flex list-none flex-col gap-1 p-0 text-compact"
-        data-testid="run-line-twin"
-      >
-        {line.kind === "refused" ? (
-          <li>{t.markRefused}</li>
-        ) : (
-          <>
-            <li>
-              {t.markFirst}: {run.firstMs === null ? f.UNAVAILABLE : run.firstText}
-            </li>
-            <li>
-              {t.markEnd}: {line.endLabel}
-            </li>
-          </>
-        )}
-      </ul>
+      <Twin run={run} line={line} />
     </KitCard>
   );
 }

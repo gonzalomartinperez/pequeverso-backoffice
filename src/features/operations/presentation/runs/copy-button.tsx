@@ -30,7 +30,7 @@ export function CopyButton({ value }: { value: string }) {
       >
         <Glyph aria-hidden="true" className="size-4" />
       </button>
-      <span role="status" className="text-compact text-sys-fg-secondary">
+      <span role="status" className="max-w-32 whitespace-normal text-caption text-sys-fg-secondary">
         {state === "copied" ? es.runsView.copied : null}
         {state === "failed" ? es.runsView.copyFailed : null}
       </span>
