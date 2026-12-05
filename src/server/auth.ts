@@ -90,6 +90,16 @@ export async function currentSessionId(): Promise<string> {
   return session?.session.id ?? "";
 }
 
+/** The display name Better Auth holds for the signed-in person (from the provider), or null. */
+export async function currentUserName(): Promise<string | null> {
+  const session = await auth().api.getSession({
+    headers: await headers(),
+    query: { disableCookieCache: true },
+  });
+  const name = session?.user.name?.trim();
+  return name ? name : null;
+}
+
 function databasePool(): Pool {
   return compose().pool;
 }
