@@ -17,7 +17,7 @@ export function AuditRow({ row, now }: { row: AuditRowView; now: Date }) {
               aria-hidden="true"
               className="mt-0.5 size-4 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none"
             />
-            <span className="[overflow-wrap:break-word]">
+            <span className="[overflow-wrap:anywhere]">
               <span className="font-semibold">{row.action}</span>
               {": "}
               {row.sentence}
