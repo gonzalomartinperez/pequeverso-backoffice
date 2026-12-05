@@ -15,6 +15,25 @@ COPY public ./public
 # `next build` type-checks with the project-local TypeScript 7 CLI; tests are excluded from the image.
 RUN npx next build --webpack
 
+# Signed Debian security patch not yet present in the pinned distroless base (libssl3t64
+# CVE-2026-124709, CVE-2026-107494; base ships 3.5.9-1~deb13u1). The runtime has no apt or shell, so
+# install the exact fixed package here and copy its files plus dpkg metadata into the runtime. Drop
+# this stage, and the two COPY lines in the runtime, once the base digest ships libssl3t64 3.5.10.
+FROM node:24.22.0-trixie-slim@sha256:a6155384446670e9719bdc4fd0ebe4d4b29fb32a8d6aa523da3547a6cfbcf22c AS libssl
+RUN apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 update \
+    && apt-get install -y --no-install-recommends libssl3t64=3.5.10-1~deb13u1 \
+    && rm -rf /var/lib/apt/lists/*
+# Stage the package payload (regular files only) and a distroless-style status.d entry (no Status line).
+RUN set -eu; \
+    mkdir -p /patched/var/lib/dpkg/status.d; \
+    dpkg -L libssl3t64 > /tmp/files.txt; \
+    while read -r f; do \
+        if [ -f "$f" ] || [ -L "$f" ]; then cp --parents -P "$f" /patched; fi; \
+    done < /tmp/files.txt; \
+    dpkg-query -s libssl3t64 > /tmp/status.txt; \
+    grep -v '^Status:' /tmp/status.txt > /patched/var/lib/dpkg/status.d/libssl3t64; \
+    cp /var/lib/dpkg/info/libssl3t64:amd64.md5sums /patched/var/lib/dpkg/status.d/libssl3t64.md5sums
+
 FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:39b0407357c9fadf1a9708d22088f02de21f0e1e8a688474eea2d8701e7d5693 AS runtime
 # Not secret (provenance records build args). ARGs do not cross stages, so both are declared here.
 ARG SERVICE_REVISION=unknown
@@ -30,6 +49,9 @@ WORKDIR /app
 ENV PATH=/nodejs/bin:/usr/local/bin:/usr/bin:/bin
 ENV NODE_ENV=production BACKOFFICE_ENVIRONMENT=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
 ENV SERVICE_REVISION=${SERVICE_REVISION} VERSION=${VERSION}
+# Patched libssl3t64 (see the libssl stage); replaces the base copy and its dpkg metadata.
+COPY --from=libssl /patched/usr/ /usr/
+COPY --from=libssl /patched/var/lib/dpkg/status.d/ /var/lib/dpkg/status.d/
 COPY --chown=65532:65532 LICENSE NOTICE.md THIRD_PARTY_NOTICES.md ./
 COPY --from=build --chown=65532:65532 /app/.next/standalone ./
 COPY --from=build --chown=65532:65532 /app/.next/static ./.next/static
