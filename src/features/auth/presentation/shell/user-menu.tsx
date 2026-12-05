@@ -3,48 +3,41 @@ import { es } from "#shared/i18n/es.ts";
 import { Menu, type MenuItem } from "#shared/kit/menu.tsx";
 import type { Preferences } from "#shared/lib/preferences.ts";
 import { authClient } from "../auth-client.ts";
-import { useSetPreference } from "./use-preference.ts";
-
-const TIME_ZONES = [
-  ["America/Argentina/Buenos_Aires", es.shell.timeZone.argentina],
-  ["UTC", es.shell.timeZone.utc],
-] as const;
+import type { Choose } from "./use-preference.ts";
 
 /**
- * Account menu: initial avatar, role badge, theme, density, time zone, Cuenta and Salir. Choices
- * are cookies the server renders (no flash on the next load). Built on the kit Menu.
+ * Account menu: initial avatar, role badge, an identity header (not interactive), theme and
+ * density groups, Cuenta and Salir. Built on the kit Menu. Time zone joins the menu when the
+ * timestamp formatters consume it, so it never offers a setting that changes nothing.
  */
 export function UserMenu({
   email,
   owner,
   preferences,
+  choose,
   onAccount,
 }: {
   email: string;
   owner: boolean;
-  preferences: Preferences;
+  preferences: Pick<Preferences, "theme" | "density">;
+  choose: Choose;
   onAccount: () => void;
 }) {
-  const { set, failed } = useSetPreference();
   const role = owner ? es.common.owner : es.common.viewer;
   const items: MenuItem[] = [
     ...(["system", "light", "dark"] as const).map((value) => ({
       id: `theme-${value}`,
+      group: es.shell.groups.theme,
       label: es.shell.theme[value],
       checked: preferences.theme === value,
-      onSelect: () => set("theme", value),
+      onSelect: () => choose("theme", value),
     })),
     ...(["comfortable", "compact"] as const).map((value) => ({
       id: `density-${value}`,
+      group: es.shell.groups.density,
       label: es.shell.density[value],
       checked: preferences.density === value,
-      onSelect: () => set("density", value),
-    })),
-    ...TIME_ZONES.map(([value, label]) => ({
-      id: `tz-${value}`,
-      label,
-      checked: preferences.timeZone === value,
-      onSelect: () => set("timeZone", value),
+      onSelect: () => choose("density", value),
     })),
     { id: "account", label: es.shell.account, onSelect: onAccount },
     {
@@ -65,14 +58,15 @@ export function UserMenu({
       >
         {`${email} · ${owner ? es.panel.ownerInline : es.panel.viewerInline}`}
       </span>
-      {failed ? (
-        <span role="alert" className="text-label text-sys-critical-fg">
-          {es.shell.preferenceFailed}
-        </span>
-      ) : null}
       <Menu
         label={es.shell.userMenu}
         items={items}
+        header={
+          <div className="border-b border-sys-line px-3 py-2 text-label">
+            <p className="max-w-56 truncate font-semibold text-sys-fg">{email}</p>
+            <p className="text-sys-fg-secondary">{role}</p>
+          </div>
+        }
         trigger={
           <>
             <span

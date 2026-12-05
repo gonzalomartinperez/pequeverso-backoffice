@@ -12,7 +12,21 @@ export type MenuItem = {
   onSelect: () => void;
   destructive?: boolean;
   checked?: boolean;
+  /** Consecutive items with the same group are wrapped in a labelled `role="group"`. */
+  group?: string;
 };
+
+type Section = { group: string | undefined; entries: { item: MenuItem; index: number }[] };
+
+function sectionsOf(items: MenuItem[]): Section[] {
+  const sections: Section[] = [];
+  items.forEach((item, index) => {
+    const last = sections.at(-1);
+    if (last && last.group === item.group) last.entries.push({ item, index });
+    else sections.push({ group: item.group, entries: [{ item, index }] });
+  });
+  return sections;
+}
 
 /**
  * Menu on the native Popover API: the browser handles light dismiss, Escape and top-layer
@@ -22,10 +36,13 @@ export function Menu({
   trigger,
   items,
   label,
+  header,
 }: {
   trigger: ReactNode;
   items: MenuItem[];
   label: string;
+  /** Non-interactive content above the items (identity, for instance); outside the menu role. */
+  header?: ReactNode;
 }) {
   const id = useId();
   const popover = useRef<HTMLDivElement>(null);
@@ -47,8 +64,6 @@ export function Menu({
         ref={popover}
         id={id}
         popover="auto"
-        role="menu"
-        aria-label={label}
         onBeforeToggle={(event) => {
           // The popover lives in the top layer, so place it under its trigger explicitly.
           if (event.newState !== "open" || !opener.current) return;
@@ -65,39 +80,78 @@ export function Menu({
         }}
         className="m-0 min-w-44 rounded-card border border-sys-border-elev bg-sys-surface-raised p-1 shadow-sys-2"
       >
-        {items.map((item, index) => (
-          <button
-            key={item.id}
-            type="button"
-            {...(item.checked === undefined
-              ? { role: "menuitem" }
-              : { role: "menuitemradio", "aria-checked": item.checked })}
-            tabIndex={-1}
-            onClick={() => {
-              item.onSelect();
-              popover.current?.hidePopover();
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Tab") {
-                popover.current?.hidePopover();
-                return;
-              }
-              if (hasModifier(event)) return;
-              const target = nextIndex(event.key, index, items.length, "vertical");
-              if (target === null) return;
-              event.preventDefault();
-              focusItem(target);
-            }}
-            className={cn(
-              "flex min-h-8 w-full items-center rounded-control px-3 text-left text-compact hover:bg-sys-surface-hover focus-visible:bg-sys-surface-hover pointer-coarse:min-h-11",
-              item.destructive ? "text-sys-critical" : "text-sys-fg",
-            )}
-          >
-            {item.label}
-            {item.checked ? <Check aria-hidden="true" className="ml-auto size-4" /> : null}
-          </button>
-        ))}
+        {header}
+        <div role="menu" aria-label={label}>
+          {sectionsOf(items).map((section) => {
+            const entries = section.entries.map(({ item, index }) => (
+              <MenuEntry
+                key={item.id}
+                item={item}
+                onPick={() => {
+                  item.onSelect();
+                  popover.current?.hidePopover();
+                }}
+                onTab={() => popover.current?.hidePopover()}
+                onArrow={(key) => nextIndex(key, index, items.length, "vertical")}
+                focusItem={focusItem}
+              />
+            ));
+            if (!section.group) return entries;
+            return (
+              <fieldset
+                key={section.group}
+                aria-label={section.group}
+                className="m-0 min-w-0 border-0 p-0"
+              >
+                {entries}
+              </fieldset>
+            );
+          })}
+        </div>
       </div>
     </div>
+  );
+}
+
+function MenuEntry({
+  item,
+  onPick,
+  onTab,
+  onArrow,
+  focusItem,
+}: {
+  item: MenuItem;
+  onPick: () => void;
+  onTab: () => void;
+  onArrow: (key: string) => number | null;
+  focusItem: (index: number) => void;
+}) {
+  return (
+    <button
+      type="button"
+      {...(item.checked === undefined
+        ? { role: "menuitem" }
+        : { role: "menuitemradio", "aria-checked": item.checked })}
+      tabIndex={-1}
+      onClick={onPick}
+      onKeyDown={(event) => {
+        if (event.key === "Tab") {
+          onTab();
+          return;
+        }
+        if (hasModifier(event)) return;
+        const target = onArrow(event.key);
+        if (target === null) return;
+        event.preventDefault();
+        focusItem(target);
+      }}
+      className={cn(
+        "flex min-h-8 w-full items-center rounded-control px-3 text-left text-compact hover:bg-sys-surface-hover focus-visible:bg-sys-surface-hover pointer-coarse:min-h-11",
+        item.destructive ? "text-sys-critical" : "text-sys-fg",
+      )}
+    >
+      {item.label}
+      {item.checked ? <Check aria-hidden="true" className="ml-auto size-4" /> : null}
+    </button>
   );
 }

@@ -239,7 +239,8 @@ export const es = {
     userMenuLabel: (role: string) => `Cuenta, ${role}`,
     theme: { light: "Tema claro", dark: "Tema oscuro", system: "Tema del sistema" },
     density: { comfortable: "Densidad cómoda", compact: "Densidad compacta" },
-    timeZone: { argentina: "Hora de Argentina", utc: "Hora UTC" },
+    groups: { theme: "Tema", density: "Densidad" },
+    unknownPage: "Página no disponible",
     account: "Cuenta",
     signOut: "Salir",
     preferenceFailed: "No se pudo guardar la preferencia.",
@@ -248,9 +249,9 @@ export const es = {
     strip: {
       label: "Estado de los datos",
       synthetic: "Datos sintéticos, no son telemetría de producción",
+      syntheticShort: "Datos sintéticos",
       live: "Datos en vivo",
       unavailable: "Lectura no disponible",
-      readAt: (time: string) => `Leído a las ${time}`,
     },
   },
   panel: {

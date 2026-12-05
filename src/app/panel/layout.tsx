@@ -28,7 +28,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
         <Suspense
           fallback={<StatusStrip environment={es.shell.environment[environment]} data={null} />}
         >
-          <LiveStrip environment={environment} timeZone={preferences.timeZone} />
+          <LiveStrip environment={environment} />
         </Suspense>
       }
       footer={

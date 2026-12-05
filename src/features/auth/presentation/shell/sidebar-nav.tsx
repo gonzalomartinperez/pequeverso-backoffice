@@ -22,13 +22,11 @@ function NavLink({
   current,
   rail,
   onNavigate,
-  describedBy,
 }: {
   item: Destination;
   current: boolean;
   rail: boolean;
   onNavigate: (() => void) | undefined;
-  describedBy?: { "aria-describedby": string };
 }) {
   const Icon = ICONS[item.id];
   return (
@@ -37,7 +35,6 @@ function NavLink({
       prefetch={false}
       aria-current={current ? "page" : undefined}
       {...(onNavigate ? { onClick: onNavigate } : {})}
-      {...describedBy}
       className={cn(
         "relative flex min-h-[var(--sys-density-control)] items-center gap-3 rounded-control px-3 text-compact font-semibold no-underline pointer-coarse:min-h-11",
         rail && "justify-center px-0",
@@ -75,8 +72,9 @@ export function SidebarNav({
           return (
             <li key={item.id}>
               {rail ? (
+                // The link's name is already the label: no aria-describedby repeating it.
                 <Tooltip text={item.label} side="right">
-                  {(describedBy) => <NavLink {...props} describedBy={describedBy} />}
+                  {() => <NavLink {...props} />}
                 </Tooltip>
               ) : (
                 <NavLink {...props} />

@@ -351,8 +351,8 @@
  * hidden under the sticky bars (WCAG 2.4.11).
  */
 :root {
-  --shell-strip: 32px;
-  --shell-topbar: 48px;
+  --shell-strip: 2rem;
+  --shell-topbar: 3rem;
   --shell-sidebar: 232px;
   --shell-rail: 56px;
   --shell-icon: 18px;
@@ -360,7 +360,7 @@
 
 @media (max-width: 639.98px) {
   :root {
-    --shell-topbar: 56px;
+    --shell-topbar: 3.5rem;
   }
 }
 

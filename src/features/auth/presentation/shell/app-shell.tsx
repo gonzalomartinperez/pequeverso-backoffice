@@ -10,7 +10,7 @@ import type { Preferences } from "#shared/lib/preferences.ts";
 import { BrandMark } from "#shared/ui/brand-mark.tsx";
 import { Breadcrumbs } from "./breadcrumbs.tsx";
 import { SidebarNav } from "./sidebar-nav.tsx";
-import { useSetPreference } from "./use-preference.ts";
+import { type Choose, useSetPreference } from "./use-preference.ts";
 import { UserMenu } from "./user-menu.tsx";
 
 /**
@@ -40,13 +40,32 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const [rail, setRail] = useState(preferences.nav === "rail");
+  const [choices, setChoices] = useState({
+    theme: preferences.theme,
+    density: preferences.density,
+  });
   const [drawer, setDrawer] = useState(false);
-  const { set } = useSetPreference();
+  const { set, failed } = useSetPreference();
   // biome-ignore lint/correctness/useExhaustiveDependencies: the drawer closes whenever the route changes
   useEffect(() => setDrawer(false), [pathname]);
   const toggleRail = () => {
-    setRail(!rail);
-    set("nav", rail ? "expanded" : "rail", false);
+    const next = !rail;
+    setRail(next);
+    set("nav", next ? "rail" : "expanded", { onFail: () => setRail(!next) });
+  };
+  // Theme and density apply at once on the root element and roll back if saving fails; the
+  // server renders the saved value on the next load (no flash).
+  const choose: Choose = (name, value) => {
+    const root = document.documentElement;
+    const before = { value: choices[name], applied: root.dataset[name] };
+    setChoices({ ...choices, [name]: value });
+    root.dataset[name] = value;
+    set(name, value, {
+      onFail: () => {
+        setChoices((now) => ({ ...now, [name]: before.value }));
+        if (before.applied) root.dataset[name] = before.applied;
+      },
+    });
   };
   const brand = (
     <span className="flex min-w-0 items-center gap-2.5">
@@ -64,7 +83,7 @@ export function AppShell({
       >
         {es.panel.skipToContent}
       </a>
-      <div className="sticky top-0 z-20 h-(--shell-strip)">{strip}</div>
+      <div className="sticky top-0 z-20 min-h-(--shell-strip)">{strip}</div>
       <div className="lg:flex">
         <div
           className={cn(
@@ -89,7 +108,7 @@ export function AppShell({
           </div>
         </div>
         <div className="min-w-0 flex-1">
-          <header className="shell-gutter sticky top-(--shell-strip) z-10 flex h-(--shell-topbar) items-center gap-3 border-b border-sys-line bg-sys-surface">
+          <header className="shell-gutter sticky top-(--shell-strip) z-10 flex min-h-(--shell-topbar) items-center gap-3 border-b border-sys-line bg-sys-surface">
             <IconButton
               variant="ghost"
               label={es.shell.openMenu}
@@ -103,11 +122,17 @@ export function AppShell({
               <Breadcrumbs pathname={pathname} />
             </div>
             <div className="ml-auto flex items-center gap-2">
+              {failed ? (
+                <span role="alert" className="text-label text-sys-critical-fg">
+                  {es.shell.preferenceFailed}
+                </span>
+              ) : null}
               {palette}
               <UserMenu
                 email={email}
                 owner={owner}
-                preferences={preferences}
+                preferences={choices}
+                choose={choose}
                 onAccount={() => router.push("/panel/cuenta")}
               />
             </div>

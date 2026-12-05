@@ -30,10 +30,12 @@ export function breadcrumbs(pathname: string): Crumb[] {
   const home = { label: es.shell.nav.overview, href: "/panel" } as const;
   const path = pathname.replace(/\/+$/, "");
   const trail: Crumb[] = [home];
-  if (path === "/panel" || !path.startsWith("/panel/")) return [{ ...home, href: null }];
+  if (path === "/panel") return [{ ...home, href: null }];
+  if (!path.startsWith("/panel/")) return [home, { label: es.shell.unknownPage, href: null }];
   const known = DESTINATIONS.find((item) => item.href !== "/panel" && isCurrent(path, item.href));
   if (known) trail.push({ label: known.label, href: known.href });
   else if (path === "/panel/cuenta") trail.push({ label: es.shell.account, href: "/panel/cuenta" });
+  else return [home, { label: es.shell.unknownPage, href: null }];
   const rest = known ? path.slice(known.href.length + 1) : "";
   if (rest === "auditoria") trail.push({ label: es.shell.audit, href: null });
   else if (rest) trail.push({ label: es.shell.detail, href: null });

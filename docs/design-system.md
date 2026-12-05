@@ -106,13 +106,13 @@ keep the plain `BackofficeFrame`). Spec: [design playbook](master-plan/design-pl
 
 | Part | Behaviour |
 |---|---|
-| Status strip | 32 px, sticky, one row: environment, then live, synthetic or unavailable data and the read time in the chosen time zone. Synthetic data flips it to the warning tone with an icon and "Datos sintéticos, no son telemetría de producción" (`data-testid="synthetic-banner"` stays on that text). It streams behind `Suspense` with the same height; `readOperations` is memoized per request so a page that reads the summary shares the fetch |
+| Status strip | 32 px, sticky, one row: environment, then live, synthetic or unavailable data. Synthetic data flips it to the warning tone with an icon and "Datos sintéticos, no son telemetría de producción" (`data-testid="synthetic-banner"` stays on that text; under 640 px a short visible form shows, the full sentence stays in the accessible name and `title`). No read time: a layout survives client navigation, so it would go stale. It streams behind `Suspense` with the same height; `readOperations` is memoized per request so a page that reads the summary shares the fetch |
 | Sidebar | 232 px, six destinations (Accesos owner-only), lucide icons 18 px at stroke 1.75, current item with the bookmark notch and `aria-current="page"`; collapses to a 56 px rail with tooltips (cookie `pv_nav`); footer shows the environment and the build version |
-| Topbar | 48 px (56 px under 640 px): breadcrumbs (last crumb not a link), user menu (kit `Menu`: initial avatar, role badge, theme, density, time zone, Cuenta, Salir). The `palette` slot of `AppShell` is reserved for the command palette and g-shortcuts (PR 2) |
+| Topbar | 48 px (56 px under 640 px): breadcrumbs (last crumb not a link), user menu (kit `Menu`: initial avatar, role badge, identity header, theme and density groups, Cuenta, Salir; time zone joins when the timestamp formatters consume it). The `palette` slot of `AppShell` is reserved for the command palette and g-shortcuts (PR 2) |
 | Tablet and phone | Under 1024 px the sidebar is a drawer (kit `Dialog` with `side`): native `<dialog>`, Escape closes, focus returns to the menu button |
 | Landmarks | Skip link first, `header`, `nav aria-label="Principal"`, `main#contenido`; `scroll-padding-top` equals strip plus topbar; gutters honour the safe-area insets |
 
-Sizes live in `globals.css` (`--shell-strip`, `--shell-topbar`, `--shell-sidebar`, `--shell-rail`,
+Theme and density apply to the root element at once and roll back if saving fails; the rail does the same. Sizes live in `globals.css` in rem (`--shell-strip`, `--shell-topbar`, `--shell-sidebar`, `--shell-rail`,
 `--shell-icon`). Preferences are cookies (`src/shared/lib/preferences.ts`: a closed table of
 names and values) written by `POST /panel/preferences` (same-origin and JSON only, actor re-read,
 HttpOnly, SameSite=Lax, Secure on https); an invalid cookie reads as the default. The kit `Menu`

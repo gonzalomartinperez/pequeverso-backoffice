@@ -31,7 +31,7 @@ test("the first HTML response already carries the chosen theme and density (no f
   expect(fallback).not.toContain("<script>x</script>");
 });
 
-test("choosing theme, density and time zone in the user menu persists in cookies", async ({
+test("choosing theme and density in the user menu applies at once and persists in cookies", async ({
   page,
 }) => {
   await openPanel(page);
@@ -43,21 +43,33 @@ test("choosing theme, density and time zone in the user menu persists in cookies
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await choose("Densidad compacta");
   await expect(page.locator("html")).toHaveAttribute("data-density", "compact");
-  await choose("Hora UTC");
-  await expect(page.getByTestId("status-strip")).toContainText("UTC");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   const cookies = await page.context().cookies(ORIGIN);
-  for (const name of ["pv_theme", "pv_density", "pv_tz"]) {
+  for (const name of ["pv_theme", "pv_density"]) {
     const cookie = cookies.find((item) => item.name === name);
     expect(cookie?.httpOnly, name).toBe(true);
     expect(cookie?.sameSite, name).toBe("Lax");
   }
   await page.getByRole("button", { name: TRIGGER }).click();
-  await expect(page.getByRole("menuitemradio", { name: "Tema oscuro" })).toHaveAttribute(
+  const themes = page.getByRole("group", { name: "Tema" });
+  await expect(themes.getByRole("menuitemradio", { name: "Tema oscuro" })).toHaveAttribute(
     "aria-checked",
     "true",
   );
+  await expect(page.getByRole("group", { name: "Densidad" })).toBeVisible();
+  // The identity header is plain text outside the menu role.
+  await expect(page.getByRole("menu")).not.toContainText("owner@example.test");
+  await expect(page.locator("[popover]:popover-open")).toContainText("owner@example.test");
+});
+
+test("a failed save rolls the optimistic theme back and says so", async ({ page }) => {
+  await openPanel(page);
+  await page.route("**/panel/preferences", (route) => route.fulfill({ status: 500 }));
+  await page.getByRole("button", { name: TRIGGER }).click();
+  await page.getByRole("menuitemradio", { name: "Tema oscuro" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "No se pudo guardar" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "system");
 });
 
 test("the preferences route accepts only same-origin, JSON, listed values", async ({ page }) => {
@@ -132,10 +144,25 @@ test("status strip: synthetic data use the warning tone and stay at the top", as
   const strip = page.getByTestId("status-strip");
   await expect(strip).toHaveAttribute("data-kind", "synthetic");
   await expect(strip).toContainText("Datos sintéticos, no son telemetría de producción");
-  await expect(strip).toContainText("Leído a las");
   expect((await strip.boundingBox())?.height).toBe(32);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   expect((await strip.boundingBox())?.y).toBe(0);
+});
+
+test("status strip: the synthetic warning is never cut on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openPanel(page);
+  const strip = page.getByTestId("status-strip");
+  await expect(strip).toHaveAttribute("data-kind", "synthetic");
+  const banner = page.getByTestId("synthetic-banner");
+  await expect(banner).toContainText("Datos sintéticos");
+  await expect(banner).toHaveAttribute(
+    "title",
+    "Datos sintéticos, no son telemetría de producción",
+  );
+  expect((await strip.boundingBox())?.height).toBe(32);
+  const cut = await strip.evaluate((node) => node.scrollWidth > node.clientWidth);
+  expect(cut).toBe(false);
 });
 
 test("status strip: an unavailable reading says so", async ({ page }) => {
@@ -171,6 +198,8 @@ test("sidebar collapses to a rail with tooltips and remembers it", async ({ page
   await expect.poll(width).toBeLessThan(60);
   const link = nav.getByRole("link", { name: "Ejecuciones" });
   await expect(link).toBeVisible();
+  // The accessible name is the label already: nothing repeats it as a description.
+  await expect(link).not.toHaveAttribute("aria-describedby", /.+/);
   await link.hover();
   await expect(page.getByRole("tooltip", { name: "Ejecuciones" })).toBeVisible();
   await expect
@@ -193,17 +222,20 @@ test("tablet: the sidebar becomes a drawer that traps focus and returns it", asy
   await page.keyboard.press("Enter");
   const drawer = page.getByRole("dialog", { name: "Menú" });
   await expect(drawer).toBeVisible();
+  // The page behind a modal dialog is inert: focus visits the dialog's controls and never an
+  // element of the page (it may leave to the browser chrome, where the body is active).
+  let inside = 0;
   for (let step = 0; step < 9; step++) {
     await page.keyboard.press("Tab");
-    // The page behind a modal dialog is inert: focus stays in the dialog or leaves the page.
-    expect(
-      await page.evaluate(
-        () =>
-          document.activeElement === document.body ||
-          document.activeElement?.closest("dialog") != null,
-      ),
-    ).toBe(true);
+    const where = await page.evaluate(() => {
+      const active = document.activeElement;
+      if (active === document.body) return "chrome";
+      return active?.closest("dialog") ? "dialog" : "page";
+    });
+    expect(where).not.toBe("page");
+    if (where === "dialog") inside++;
   }
+  expect(inside).toBeGreaterThanOrEqual(3);
   await page.keyboard.press("Escape");
   await expect(drawer).toBeHidden();
   await expect(opener).toBeFocused();

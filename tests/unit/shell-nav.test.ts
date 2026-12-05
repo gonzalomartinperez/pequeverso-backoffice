@@ -36,6 +36,15 @@ describe("shell navigation model", () => {
     assert.equal(isCurrent("/panel/ejecuciones-x", "/panel/ejecuciones"), false);
   });
 
+  it("never marks Resumen as the page for an unknown path", () => {
+    for (const path of ["/panel/inexistente", "/panel/x/y", "/otra"]) {
+      const trail = breadcrumbs(path);
+      assert.equal(trail[0]?.label, "Resumen");
+      assert.notEqual(trail[0]?.href, null, path);
+      assert.equal(trail.at(-1)?.label, "Página no disponible", path);
+    }
+  });
+
   it("builds breadcrumbs whose last crumb is not a link", () => {
     for (const path of [
       "/panel",
