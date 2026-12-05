@@ -17,7 +17,7 @@ export type RuleSegment = {
   x: number;
   width: number;
 };
-type RuleTick = { pct: number; label: string; legend: string };
+type RuleTick = { pct: number; label: string; legend: string; row: 0 | 1 | null };
 export type Rule =
   | { state: "unavailable" | "zero" }
   | {
@@ -25,12 +25,18 @@ export type Rule =
       /** Share of the limit already committed, 0 or more (may exceed 100). */
       percent: number;
       segments: RuleSegment[];
+      /** Every positive part, in words, even those past the end of the bar. */
+      parts: { kind: SegmentKind; label: string; amount: string }[];
       ticks: RuleTick[];
       over: boolean;
+      cutoffBeyondLimit: boolean;
       label: string;
     };
 
-export type KeyLine = { state: "ok"; amount: string } | { state: "exhausted" | "unavailable" };
+export type KeyLine =
+  /** `month` is set when the budget is not the current UTC month: the line must say which one. */
+  | { state: "ok"; amount: string; month: string | null }
+  | { state: "exhausted" | "unavailable"; month?: string | null };
 
 const MIN_SEGMENT = 0.5;
 const SEGMENTS = [
@@ -46,19 +52,36 @@ function amount(value: Money): number | null {
 }
 
 /** "Te quedan US$ X": only for a valid remaining amount; at or below zero the cutoff was reached. */
-export function keyLine(summary: OpsSummary): KeyLine {
+export function keyLine(summary: OpsSummary, now: Date): KeyLine {
   const remaining = amount(summary.budget?.remainingMonth ?? null);
   if (remaining === null) return { state: "unavailable" };
+  const budgetMonth = summary.budget?.month ?? null;
+  const month =
+    budgetMonth !== null && budgetMonth !== now.toISOString().slice(0, 7) ? budgetMonth : null;
   return remaining > 0
-    ? { state: "ok", amount: f.usd(summary.budget?.remainingMonth ?? null) }
-    : { state: "exhausted" };
+    ? { state: "ok", amount: f.usd(summary.budget?.remainingMonth ?? null), month }
+    : { state: "exhausted", month };
 }
 
 export function keyLineText(line: KeyLine): string {
-  if (line.state === "ok") return `${es.consumo.keyBefore} ${line.amount} ${es.consumo.keyAfter}`;
+  const suffix = line.month ? ` ${es.consumo.keyMonth(line.month)}` : "";
+  if (line.state === "ok")
+    return `${es.consumo.keyBefore} ${line.amount} ${es.consumo.keyAfter}${suffix}`;
   return line.state === "exhausted"
-    ? es.consumo.cutReached
+    ? `${es.consumo.cutReached}${suffix}`
     : es.operations.budget.noReading(f.UNAVAILABLE);
+}
+
+const LABEL_GAP = 12;
+
+/** Labels go above the bar; one too close to its neighbour moves below it, then is dropped. */
+function placeLabels(ticks: RuleTick[]): RuleTick[] {
+  const last: [number, number] = [-100, -100];
+  return ticks.map((tick) => {
+    const row = ([0, 1] as const).find((r) => tick.pct - last[r] >= LABEL_GAP) ?? null;
+    if (row !== null) last[row] = tick.pct;
+    return { ...tick, row };
+  });
 }
 
 function ticksFor(limit: number, cutoff: number | null): RuleTick[] {
@@ -67,14 +90,15 @@ function ticksFor(limit: number, cutoff: number | null): RuleTick[] {
     pct,
     label: es.consumo.rule.tickLabel(String(pct)),
     legend: es.consumo.rule.tickLabel(String(pct)),
+    row: null as 0 | 1 | null,
   }));
   const ticks: RuleTick[] = fixed.filter((tick) => tick.pct !== cutPct);
   if (cutPct !== null && cutPct > 0 && cutPct < 100) {
     const text = f.pct(Math.round(cutPct * 10) / 10).replace(" %", "");
-    ticks.push({ pct: cutPct, label: text, legend: es.consumo.rule.cutTick(text) });
+    ticks.push({ pct: cutPct, label: text, legend: es.consumo.rule.cutTick(text), row: null });
   }
-  ticks.push({ pct: 100, label: "100", legend: es.consumo.rule.limitTick });
-  return ticks.toSorted((a, b) => a.pct - b.pct);
+  ticks.push({ pct: 100, label: "100", legend: es.consumo.rule.limitTick, row: null });
+  return placeLabels(ticks.toSorted((a, b) => a.pct - b.pct));
 }
 
 /** "La regla": settled, estimated and pending against the month limit, on a 0-100 scale. */
@@ -90,24 +114,31 @@ export function rule(summary: OpsSummary): Rule {
   ];
   const values = parts.map(amount);
   if (values.some((value) => value === null)) return { state: "unavailable" };
+  // The same function Resumen uses for "Llevas X % del presupuesto": a null is not zero.
+  const percent = budgetUse(summary);
+  if (percent === null) return { state: "unavailable" };
+  // Text and legend name every positive part; only the geometry is clipped at the limit.
+  const named = SEGMENTS.flatMap(([kind, label], index) =>
+    (values[index] ?? 0) > 0 ? [{ kind, label, amount: f.usd(parts[index] ?? null), index }] : [],
+  );
   let x = 0;
-  const segments = SEGMENTS.flatMap(([kind, label], index) => {
-    const spent = values[index] ?? 0;
-    if (spent <= 0 || x >= 100) return [];
-    const width = Math.min(Math.max((spent / limit) * 100, MIN_SEGMENT), 100 - x);
-    const segment = { kind, label, amount: f.usd(parts[index] ?? null), x, width };
+  const segments = named.flatMap(({ kind, label, amount: shown, index }) => {
+    if (x >= 100) return [];
+    const width = Math.min(Math.max(((values[index] ?? 0) / limit) * 100, MIN_SEGMENT), 100 - x);
+    const segment = { kind, label, amount: shown, x, width };
     x += width;
     return [segment];
   });
-  // The same function Resumen uses for "Llevas X % del presupuesto".
-  const percent = budgetUse(summary) ?? 0;
-  const text = segments.map((s) => es.consumo.rule.part(s.label, s.amount)).join(", ");
+  const cutoff = amount(budget.monthlyCutoff);
+  const text = named.map((s) => es.consumo.rule.part(s.label, s.amount)).join(", ");
   return {
     state: "ok",
     percent,
     segments,
-    ticks: ticksFor(limit, amount(budget.monthlyCutoff)),
+    parts: named.map(({ kind, label, amount: shown }) => ({ kind, label, amount: shown })),
+    ticks: ticksFor(limit, cutoff),
     over: percent > 100,
+    cutoffBeyondLimit: cutoff !== null && cutoff >= limit,
     label: es.consumo.rule.label(f.pct(percent), text),
   };
 }

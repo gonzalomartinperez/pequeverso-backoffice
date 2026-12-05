@@ -22,9 +22,10 @@ function Line({ line, synthetic }: { line: KeyLine; synthetic: boolean }) {
         {line.state === "ok" ? (
           <>
             {es.consumo.keyBefore} <span data-marker>{line.amount}</span> {es.consumo.keyAfter}
+            {line.month ? ` ${es.consumo.keyMonth(line.month)}` : ""}
           </>
         ) : line.state === "exhausted" ? (
-          es.consumo.cutReached
+          `${es.consumo.cutReached}${line.month ? ` ${es.consumo.keyMonth(line.month)}` : ""}`
         ) : (
           es.operations.budget.noReading(f.UNAVAILABLE)
         )}
@@ -40,7 +41,7 @@ export function UsageView({ reading }: { reading: OpsReading }) {
     <OpsFrame title={es.operations.usageTitle} refreshHref="/panel/consumo" reading={reading}>
       {(summary, fetchedAt) => (
         <>
-          <Line line={keyLine(summary)} synthetic={summary.service.synthetic} />
+          <Line line={keyLine(summary, fetchedAt)} synthetic={summary.service.synthetic} />
           <BulletBar summary={summary} />
           <BudgetLedger summary={summary} />
           <WindowsPanel summary={summary} />

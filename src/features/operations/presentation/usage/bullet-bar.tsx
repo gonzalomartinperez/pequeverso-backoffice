@@ -20,22 +20,29 @@ function Swatch({ kind }: { kind: RuleSegment["kind"] }) {
 
 function Bar({ rule }: { rule: Extract<Rule, { state: "ok" }> }) {
   return (
-    <div className="relative mt-3 w-full max-w-3xl pt-4">
-      <div
-        aria-hidden="true"
-        className="absolute inset-x-0 top-0 h-4 text-caption text-sys-fg-muted"
-      >
-        {rule.ticks.map((tick) => (
-          <span
-            key={tick.pct}
-            className={`absolute tabular-nums ${tick.pct >= 100 ? "-translate-x-full" : "-translate-x-1/2"}`}
-            style={{ left: `${Math.min(tick.pct, 100)}%` }}
-          >
-            {tick.label}
-          </span>
-        ))}
-      </div>
-      <svg role="img" aria-label={rule.label} viewBox="0 0 100 6" className="block w-full">
+    <div
+      className={`relative mt-3 w-full max-w-3xl pt-4 ${rule.ticks.some((tick) => tick.row === 1) ? "pb-4" : ""}`}
+    >
+      {([0, 1] as const).map((row) => (
+        <div
+          key={row}
+          aria-hidden="true"
+          className={`absolute inset-x-0 h-4 text-caption text-sys-fg-muted ${row === 0 ? "top-0" : "bottom-0"}`}
+        >
+          {rule.ticks
+            .filter((tick) => tick.row === row)
+            .map((tick) => (
+              <span
+                key={tick.pct}
+                className={`absolute tabular-nums ${tick.pct >= 100 ? "-translate-x-full" : "-translate-x-1/2"}`}
+                style={{ left: `${Math.min(tick.pct, 100)}%` }}
+              >
+                {tick.label}
+              </span>
+            ))}
+        </div>
+      ))}
+      <svg aria-hidden="true" viewBox="0 0 100 6" className="block w-full">
         <defs>
           <pattern
             id="rule-hatch"
@@ -88,8 +95,11 @@ export function BulletBar({ summary }: { summary: OpsSummary }) {
           </p>
           <Bar rule={rule} />
           {rule.over ? <p className="mt-2 text-compact">{es.consumo.rule.over}</p> : null}
+          {rule.cutoffBeyondLimit ? (
+            <p className="mt-2 text-compact">{es.consumo.rule.cutoffBeyondLimit}</p>
+          ) : null}
           <ul className="mt-3 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-compact">
-            {rule.segments.map((segment) => (
+            {rule.parts.map((segment) => (
               <li key={segment.kind} className="flex items-center gap-2">
                 <Swatch kind={segment.kind} />
                 {es.consumo.rule.part(segment.label, segment.amount)}

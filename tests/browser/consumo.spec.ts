@@ -25,6 +25,8 @@ test("answers how much is left, with the single gold marker on the key line", as
   await expect(line).toContainText("Te quedan US$ 8,56 antes del corte de seguridad");
   await expect(page.locator("[data-marker]")).toHaveCount(1);
   await expect(line.locator("[data-marker]")).toHaveText("US$ 8,56");
+  // The fixture budget is a past month: the line says which one instead of implying "this month".
+  await expect(line).toContainText("(presupuesto de 2026-10)");
   // The shell owns the only polite announcer; the page adds none.
   await expect(page.locator('main [role="status"]')).toHaveCount(0);
 });
@@ -32,12 +34,13 @@ test("answers how much is left, with the single gold marker on the key line", as
 test("la regla draws the three segments, the ticks and a text twin", async ({ page }) => {
   await open(page);
   const rule = page.getByTestId("rule");
-  await expect(rule.getByRole("img")).toHaveAttribute(
-    "aria-label",
+  // The sentence is the twin; the SVG is decoration, so the percentage is announced once.
+  await expect(rule.getByTestId("rule-percent")).toContainText(
     /Comprometido 4,4 % del límite mensual\. Con uso informado: US\$ 0,4123, Estimado: US\$ 0,0180, Pendiente: US\$ 0,0054/,
   );
+  await expect(rule.getByRole("img")).toHaveCount(0);
   await expect(rule).toContainText("Marcas: 50 %, 80 %, Corte de seguridad (90 %), Límite (100 %)");
-  await expect(rule.locator("svg[role=img] rect")).not.toHaveCount(0);
+  await expect(rule.locator("svg[aria-hidden=true] rect")).not.toHaveCount(0);
 });
 
 test("el libro lists the six rows with the UTC day stated and the double-ruled total", async ({
@@ -112,6 +115,43 @@ test("the projection is labelled as an estimate once seven daily points exist", 
   await expect(projection).toContainText("No es una factura ni un compromiso");
 });
 
+test("a budget of the current month is not qualified", async ({ page }) => {
+  await open(page, "current");
+  await expect(page.getByTestId("key-line")).toContainText(
+    "Te quedan US$ 8,56 antes del corte de seguridad",
+  );
+  await expect(page.getByTestId("key-line")).not.toContainText("presupuesto de");
+});
+
+for (const width of [320, 390] as const)
+  test(`tick labels of la regla never overlap at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page);
+    const boxes = () =>
+      page.evaluate(() => {
+        const rects = [
+          ...document.querySelectorAll('[data-testid="rule"] [aria-hidden="true"] > span'),
+        ].map((node) => node.getBoundingClientRect());
+        let overlaps = 0;
+        for (let i = 0; i < rects.length; i++)
+          for (let j = i + 1; j < rects.length; j++) {
+            const a = rects[i];
+            const b = rects[j];
+            if (
+              a &&
+              b &&
+              a.left < b.right &&
+              b.left < a.right &&
+              a.top < b.bottom &&
+              b.top < a.bottom
+            )
+              overlaps++;
+          }
+        return { labels: rects.length, overlaps };
+      });
+    await expect.poll(boxes).toEqual({ labels: 4, overlaps: 0 });
+  });
+
 test("a single daily reading shows no projection and no trend", async ({ page }) => {
   await open(page, "single");
   await expect(page.getByTestId("projection")).toHaveCount(0);
@@ -125,7 +165,13 @@ test("past the limit the key line says the cutoff was reached and the bar is ful
   await expect(page.getByTestId("key-line")).toContainText("Se alcanzó el corte de seguridad");
   await expect(page.locator("[data-marker]")).toHaveCount(0);
   await expect(page.getByTestId("rule")).toContainText("supera el límite");
-  await expect(page.getByTestId("rule").getByRole("img")).toHaveAttribute("aria-label", /107 %/);
+  await expect(page.getByTestId("rule-percent")).toContainText("107 %");
+  // Nothing past the end of the bar is dropped from the words.
+  await expect(page.getByTestId("rule-percent")).toContainText(
+    "Estimado: US$ 0,1000, Pendiente: US$ 0,2000",
+  );
+  await expect(page.getByTestId("rule")).toContainText("Con uso informado: US$ 10,40");
+  await expect(page.getByTestId("key-line")).toContainText("(presupuesto de 2026-10)");
 });
 
 test("screenshots for the design review", async ({ page }, info) => {
@@ -149,7 +195,7 @@ test("a zero limit hides the percentage and says why", async ({ page }) => {
   const rule = page.getByTestId("rule");
   await expect(rule.getByTestId("rule-empty")).toContainText("límite mensual informado es cero");
   await expect(rule).not.toContainText("%");
-  await expect(rule.getByRole("img")).toHaveCount(0);
+  await expect(rule.locator("svg")).toHaveCount(0);
 });
 
 test("without a budget every part says not available instead of showing zero", async ({ page }) => {
