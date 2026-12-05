@@ -15,6 +15,7 @@ import { sessionRowView } from "../../src/features/auth/presentation/access/acce
 import {
   auditRowView,
   csvRows,
+  exportResponse,
   nameOf,
 } from "../../src/features/auth/presentation/access/audit-model.ts";
 
@@ -196,5 +197,44 @@ describe("sessionRowView", () => {
       sessionRowView({ ...base, browser: null, system: null, network: null }, now).network,
       "Red no disponible",
     );
+  });
+});
+
+describe("exportResponse", () => {
+  const entry = {
+    id: "1",
+    at: new Date("2026-12-05T10:00:00Z"),
+    action: "member_removed" as const,
+    actorId: "a",
+    subjectId: "s",
+    actorEmail: "a@example.test",
+    subjectEmail: "=cmd@example.test",
+  };
+
+  it("refuses without a body and never caches", () => {
+    const response = exportResponse({ ok: false, reason: "forbidden" }, "2026-12-05");
+    assert.equal(response.status, 403);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+  });
+
+  it("names the file by day and neutralises formulas", async () => {
+    const response = exportResponse({ ok: true, entries: [entry], truncated: false }, "2026-12-05");
+    assert.equal(response.headers.get("content-type"), "text/csv; charset=utf-8");
+    assert.equal(
+      response.headers.get("content-disposition"),
+      'attachment; filename="auditoria-2026-12-05.csv"',
+    );
+    assert.equal(response.headers.get("x-audit-truncated"), "false");
+    const text = await response.text();
+    assert.match(text, /"'=cmd@example\.test"/);
+    assert.equal(text.includes("truncated"), false);
+  });
+
+  it("closes a truncated file with a note row", async () => {
+    const response = exportResponse({ ok: true, entries: [entry], truncated: true }, "2026-12-05");
+    assert.equal(response.headers.get("x-audit-truncated"), "true");
+    const lines = (await response.text()).trimEnd().split("\r\n");
+    assert.equal(lines.length, 3);
+    assert.match(lines.at(-1) ?? "", /^"","truncated","Exportación incompleta/);
   });
 });

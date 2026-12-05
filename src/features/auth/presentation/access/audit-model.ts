@@ -1,6 +1,7 @@
 import { es } from "#shared/i18n/es.ts";
+import type { AuditExport } from "../../application/account.ts";
 import type { AuditEntry } from "../../application/ports.ts";
-import type { AuditAction, CsvRow } from "../../domain/audit.ts";
+import { type AuditAction, auditCsv, type CsvRow } from "../../domain/audit.ts";
 
 /** Dictionary key of each stored action (stored ids are snake_case, dictionary keys camelCase). */
 const KEY = {
@@ -53,5 +54,32 @@ export function csvRows(entries: readonly AuditEntry[]): CsvRow[] {
       actorId: entry.actorId,
       subjectId: entry.subjectId,
     };
+  });
+}
+
+/**
+ * The download for an export result: private and never cached, named by UTC day. A truncated
+ * export says so inside the file (a closing row) and in a header, not only in one of them.
+ */
+export function exportResponse(result: AuditExport, day: string): Response {
+  if (!result.ok)
+    return new Response(null, { status: 403, headers: { "Cache-Control": "no-store" } });
+  const rows = csvRows(result.entries);
+  if (result.truncated)
+    rows.push({
+      at: null,
+      action: "truncated",
+      actor: es.audit.truncated(result.entries.length),
+      subject: "",
+      actorId: null,
+      subjectId: "",
+    });
+  return new Response(auditCsv(rows), {
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="auditoria-${day}.csv"`,
+      "Cache-Control": "no-store",
+      "X-Audit-Truncated": String(result.truncated),
+    },
   });
 }
