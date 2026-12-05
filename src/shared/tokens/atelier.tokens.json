@@ -1,0 +1,627 @@
+{
+  "$description": "Atelier pack of pequeverso-backoffice: reference ramps and the light/dark mapping of the semantic roles (DTCG). Authority for contrast is scripts/check-tokens.ts.",
+  "ref": {
+    "cream": {
+      "$type": "color",
+      "$value": "oklch(0.9868 0.0118 80)"
+    },
+    "white": {
+      "$type": "color",
+      "$value": "#ffffff"
+    },
+    "sky": {
+      "$type": "color",
+      "$value": "oklch(0.9594 0.02 250)"
+    },
+    "mint": {
+      "$type": "color",
+      "$value": "oklch(0.9616 0.0201 189)"
+    },
+    "navy": {
+      "$type": "color",
+      "$value": "oklch(0.3175 0.1094 256)"
+    },
+    "navy-deep": {
+      "$type": "color",
+      "$value": "oklch(0.2619 0.0887 256)"
+    },
+    "ink": {
+      "$type": "color",
+      "$value": "#0b1f3a"
+    },
+    "slate-700": {
+      "$type": "color",
+      "$value": "#425267"
+    },
+    "slate-600": {
+      "$type": "color",
+      "$value": "#55647a"
+    },
+    "teal": {
+      "$type": "color",
+      "$value": "#007974"
+    },
+    "teal-text": {
+      "$type": "color",
+      "$value": "oklch(0.4352 0.0749 191)"
+    },
+    "gold": {
+      "$type": "color",
+      "$value": "oklch(0.8908 0.1645 94)"
+    },
+    "turquoise": {
+      "$type": "color",
+      "$value": "oklch(0.8521 0.0956 187)"
+    },
+    "night": {
+      "$type": "color",
+      "$value": "oklch(0.215 0.07 256)"
+    },
+    "night-raised": {
+      "$type": "color",
+      "$value": "oklch(0.27 0.075 256)"
+    },
+    "night-inset": {
+      "$type": "color",
+      "$value": "oklch(0.24 0.07 256)"
+    },
+    "night-hover": {
+      "$type": "color",
+      "$value": "oklch(0.31 0.075 256)"
+    },
+    "mist-200": {
+      "$type": "color",
+      "$value": "#cfd8e5"
+    },
+    "mist-400": {
+      "$type": "color",
+      "$value": "#a5b2c4"
+    },
+    "green-700": {
+      "$type": "color",
+      "$value": "#13684b"
+    },
+    "amber-800": {
+      "$type": "color",
+      "$value": "#7b5518"
+    },
+    "berry-700": {
+      "$type": "color",
+      "$value": "#9d2a39"
+    },
+    "blue-700": {
+      "$type": "color",
+      "$value": "#1d5a9e"
+    },
+    "green-300": {
+      "$type": "color",
+      "$value": "#78dca9"
+    },
+    "amber-300": {
+      "$type": "color",
+      "$value": "#f4d660"
+    },
+    "berry-300": {
+      "$type": "color",
+      "$value": "#fb9890"
+    },
+    "blue-300": {
+      "$type": "color",
+      "$value": "#8fbcf0"
+    },
+    "ochre": {
+      "$type": "color",
+      "$value": "#b67700"
+    },
+    "plum": {
+      "$type": "color",
+      "$value": "#754d9e"
+    },
+    "berry-viz": {
+      "$type": "color",
+      "$value": "#a83442"
+    },
+    "navy-viz": {
+      "$type": "color",
+      "$value": "#003169"
+    },
+    "teal-300": {
+      "$type": "color",
+      "$value": "#7ee2d8"
+    },
+    "blue-viz-300": {
+      "$type": "color",
+      "$value": "#6fa0ff"
+    },
+    "ochre-300": {
+      "$type": "color",
+      "$value": "#f6d653"
+    },
+    "berry-viz-300": {
+      "$type": "color",
+      "$value": "#f98f87"
+    },
+    "plum-300": {
+      "$type": "color",
+      "$value": "#e9a6e0"
+    }
+  },
+  "sys": {
+    "light": {
+      "canvas": {
+        "$type": "color",
+        "$value": "{ref.cream}"
+      },
+      "surface": {
+        "$type": "color",
+        "$value": "{ref.white}"
+      },
+      "surface-raised": {
+        "$type": "color",
+        "$value": "{ref.white}"
+      },
+      "surface-inset": {
+        "$type": "color",
+        "$value": "{ref.sky}"
+      },
+      "surface-hover": {
+        "$type": "color",
+        "$value": "oklch(0.9594 0.02 250 / 60%)"
+      },
+      "surface-selected": {
+        "$type": "color",
+        "$value": "oklch(0.9616 0.0201 189)"
+      },
+      "overlay": {
+        "$type": "color",
+        "$value": "oklch(0.2393 0.0581 257 / 45%)"
+      },
+      "fg": {
+        "$type": "color",
+        "$value": "{ref.ink}"
+      },
+      "fg-secondary": {
+        "$type": "color",
+        "$value": "{ref.slate-700}"
+      },
+      "fg-muted": {
+        "$type": "color",
+        "$value": "{ref.slate-600}"
+      },
+      "fg-on-accent": {
+        "$type": "color",
+        "$value": "{ref.white}"
+      },
+      "fg-link": {
+        "$type": "color",
+        "$value": "{ref.teal-text}"
+      },
+      "line-subtle": {
+        "$type": "color",
+        "$value": "oklch(0.3175 0.1094 256 / 8%)"
+      },
+      "line": {
+        "$type": "color",
+        "$value": "oklch(0.3175 0.1094 256 / 14%)"
+      },
+      "line-control": {
+        "$type": "color",
+        "$value": "oklch(0.3175 0.1094 256 / 55%)"
+      },
+      "ring": {
+        "$type": "color",
+        "$value": "{ref.navy}"
+      },
+      "accent": {
+        "$type": "color",
+        "$value": "{ref.navy}"
+      },
+      "accent-hover": {
+        "$type": "color",
+        "$value": "{ref.navy-deep}"
+      },
+      "accent-fg": {
+        "$type": "color",
+        "$value": "{ref.white}"
+      },
+      "accent-soft": {
+        "$type": "color",
+        "$value": "{ref.mint}"
+      },
+      "accent-text": {
+        "$type": "color",
+        "$value": "{ref.teal-text}"
+      },
+      "highlight": {
+        "$type": "color",
+        "$value": "{ref.gold}"
+      },
+      "ok": {
+        "$type": "color",
+        "$value": "{ref.green-700}"
+      },
+      "ok-fg": {
+        "$type": "color",
+        "$value": "#0d4a35"
+      },
+      "ok-soft": {
+        "$type": "color",
+        "$value": "oklch(0.96 0.03 165)"
+      },
+      "ok-line": {
+        "$type": "color",
+        "$value": "oklch(0.55 0.1 165)"
+      },
+      "warn": {
+        "$type": "color",
+        "$value": "{ref.amber-800}"
+      },
+      "warn-fg": {
+        "$type": "color",
+        "$value": "#5c3e0f"
+      },
+      "warn-soft": {
+        "$type": "color",
+        "$value": "oklch(0.96 0.05 90)"
+      },
+      "warn-line": {
+        "$type": "color",
+        "$value": "oklch(0.6 0.11 80)"
+      },
+      "critical": {
+        "$type": "color",
+        "$value": "{ref.berry-700}"
+      },
+      "critical-fg": {
+        "$type": "color",
+        "$value": "#7a1f2c"
+      },
+      "critical-soft": {
+        "$type": "color",
+        "$value": "oklch(0.96 0.02 10)"
+      },
+      "critical-line": {
+        "$type": "color",
+        "$value": "oklch(0.55 0.15 15)"
+      },
+      "info": {
+        "$type": "color",
+        "$value": "{ref.blue-700}"
+      },
+      "info-fg": {
+        "$type": "color",
+        "$value": "#16457a"
+      },
+      "info-soft": {
+        "$type": "color",
+        "$value": "oklch(0.95 0.03 250)"
+      },
+      "info-line": {
+        "$type": "color",
+        "$value": "oklch(0.55 0.12 255)"
+      },
+      "unknown": {
+        "$type": "color",
+        "$value": "{ref.slate-600}"
+      },
+      "unknown-fg": {
+        "$type": "color",
+        "$value": "{ref.slate-700}"
+      },
+      "unknown-soft": {
+        "$type": "color",
+        "$value": "oklch(0.96 0.01 255)"
+      },
+      "unknown-line": {
+        "$type": "color",
+        "$value": "oklch(0.6 0.04 255)"
+      },
+      "viz-1": {
+        "$type": "color",
+        "$value": "{ref.teal}"
+      },
+      "viz-2": {
+        "$type": "color",
+        "$value": "{ref.navy-viz}"
+      },
+      "viz-3": {
+        "$type": "color",
+        "$value": "{ref.ochre}"
+      },
+      "viz-4": {
+        "$type": "color",
+        "$value": "{ref.berry-viz}"
+      },
+      "viz-5": {
+        "$type": "color",
+        "$value": "{ref.plum}"
+      },
+      "viz-seq-1": {
+        "$type": "color",
+        "$value": "oklch(0.93 0.03 190)"
+      },
+      "viz-seq-2": {
+        "$type": "color",
+        "$value": "oklch(0.82 0.07 190)"
+      },
+      "viz-seq-3": {
+        "$type": "color",
+        "$value": "oklch(0.7 0.1 190)"
+      },
+      "viz-seq-4": {
+        "$type": "color",
+        "$value": "oklch(0.55 0.1 190)"
+      },
+      "viz-seq-5": {
+        "$type": "color",
+        "$value": "oklch(0.4 0.08 192)"
+      },
+      "viz-grid": {
+        "$type": "color",
+        "$value": "oklch(0.3175 0.1094 256 / 12%)"
+      },
+      "viz-axis": {
+        "$type": "color",
+        "$value": "{ref.slate-600}"
+      },
+      "viz-withheld": {
+        "$type": "color",
+        "$value": "oklch(0.5 0.04 256)"
+      },
+      "shadow-1": {
+        "$type": "color",
+        "$value": "oklch(0.3175 0.1094 256 / 6%)"
+      },
+      "shadow-2": {
+        "$type": "color",
+        "$value": "oklch(0.3175 0.1094 256 / 10%)"
+      },
+      "shadow-3": {
+        "$type": "color",
+        "$value": "oklch(0.3175 0.1094 256 / 16%)"
+      },
+      "border-elev": {
+        "$type": "color",
+        "$value": "oklch(0.3175 0.1094 256 / 10%)"
+      }
+    },
+    "dark": {
+      "canvas": {
+        "$type": "color",
+        "$value": "{ref.night}"
+      },
+      "surface": {
+        "$type": "color",
+        "$value": "{ref.night-raised}"
+      },
+      "surface-raised": {
+        "$type": "color",
+        "$value": "oklch(0.3 0.075 256)"
+      },
+      "surface-inset": {
+        "$type": "color",
+        "$value": "{ref.night-inset}"
+      },
+      "surface-hover": {
+        "$type": "color",
+        "$value": "{ref.night-hover}"
+      },
+      "surface-selected": {
+        "$type": "color",
+        "$value": "oklch(0.34 0.08 220)"
+      },
+      "overlay": {
+        "$type": "color",
+        "$value": "oklch(0.1 0.04 256 / 60%)"
+      },
+      "fg": {
+        "$type": "color",
+        "$value": "{ref.white}"
+      },
+      "fg-secondary": {
+        "$type": "color",
+        "$value": "{ref.mist-200}"
+      },
+      "fg-muted": {
+        "$type": "color",
+        "$value": "{ref.mist-400}"
+      },
+      "fg-on-accent": {
+        "$type": "color",
+        "$value": "{ref.ink}"
+      },
+      "fg-link": {
+        "$type": "color",
+        "$value": "{ref.turquoise}"
+      },
+      "line-subtle": {
+        "$type": "color",
+        "$value": "oklch(1 0 0 / 8%)"
+      },
+      "line": {
+        "$type": "color",
+        "$value": "oklch(1 0 0 / 14%)"
+      },
+      "line-control": {
+        "$type": "color",
+        "$value": "oklch(1 0 0 / 50%)"
+      },
+      "ring": {
+        "$type": "color",
+        "$value": "{ref.turquoise}"
+      },
+      "accent": {
+        "$type": "color",
+        "$value": "{ref.turquoise}"
+      },
+      "accent-hover": {
+        "$type": "color",
+        "$value": "oklch(0.9 0.08 187)"
+      },
+      "accent-fg": {
+        "$type": "color",
+        "$value": "{ref.ink}"
+      },
+      "accent-soft": {
+        "$type": "color",
+        "$value": "oklch(0.8521 0.0956 187 / 16%)"
+      },
+      "accent-text": {
+        "$type": "color",
+        "$value": "{ref.turquoise}"
+      },
+      "highlight": {
+        "$type": "color",
+        "$value": "oklch(0.8908 0.1645 94 / 20%)"
+      },
+      "ok": {
+        "$type": "color",
+        "$value": "{ref.green-300}"
+      },
+      "ok-fg": {
+        "$type": "color",
+        "$value": "#a9ecc9"
+      },
+      "ok-soft": {
+        "$type": "color",
+        "$value": "oklch(0.78 0.12 165 / 16%)"
+      },
+      "ok-line": {
+        "$type": "color",
+        "$value": "oklch(0.78 0.12 165 / 55%)"
+      },
+      "warn": {
+        "$type": "color",
+        "$value": "{ref.amber-300}"
+      },
+      "warn-fg": {
+        "$type": "color",
+        "$value": "#f8e48f"
+      },
+      "warn-soft": {
+        "$type": "color",
+        "$value": "oklch(0.86 0.14 95 / 16%)"
+      },
+      "warn-line": {
+        "$type": "color",
+        "$value": "oklch(0.86 0.14 95 / 55%)"
+      },
+      "critical": {
+        "$type": "color",
+        "$value": "{ref.berry-300}"
+      },
+      "critical-fg": {
+        "$type": "color",
+        "$value": "#fdbab4"
+      },
+      "critical-soft": {
+        "$type": "color",
+        "$value": "oklch(0.78 0.12 25 / 18%)"
+      },
+      "critical-line": {
+        "$type": "color",
+        "$value": "oklch(0.78 0.12 25 / 60%)"
+      },
+      "info": {
+        "$type": "color",
+        "$value": "{ref.blue-300}"
+      },
+      "info-fg": {
+        "$type": "color",
+        "$value": "#b6d3f6"
+      },
+      "info-soft": {
+        "$type": "color",
+        "$value": "oklch(0.78 0.08 250 / 18%)"
+      },
+      "info-line": {
+        "$type": "color",
+        "$value": "oklch(0.78 0.08 250 / 60%)"
+      },
+      "unknown": {
+        "$type": "color",
+        "$value": "{ref.mist-400}"
+      },
+      "unknown-fg": {
+        "$type": "color",
+        "$value": "{ref.mist-200}"
+      },
+      "unknown-soft": {
+        "$type": "color",
+        "$value": "oklch(1 0 0 / 8%)"
+      },
+      "unknown-line": {
+        "$type": "color",
+        "$value": "oklch(1 0 0 / 40%)"
+      },
+      "viz-1": {
+        "$type": "color",
+        "$value": "{ref.teal-300}"
+      },
+      "viz-2": {
+        "$type": "color",
+        "$value": "{ref.blue-viz-300}"
+      },
+      "viz-3": {
+        "$type": "color",
+        "$value": "{ref.ochre-300}"
+      },
+      "viz-4": {
+        "$type": "color",
+        "$value": "{ref.berry-viz-300}"
+      },
+      "viz-5": {
+        "$type": "color",
+        "$value": "{ref.plum-300}"
+      },
+      "viz-seq-1": {
+        "$type": "color",
+        "$value": "oklch(0.38 0.05 200)"
+      },
+      "viz-seq-2": {
+        "$type": "color",
+        "$value": "oklch(0.5 0.08 195)"
+      },
+      "viz-seq-3": {
+        "$type": "color",
+        "$value": "oklch(0.62 0.1 192)"
+      },
+      "viz-seq-4": {
+        "$type": "color",
+        "$value": "oklch(0.74 0.1 190)"
+      },
+      "viz-seq-5": {
+        "$type": "color",
+        "$value": "oklch(0.86 0.09 188)"
+      },
+      "viz-grid": {
+        "$type": "color",
+        "$value": "oklch(1 0 0 / 12%)"
+      },
+      "viz-axis": {
+        "$type": "color",
+        "$value": "{ref.mist-400}"
+      },
+      "viz-withheld": {
+        "$type": "color",
+        "$value": "oklch(0.7 0.03 256)"
+      },
+      "shadow-1": {
+        "$type": "color",
+        "$value": "oklch(0 0 0 / 30%)"
+      },
+      "shadow-2": {
+        "$type": "color",
+        "$value": "oklch(0 0 0 / 40%)"
+      },
+      "shadow-3": {
+        "$type": "color",
+        "$value": "oklch(0 0 0 / 50%)"
+      },
+      "border-elev": {
+        "$type": "color",
+        "$value": "oklch(1 0 0 / 10%)"
+      }
+    }
+  }
+}
