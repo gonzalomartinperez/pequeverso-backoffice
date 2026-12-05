@@ -60,7 +60,16 @@ export async function axe(page: Page) {
   await page.waitForLoadState("load");
   await expect(page).toHaveTitle(/\S/);
   // A colour transition still running (a theme just switched) would be read half-way by axe.
-  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
+  // Only finite animations are awaited (shimmer and spinners never end), for at most 2 s.
+  await page.evaluate(async () => {
+    const finite = () =>
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Number.POSITIVE_INFINITY)
+        .map((a) => a.finished.catch(() => undefined));
+    const settle = Promise.all(finite()).then(() => Promise.all(finite()));
+    await Promise.race([settle, new Promise((done) => setTimeout(done, 2000))]);
+  });
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
