@@ -82,10 +82,15 @@ export function RunsTable({ rows, sorts }: { rows: RunRow[]; sorts: Record<SortK
       onRow: target === refs.current[current],
     });
     if (!action) return;
-    event.preventDefault();
-    if (action === "route") go(current);
-    else if (action === "peek") open(current);
-    else move(action === "next" ? 1 : -1);
+    // J and K are left uncancelled: the shell's "g then k" chord must still see its second key.
+    if (action !== "next" && action !== "prev") event.preventDefault();
+    const run = {
+      next: () => move(1),
+      prev: () => move(-1),
+      route: () => go(current),
+      peek: () => open(current),
+    };
+    run[action]();
   };
 
   // A native listener (not a JSX handler): the wrapper is not a control, and the sheet is a DOM
