@@ -447,12 +447,14 @@ jobs:
       PR_ENGINES: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
       BROWSER_ENGINES: ${{ github.event_name == 'pull_request' && 'chromium webkit' || 'chromium firefox webkit' }}
       BROWSER_SET: ${{ github.event_name == 'pull_request' && 'chromium-webkit' || 'all' }}
-      # failOnFlakyTests only on main and release (PRs into main); elsewhere flaky tests only warn.
-      PW_FAIL_ON_FLAKY: ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.base_ref == 'main')) && '1' || '0' }}
+      # A test that passes only on retry fails the job on every pull request and push (flake
+      # evidence, audit task 8); the JSON reports below keep the first-attempt result.
+      PW_FAIL_ON_FLAKY: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2 # the merge ref: HEAD^1 is the base, used to find the changed specs
       - name: Record checked source identity
         env:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -499,13 +501,38 @@ jobs:
       - name: Component kit interactions (next dev serves the dev-only /__kit; no database)
         run: |
           if [ "$PR_ENGINES" = "true" ]; then npm run test:kit; else npx playwright test --config playwright.kit.config.ts; fi
-      - name: Report flaky tests (passed only on retry)
+      - name: Repeat the changed browser specs 3 times without retries (pull requests)
+        if: github.event_name == 'pull_request'
+        env:
+          TEST_DATABASE_URL: postgres://backoffice:ci-only@127.0.0.1:5432/backoffice_test
+        run: |
+          set -euo pipefail
+          mapfile -t specs < <(git diff --name-only --diff-filter=AM HEAD^1 HEAD -- 'tests/browser/*.spec.ts')
+          if [ "${#specs[@]}" -eq 0 ]; then
+            echo "No browser spec changed."
+            exit 0
+          fi
+          if [ "${#specs[@]}" -gt 6 ]; then
+            echo "::notice title=repeat-each::${#specs[@]} specs changed; repeating the first 6"
+            specs=("${specs[@]:0:6}")
+          fi
+          # --reporter=list keeps the first suite's JSON report (results.json) intact.
+          npx playwright test --project=chromium --project=mobile-webkit --repeat-each=3 --retries=0 --reporter=list "${specs[@]}"
+      - name: Report flaky tests (first attempt failed, retry passed)
         if: always()
         run: |
           flaky=$(jq -s 'map(.stats.flaky // 0) | add // 0' playwright-json/results.json playwright-json/kit-results.json 2>/dev/null || echo 0)
           if [ "$flaky" != "0" ]; then
-            echo "::warning title=Flaky browser tests::$flaky test(s) passed only on retry (policy: fix or quarantine within 7 days)"
+            echo "::error title=Flaky browser tests::$flaky test(s) passed only on retry; PW_FAIL_ON_FLAKY=1 fails the job (fix the test, do not retry it away)"
           fi
+      - name: Upload the Playwright JSON reports (every attempt; read by the scorecard)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-results
+          path: playwright-json/*.json
+          retention-days: 30
+          if-no-files-found: warn
 
   lighthouse:
     # Enforced (audit task 7): the production build from the build job on the preview stack (real

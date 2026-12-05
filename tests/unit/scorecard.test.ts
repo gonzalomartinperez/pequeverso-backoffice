@@ -6,6 +6,7 @@ import {
   buildScorecard,
   countSuppressions,
   deletedRatchets,
+  flakeCount,
   type Inputs,
   loadRatchets,
   loosening,
@@ -465,4 +466,35 @@ test("a mutation report is read as higher-is-better; an absent baselined file is
   assert.equal(withMutation(mutationReport(70, 30)).summary.regressions, 2);
   assert.throws(() => withMutation({}), /no files object/);
   assert.throws(() => withMutation({ files: {} }), /no countable mutants/);
+});
+
+const pwTest = (status: string) => ({
+  status,
+  results: [{ status: "failed" }, { status: "passed" }],
+});
+const pwReport = (...statuses: string[]) => ({
+  suites: [
+    {
+      specs: [{ tests: statuses.slice(0, 1).map(pwTest) }],
+      suites: [{ specs: [{ tests: statuses.slice(1).map(pwTest) }] }],
+    },
+  ],
+});
+
+test("a flaky Playwright test is counted from the report and fails the ratchet of zero", () => {
+  assert.deepEqual(flakeCount([pwReport("expected", "flaky", "skipped", "expected")]), {
+    flaky: 1,
+    tests: 3,
+  });
+  assert.deepEqual(flakeCount([pwReport("expected"), pwReport("flaky")]), { flaky: 1, tests: 2 });
+  assert.throws(() => flakeCount([pwReport("skipped")]), /no executed tests/);
+  assert.throws(() => flakeCount([{}]), /no executed tests/);
+  const ratchetOf = (count: number) => ({ ...ratchets, flake: { count } });
+  const run = (report: Record<string, unknown>) =>
+    buildScorecard({ ratchets: ratchetOf(0), local, flake: [report] }, meta);
+  assert.equal(run(pwReport("expected", "expected")).summary.regressions, 0);
+  assert.equal(run(pwReport("expected", "flaky")).summary.regressions, 1);
+  assert.equal(loosening("flake", { count: 0 }, { count: 2 }).length, 1);
+  assert.equal(loosening("flake", { count: 2 }, { count: 0 }).length, 0);
+  assert.equal(ratchets.flake?.count, 0);
 });
