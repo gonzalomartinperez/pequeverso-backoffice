@@ -26,7 +26,7 @@ function Facts({ facts }: { facts: WindowFacts }) {
         {facts.failures.length ? (
           <HBarList items={facts.failures} className="mt-2" />
         ) : (
-          <p className="mt-1 text-compact">{es.operations.runs.noFailures}</p>
+          <p className="mt-1 text-compact">{facts.failuresEmpty}</p>
         )}
       </section>
       <section aria-labelledby={`w${facts.hours}-latency`} className="min-w-0">
