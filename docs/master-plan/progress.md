@@ -69,7 +69,7 @@ Updated on every task merge (not only at milestones). One row per task that is `
 | M4.9 | done | `docs/m4-stage-spans-request` | #153 | `664ff9f` | 2026-11-22 | Handoff to the API lead, ADR 0016, contract test pins the absence of stage spans |
 | contract | done | `chore/m4-contract-repin` | #152 | `023d075` | 2026-11-22 | Ops, telemetry, analytics re-pinned to API `6c1147e` (description strings only); drift watch green |
 | unplanned | done | `fix/deps-distroless-libc6` | #159 | `c6dc1b3` | 2026-11-22 | glibc CVE-2026-19499 and CVE-2026-5435: distroless runtime re-pinned, PostgreSQL fixture pins libc 2.41-12+deb13u5 |
-| M5.1 | partly done (slice 1 of 3) | `feat/m5-token-pipeline` | #167 | `4669061` | 2026-12-05 | DTCG packs, owned generator (ADR 0019), `check-tokens` and `check-literals`. **Open:** primitives with all states, `/__kit`, `sync-kit.ts` and `kit.lock.json`, upstream kit PR to the sibling |
+| M5.1 | partly done (slices 1 to 3 of 5) | `feat/m5-token-pipeline`, `feat/m5-kit-primitives`, `feat/m5-kit-forms` | #167, #171, this PR | `4669061`, see git log | 2026-12-05 | Tokens and generator (ADR 0019), StatusPill (plum refused), Skeleton, KitCard (token shadow), Kbd, KitButton, IconButton, Field, Input, Select, Checkbox, Choice, Switch with state tests. **Open:** overlays (Tabs, Dialog, Sheet, Menu, Tooltip, Toast), `sync-kit.ts`, `kit.lock.json`, upstream kit PR to the sibling |
 | unplanned | done | `fix/deps-cross-spawn-minimatch` | #168 | merged | 2026-12-05 | npm audit fix (cross-spawn, minimatch) and krb5 pins in the PostgreSQL fixture |
 
 ## Milestone log

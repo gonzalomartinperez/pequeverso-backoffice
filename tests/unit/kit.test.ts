@@ -46,7 +46,7 @@ describe("StatusPill", () => {
       failed: "critical",
       cancelled: "unknown",
       interrupted: "warn",
-      refused: "info",
+      refused: "plum",
     };
     for (const [outcome, tone] of Object.entries(tones))
       assert.match(
@@ -94,12 +94,92 @@ describe("Skeleton, KitCard and Kbd", () => {
     const base = html(createElement(KitCard));
     assert.match(base, /bg-sys-surface /);
     assert.match(base, /p-5/);
-    assert.match(html(createElement(KitCard, { surface: "paper" })), /shadow-sm/);
+    assert.match(html(createElement(KitCard, { surface: "paper" })), /shadow-sys-1/);
     assert.match(html(createElement(KitCard, { surface: "inset" })), /bg-sys-surface-inset/);
     assert.match(html(createElement(KitCard, { padding: "compact" })), /p-4/);
   });
 
   it("renders a keyboard key element", () => {
     assert.match(html(createElement(Kbd, null, "K")), /<kbd[^>]*>K<\/kbd>/);
+  });
+});
+
+const { KitButton, IconButton } = await import("../../src/shared/kit/button.tsx");
+const { Checkbox, Choice, Field, Input, Select } = await import("../../src/shared/kit/field.tsx");
+const { Switch } = await import("../../src/shared/kit/switch.tsx");
+
+describe("KitButton and IconButton", () => {
+  it("renders every variant and size as a native button of type button", () => {
+    for (const variant of ["primary", "secondary", "ghost", "destructive", "link"] as const)
+      assert.match(html(createElement(KitButton, { variant }, "x")), /<button[^>]*type="button"/);
+    assert.match(html(createElement(KitButton, { size: "sm" }, "x")), /min-h-7/);
+    assert.match(html(createElement(KitButton, null, "x")), /pointer-coarse:min-h-11/);
+  });
+
+  it("keeps the label in layout while loading, sets aria-busy and shows a motion-safe spinner", () => {
+    const markup = html(createElement(KitButton, { loading: true }, "Guardando"));
+    assert.match(markup, /aria-busy="true"/);
+    assert.match(markup, /aria-disabled="true"/);
+    assert.match(markup, /class="[^"]*\bopacity-0\b/);
+    assert.match(markup, /motion-safe:animate-spin/);
+    assert.doesNotMatch(html(createElement(KitButton, null, "x")), /aria-busy/);
+  });
+
+  it("supports the disabled state", () => {
+    assert.match(
+      html(createElement(KitButton, { disabled: true }, "x")),
+      /<button[^>]*\sdisabled(?:=""|\s|>)/,
+    );
+  });
+
+  it("names an icon-only button through aria-label", () => {
+    const markup = html(createElement(IconButton, { label: "Cerrar" }, createElement("i")));
+    assert.match(markup, /aria-label="Cerrar"/);
+    assert.match(markup, /title="Cerrar"/);
+  });
+});
+
+// Render props are passed through spreads: the children-prop lint rule targets literal children.
+const renderInput = { children: (c: Parameters<typeof Input>[0]) => createElement(Input, c) };
+const renderSwitch = { children: (c: Parameters<typeof Switch>[0]) => createElement(Switch, c) };
+
+describe("Field and controls", () => {
+  const render = (props: { hint?: string; error?: string }) =>
+    html(createElement(Field, { label: "Nombre", ...props, ...renderInput }));
+
+  it("links the label to the input", () => {
+    const markup = render({});
+    const id = markup.match(/<input[^>]*id="([^"]+)"/)?.[1];
+    assert.ok(id);
+    assert.match(markup, new RegExp(`<label[^>]*for="${id}"`));
+    assert.doesNotMatch(markup, / aria-describedby=| aria-invalid=/);
+  });
+
+  it("describes the input by its hint and error, and announces the error", () => {
+    const markup = render({ hint: "Ayuda", error: "Falta" });
+    const describedBy = markup.match(/aria-describedby="([^"]+)"/)?.[1] ?? "";
+    assert.equal(describedBy.split(" ").length, 2);
+    for (const target of describedBy.split(" ")) assert.match(markup, new RegExp(`id="${target}"`));
+    assert.match(markup, / aria-invalid="true"/);
+    assert.match(markup, /role="alert"[^>]*>Falta</);
+  });
+
+  it("labels an inline choice through its control id", () => {
+    const markup = html(createElement(Choice, { label: "Avisar", ...renderSwitch }));
+    const id = markup.match(/<button[^>]*id="([^"]+)"/)?.[1];
+    assert.match(markup, new RegExp(`<label[^>]*for="${id}"[^>]*>Avisar<`));
+  });
+
+  it("renders select, checkbox and switch with their native semantics", () => {
+    assert.match(html(createElement(Select, null, createElement("option", null, "a"))), /<select/);
+    assert.match(
+      html(createElement(Checkbox, { defaultChecked: true })),
+      /type="checkbox"[^>]*checked/,
+    );
+    const toggle = html(createElement(Switch, { disabled: true }));
+    assert.match(toggle, /<button[^>]*role="switch"[^>]*aria-checked="false"/);
+    assert.match(toggle, /<button[^>]*\sdisabled(?:=""|\s|>)/);
+    assert.match(html(createElement(Switch, { defaultChecked: true })), /aria-checked="true"/);
+    assert.match(html(createElement(Switch, { checked: true })), /aria-checked="true"/);
   });
 });

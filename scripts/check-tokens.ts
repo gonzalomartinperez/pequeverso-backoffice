@@ -20,7 +20,7 @@ export const REQUIRED_KEYS = [
   ...["fg", "fg-secondary", "fg-muted", "fg-on-accent", "fg-link"],
   ...["line-subtle", "line", "line-control", "ring"],
   ...["accent", "accent-hover", "accent-fg", "accent-soft", "accent-text", "highlight"],
-  ...["ok", "warn", "critical", "info", "unknown"].flatMap((s) => [
+  ...["ok", "warn", "critical", "info", "unknown", "plum"].flatMap((s) => [
     s,
     `${s}-fg`,
     `${s}-soft`,
@@ -32,7 +32,7 @@ export const REQUIRED_KEYS = [
   ...["shadow-1", "shadow-2", "shadow-3", "border-elev"],
 ] as const;
 
-const STATUSES = ["ok", "warn", "critical", "info", "unknown"] as const;
+const STATUSES = ["ok", "warn", "critical", "info", "unknown", "plum"] as const;
 const GROUNDS = ["canvas", "surface", "surface-raised", "surface-inset"] as const;
 const CVD: Deficiency[] = ["protanopia", "deuteranopia", "tritanopia"];
 /** Minimum OKLab distance between any two chart series after simulation (measured floor). */
@@ -135,6 +135,8 @@ function runChecks(packs: Packs, committedCss?: string): string[] {
     }
     const accent = solid(theme, "accent", surface);
     need("fg-on-accent on accent", solid(theme, "fg-on-accent", accent), accent, 7);
+    for (const key of ["critical", "critical-fg"])
+      need(`surface on ${key}`, surface, solid(theme, key, surface), 4.5);
     need("accent-fg on accent", solid(theme, "accent-fg", accent), accent, 7);
 
     const marks = [1, 2, 3, 4, 5].map((n) => solid(theme, `viz-${n}`, surface));

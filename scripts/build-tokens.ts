@@ -75,7 +75,12 @@ function tailwindTheme({ atelier, structure }: Packs): string {
   const radius = ["control", "card", "illustration"].map(
     (name) => `  --radius-${name}: var(--sys-radius-${name});`,
   );
-  return `@theme inline {\n${[...colours, ...text, ...radius].join("\n")}\n}\n`;
+  const shadow = [
+    "  --shadow-sys-1: 0 1px 2px var(--sys-shadow-1);",
+    "  --shadow-sys-2: 0 4px 12px var(--sys-shadow-2);",
+    "  --shadow-sys-3: 0 12px 32px var(--sys-shadow-3);",
+  ];
+  return `@theme inline {\n${[...colours, ...text, ...radius, ...shadow].join("\n")}\n}\n`;
 }
 
 export function buildThemeCss({ atelier, structure }: Packs): string {
