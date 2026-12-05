@@ -11,6 +11,7 @@ it("discovers the real browser specifications from the canonical directory", () 
       .filter((name) => !name.startsWith("."))
       .sort(),
     [
+      "accesos.spec.ts",
       "analytics.spec.ts",
       "auth.setup.ts",
       "consumo.spec.ts",

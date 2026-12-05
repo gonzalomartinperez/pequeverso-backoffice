@@ -37,8 +37,9 @@ test("invitation lifecycle: invite, accept as viewer, read-only, revoke", async 
     await expect(page.getByTestId("invitation-link")).toHaveCount(0);
     await expect(
       page
-        .getByRole("region", { name: "Invitaciones" })
-        .getByRole("row", { name: new RegExp(email) }),
+        .getByRole("group", { name: "Invitaciones" })
+        .getByRole("listitem")
+        .filter({ hasText: email }),
     ).toContainText("Pendiente");
     await page.screenshot({ path: `${SHOTS}/desktop-access.png`, fullPage: true });
   }
@@ -83,10 +84,11 @@ test("invitation lifecycle: invite, accept as viewer, read-only, revoke", async 
 
   // Revocation takes effect on the viewer's next request.
   await page.reload();
-  const members = page.getByRole("region", { name: "Cuentas con acceso" });
-  const row = members.getByRole("row", { name: new RegExp(email) });
+  const members = page.getByRole("group", { name: "Cuentas con acceso" });
+  const row = members.getByRole("listitem").filter({ hasText: email });
   const trigger = row.getByRole("button", { name: `Quitar acceso ${email}` });
-  // Escape cancels the modal and returns focus to its trigger.
+  // Hydrated (the trigger is disabled until then); Escape cancels and returns focus to it.
+  await expect(trigger).toBeEnabled();
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: "¿Quitar el acceso?" });
   await expect(dialog).toBeVisible();
@@ -94,16 +96,24 @@ test("invitation lifecycle: invite, accept as viewer, read-only, revoke", async 
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
   await trigger.click();
+  // Type-to-confirm: the action stays locked until the e-mail is typed (case and spaces ignored).
+  const confirm = dialog.getByRole("button", { name: "Quitar acceso", exact: true });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByLabel(`Escribe ${email} para confirmar`).fill(email.slice(0, -1));
+  await expect(confirm).toBeDisabled();
+  await dialog.getByLabel(`Escribe ${email} para confirmar`).fill(` ${email.toUpperCase()} `);
+  await expect(confirm).toBeEnabled();
   if (info.project.name === "chromium")
     await page.screenshot({ path: `${SHOTS}/desktop-revoke-dialog.png` });
-  await dialog.getByRole("button", { name: "Quitar acceso" }).click();
+  await confirm.click();
   await expect(dialog).toBeHidden();
-  await expect(members.getByRole("row", { name: new RegExp(email) })).toHaveCount(0);
+  await expect(members.getByRole("listitem").filter({ hasText: email })).toHaveCount(0);
   await expect(page.locator("#members-title")).toBeFocused();
   await expect(
     page
-      .getByRole("region", { name: "Invitaciones" })
-      .getByRole("row", { name: new RegExp(email) }),
+      .getByRole("group", { name: "Invitaciones" })
+      .getByRole("listitem")
+      .filter({ hasText: email }),
   ).toContainText("Aceptada");
   await viewer.goto("/panel");
   await expect(viewer).toHaveURL(/\/ingresar$/);
@@ -121,8 +131,9 @@ test("newly created invitations are accessible", async ({ page }, info) => {
   await expect(page.getByTestId("invitation-link")).toBeVisible();
   await expect(
     page
-      .getByRole("region", { name: "Invitaciones" })
-      .getByRole("row", { name: new RegExp(email) }),
+      .getByRole("group", { name: "Invitaciones" })
+      .getByRole("listitem")
+      .filter({ hasText: email }),
   ).toContainText("Pendiente");
   await axe(page);
 });
@@ -146,9 +157,12 @@ test("the owner's revocation dialog is accessible", async ({ page, browser }, in
     await expect(viewer.getByTestId("actor")).toContainText(`${email} · lectura`);
     await page.reload();
     const member = page
-      .getByRole("region", { name: "Cuentas con acceso" })
-      .getByRole("row", { name: new RegExp(email) });
-    await member.getByRole("button", { name: `Quitar acceso ${email}` }).click();
+      .getByRole("group", { name: "Cuentas con acceso" })
+      .getByRole("listitem")
+      .filter({ hasText: email });
+    const remove = member.getByRole("button", { name: `Quitar acceso ${email}` });
+    await expect(remove).toBeEnabled();
+    await remove.click();
     await expect(page.getByRole("dialog", { name: "¿Quitar el acceso?" })).toBeVisible();
     await axe(page);
   } finally {

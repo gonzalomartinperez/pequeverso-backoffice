@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { inviteMember, removeMember, revokeInvitation } from "#features/auth/application/access.ts";
 import { isRole } from "#features/auth/domain/access.ts";
-import type { InviteState } from "#features/auth/presentation/invite-form.tsx";
+import type { InviteState } from "#features/auth/presentation/access/invite-form.tsx";
 import { accessDeps, requireActor } from "#server/auth.ts";
 import { config } from "#server/env.ts";
 
@@ -28,8 +28,6 @@ export async function inviteAction(_: InviteState, form: FormData): Promise<Invi
   return {
     status: "created",
     email: result.invitation.email,
-    role: result.invitation.role,
-    expiresAt: result.invitation.expiresAt.toISOString(),
     link: `${config().origin}/invitacion/${result.token}`,
   };
 }

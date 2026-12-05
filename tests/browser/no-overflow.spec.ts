@@ -51,15 +51,15 @@ test("no horizontal overflow on /ingresar at every reference width", async ({ br
   }
 });
 
-// Evidence for A-P1-1 (docs/verification/backoffice): the members table scrolls inside its region
-// at 390 px in both themes, and the page itself stays within the viewport.
+// Evidence for A-P1-1 (docs/verification/backoffice): the members list stacks at 390 px
+// in both themes, and the page itself stays within the viewport.
 for (const scheme of ["light", "dark"] as const)
-  test(`members table reflows at 390 px, ${scheme}`, async ({ page }) => {
+  test(`members list reflows at 390 px, ${scheme}`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await page.emulateMedia({ colorScheme: scheme });
     await prepare(page);
     await page.goto("/panel/accesos");
-    await expect(page.locator('section[aria-label="Cuentas con acceso"]')).toBeVisible();
+    await expect(page.getByRole("group", { name: "Cuentas con acceso" })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await axe(page);
     await page.screenshot({
