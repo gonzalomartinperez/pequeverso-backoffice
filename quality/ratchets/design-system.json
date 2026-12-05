@@ -1,0 +1,6 @@
+{
+  "$comment": "Design-system gates measured by scripts/scorecard.ts from their own commands (scripts/check-tokens.ts, scripts/check-literals.ts, scripts/sync-kit.ts --check); all three are zero on develop since M5.1 and may only stay zero.",
+  "tokenViolations": 0,
+  "literalViolations": 0,
+  "kitDrift": 0
+}

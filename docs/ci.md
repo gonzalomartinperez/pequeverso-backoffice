@@ -152,23 +152,25 @@ bounded mutations and explicit invitation timestamps, with no network calls.
   `server/app/<route>/page_client-reference-manifest.js`, gzipped (level 9). Fonts are the
   `.woff2` files in `public/fonts`; the Recharts guard is the chunk containing the `recharts-` class
   prefix (none since M5.7, [ADR 0012](decisions/0012-owned-svg-charts.md)). Budgets (170 KiB gz per route, 160 KiB fonts) and measured baselines live in
-  `quality/ratchets/bundle.json`; warnings are printed and annotated, the exit code stays 0 until
-  `--enforce` is added to the step.
-- **Lighthouse**: [lighthouse.yml](../.github/workflows/lighthouse.yml) is its own workflow (pull
-  requests touching app code, pushes to `develop`, manual). It builds the app, starts
+  `quality/ratchets/bundle.json`. The step is enforced: a regression past the CI-recorded baseline
+  (512 B tolerance), a route over budget that is not in `budgetUnmet`, a route without a baseline and a
+  baselined route missing from the build all fail the job. Every `/panel` route is over the 170 KiB
+  budget today; they are listed in `budgetUnmet` (budget unchanged, growth still blocked) until the owner
+  decides between raising the budget by ADR and cutting the shared shell.
+- **Lighthouse**: the `lighthouse` job of `ci.yml` (a `ci-gate` prerequisite, listed in
+  `.github/ci-profile.json`). It reuses the `next-build` artifact, starts
   `scripts/backoffice-stack.ts` (synthetic data, fake identity provider) and runs
-  `scripts/lighthouse-ci.ts`: `/ingresar` and `/panel`, mobile and desktop, 5 runs each, median per
-  metric, printed in the job summary and uploaded as the `lighthouse-summary` artifact. The job is
-  not a `ci-gate` prerequisite. The pinned `lighthouse` is
+  `scripts/lighthouse-ci.ts`: `/ingresar` and `/panel`, mobile and desktop, 5 runs each (a run is
+  retried once; a partial sample fails), median per metric, printed in the job summary and uploaded as
+  the `lighthouse-summary` artifact. A median that misses `budgets` fails, except the documented
+  `unmetBudgets` (dashboard mobile LCP, enforced at 2500 ms against the 2000 ms budget). The pinned `lighthouse` is
   installed with `npm ci --prefix quality/lighthouse` from its own lockfile (exact version, reviewed
   by Dependabot in the weekly group); the application `package.json` is untouched. Playwright
   Chromium is not stock Chrome, so numbers compare only with other runs of this harness, not with
   PageSpeed Insights.
-- **Warn then fail**: set `warnSince` in `quality/ratchets/lighthouse.json` when the workflow first
-  merges; 14 days later add `--enforce` to the Lighthouse step and make the job a `ci-gate`
-  prerequisite (and a `.github/ci-profile.json` job). The baseline in that file is the audit's
-  single-run measurement until the first clean CI medians replace it. Runner timings are noisy:
-  trust the medians, not one run.
+- **Re-baselining**: a bundle or Lighthouse baseline may rise only from CI-measured values, with
+  `rebaseline: { ciRun, reason }` in the ratchet file (a new run id) and the PR body naming the run;
+  the scorecard base comparison accepts nothing else.
 
 ## Standards drift
 
