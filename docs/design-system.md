@@ -8,6 +8,8 @@ coral stays a retained commerce token that the backoffice does not use. The M5 A
 replaces this borrowed danger hue (audit A-P2-2). The portfolio assistant shares engineering principles with
 this repository, not its visual identity.
 
+**Token packs (M5.1):** `src/shared/tokens/{structure,atelier}.tokens.json` generate `theme.css` with the `--sys-*` semantic set for both themes ([ADR 0019](decisions/0019-token-pipeline.md)); `npm run tokens:check` enforces contrast and colour-vision rules. The roles below are migrated to it view by view in M5.
+
 **Single source of truth:** `src/app/globals.css`. Components use semantic Tailwind utilities
 (`bg-surface`, `text-ink`, `text-copy`, …) and never raw brand values or hex codes.
 

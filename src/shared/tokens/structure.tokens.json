@@ -1,0 +1,270 @@
+{
+  "$description": "Structure pack (DTCG): type, space, radius, z-index, motion and density scales shared by both backoffices. Identical bytes in the sibling once engineering-standards ships the kit.",
+  "$schema": "https://www.designtokens.org/schemas/2025.10/format.json",
+  "text": {
+    "caption": {
+      "size": {
+        "$type": "dimension",
+        "$value": "12px"
+      },
+      "line": {
+        "$type": "dimension",
+        "$value": "16px"
+      }
+    },
+    "label": {
+      "size": {
+        "$type": "dimension",
+        "$value": "13px"
+      },
+      "line": {
+        "$type": "dimension",
+        "$value": "18px"
+      }
+    },
+    "compact": {
+      "size": {
+        "$type": "dimension",
+        "$value": "14px"
+      },
+      "line": {
+        "$type": "dimension",
+        "$value": "20px"
+      }
+    },
+    "body": {
+      "size": {
+        "$type": "dimension",
+        "$value": "15px"
+      },
+      "line": {
+        "$type": "dimension",
+        "$value": "22px"
+      }
+    },
+    "base": {
+      "size": {
+        "$type": "dimension",
+        "$value": "16px"
+      },
+      "line": {
+        "$type": "dimension",
+        "$value": "24px"
+      }
+    },
+    "card-title": {
+      "size": {
+        "$type": "dimension",
+        "$value": "18px"
+      },
+      "line": {
+        "$type": "dimension",
+        "$value": "26px"
+      }
+    },
+    "heading": {
+      "size": {
+        "$type": "dimension",
+        "$value": "20px"
+      },
+      "line": {
+        "$type": "dimension",
+        "$value": "28px"
+      }
+    },
+    "page-title": {
+      "size": {
+        "$type": "dimension",
+        "$value": "24px"
+      },
+      "line": {
+        "$type": "dimension",
+        "$value": "30px"
+      }
+    },
+    "kpi": {
+      "size": {
+        "$type": "dimension",
+        "$value": "32px"
+      },
+      "line": {
+        "$type": "dimension",
+        "$value": "38px"
+      }
+    },
+    "hero": {
+      "size": {
+        "$type": "dimension",
+        "$value": "44px"
+      },
+      "line": {
+        "$type": "dimension",
+        "$value": "48px"
+      }
+    }
+  },
+  "space": {
+    "0": {
+      "$type": "dimension",
+      "$value": "0px"
+    },
+    "2": {
+      "$type": "dimension",
+      "$value": "2px"
+    },
+    "4": {
+      "$type": "dimension",
+      "$value": "4px"
+    },
+    "6": {
+      "$type": "dimension",
+      "$value": "6px"
+    },
+    "8": {
+      "$type": "dimension",
+      "$value": "8px"
+    },
+    "12": {
+      "$type": "dimension",
+      "$value": "12px"
+    },
+    "16": {
+      "$type": "dimension",
+      "$value": "16px"
+    },
+    "20": {
+      "$type": "dimension",
+      "$value": "20px"
+    },
+    "24": {
+      "$type": "dimension",
+      "$value": "24px"
+    },
+    "32": {
+      "$type": "dimension",
+      "$value": "32px"
+    },
+    "40": {
+      "$type": "dimension",
+      "$value": "40px"
+    },
+    "48": {
+      "$type": "dimension",
+      "$value": "48px"
+    },
+    "64": {
+      "$type": "dimension",
+      "$value": "64px"
+    }
+  },
+  "radius": {
+    "control": {
+      "$type": "dimension",
+      "$value": "6px"
+    },
+    "card": {
+      "$type": "dimension",
+      "$value": "12px"
+    },
+    "illustration": {
+      "$type": "dimension",
+      "$value": "20px"
+    },
+    "pill": {
+      "$type": "dimension",
+      "$value": "9999px"
+    }
+  },
+  "z": {
+    "base": {
+      "$type": "number",
+      "$value": "0"
+    },
+    "sticky": {
+      "$type": "number",
+      "$value": "10"
+    },
+    "strip": {
+      "$type": "number",
+      "$value": "20"
+    },
+    "drawer": {
+      "$type": "number",
+      "$value": "30"
+    },
+    "dialog": {
+      "$type": "number",
+      "$value": "40"
+    },
+    "toast": {
+      "$type": "number",
+      "$value": "50"
+    },
+    "tooltip": {
+      "$type": "number",
+      "$value": "60"
+    }
+  },
+  "motion": {
+    "fast": {
+      "$type": "duration",
+      "$value": "120ms"
+    },
+    "base": {
+      "$type": "duration",
+      "$value": "200ms"
+    },
+    "slow": {
+      "$type": "duration",
+      "$value": "320ms"
+    },
+    "ease": {
+      "$type": "cubicBezier",
+      "$value": [0.2, 0, 0, 1]
+    }
+  },
+  "density": {
+    "compact": {
+      "row": {
+        "$type": "dimension",
+        "$value": "32px"
+      },
+      "control": {
+        "$type": "dimension",
+        "$value": "32px"
+      },
+      "pad": {
+        "$type": "dimension",
+        "$value": "16px"
+      }
+    },
+    "default": {
+      "row": {
+        "$type": "dimension",
+        "$value": "40px"
+      },
+      "control": {
+        "$type": "dimension",
+        "$value": "40px"
+      },
+      "pad": {
+        "$type": "dimension",
+        "$value": "20px"
+      }
+    },
+    "comfortable": {
+      "row": {
+        "$type": "dimension",
+        "$value": "48px"
+      },
+      "control": {
+        "$type": "dimension",
+        "$value": "44px"
+      },
+      "pad": {
+        "$type": "dimension",
+        "$value": "24px"
+      }
+    }
+  }
+}

@@ -14,6 +14,7 @@
  * Commerce colour tokens are retained from the storefront and unused by this backoffice.
  */
 @import "tailwindcss";
+@import "../shared/tokens/theme.css";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
