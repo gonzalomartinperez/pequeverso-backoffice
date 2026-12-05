@@ -97,7 +97,7 @@ test("a coverage artifact is compared as higher-is-better and a lower value fail
       lines: { total: 100, covered },
     },
   });
-  assert.equal(card({ coverage: file(95) }).summary.regressions, 0);
+  assert.equal(card({ coverage: file(100) }).summary.regressions, 0);
   const low = card({ coverage: file(50) });
   assert.ok(low.summary.regressions >= 1);
 });

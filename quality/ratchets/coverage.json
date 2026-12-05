@@ -1,5 +1,6 @@
 {
-  "branchRepo": 86.5,
-  "branchAuth": 80.2,
-  "linesStore": 89.5
+  "$comment": "Coverage ratchet, raised 2026-12-05 to the CI measurements on develop minus a 0.5 margin. Source: push CI run 47555971401 (bfb76b6) measured repo branches 95%, auth branches 93.1%, IAM store lines 98.2%; push CI run 47558976986 (5b55c6c, includes #185) measured 95.2 / 93.7 / 98.2. The lower of the two was used, minus 0.5. Values may only go up (scripts/check-coverage.ts rejects a lowered value against the base).",
+  "branchRepo": 94.5,
+  "branchAuth": 92.6,
+  "linesStore": 97.7
 }
