@@ -47,6 +47,37 @@ export function cssValue(leaf: Leaf): string {
 const lines = (entries: [string, string][], prefix: string) =>
   entries.map(([name, value]) => `  --${prefix}-${name}: ${value};`).join("\n");
 
+/** Names the current Tailwind theme already owns; the kit scale skips them until the old roles go. */
+const TAILWIND_TAKEN = new Set(["base", "body", "heading"]);
+
+function lookup(tree: Tree | Leaf | string | undefined, name: string): unknown {
+  return flatten(tree).find(([key]) => key === name)?.[1].$value;
+}
+
+/** `@theme inline` block: Tailwind utilities for the kit (`bg-sys-*`, `text-label`, `rounded-card`). */
+function tailwindTheme({ atelier, structure }: Packs): string {
+  const sys = atelier.sys as { light: Tree };
+  const colours = flatten(sys.light)
+    .map(([name]) => name)
+    .filter((name) => !name.startsWith("shadow-"))
+    .map((name) => `  --color-sys-${name}: var(--sys-${name});`);
+  const text = flatten(structure.text)
+    .map(([name]) => name.replace(/-(size|line)$/, ""))
+    .filter((name, index, all) => all.indexOf(name) === index && !TAILWIND_TAKEN.has(name))
+    .flatMap((name) => {
+      const px = (kind: string) =>
+        Number.parseFloat(String(lookup(structure.text, `${name}-${kind}`)));
+      return [
+        `  --text-${name}: var(--sys-text-${name}-size);`,
+        `  --text-${name}--line-height: ${(px("line") / px("size")).toFixed(4)};`,
+      ];
+    });
+  const radius = ["control", "card", "illustration"].map(
+    (name) => `  --radius-${name}: var(--sys-radius-${name});`,
+  );
+  return `@theme inline {\n${[...colours, ...text, ...radius].join("\n")}\n}\n`;
+}
+
 export function buildThemeCss({ atelier, structure }: Packs): string {
   const sys = atelier.sys as { light: Tree; dark: Tree };
   const colour = (tree: Tree): [string, string][] =>
@@ -91,7 +122,8 @@ ${lines(colour(sys.light), "sys")}
   color-scheme: dark;
 ${lines(colour(sys.dark), "sys")}
 }
-`;
+
+${tailwindTheme({ atelier, structure })}`;
 }
 
 if (import.meta.main) {
