@@ -54,14 +54,10 @@ test("Resumen answers the three questions with labelled synthetic data @mobile",
   await expect(outcomes.getByRole("img")).toHaveAccessibleName(/Completada 52 \(86,7 %\)/);
   await expect(outcomes.locator('[data-slot="status-pill"]').first()).toBeVisible();
   // Week panel: chart plus table twin.
+  await expect(page.getByTestId("chart-runs").locator(".chart-bar").first()).toBeVisible();
+  await page.getByTestId("week").getByText("Ver como tabla", { exact: true }).click();
   await expect(
-    page.getByTestId("chart-runs").locator(".recharts-bar-rectangle").first(),
-  ).toBeVisible();
-  await page.getByText("Ver como tabla", { exact: true }).click();
-  await expect(
-    page
-      .getByRole("region", { name: "Ejecuciones completadas y fallidas por día (UTC)" })
-      .getByRole("row"),
+    page.getByRole("region", { name: "Ejecuciones por resultado y día (UTC)" }).getByRole("row"),
   ).toHaveCount(8);
   // Technical data stays behind a real disclosure.
   const diagnostic = page.getByText("Diagnóstico técnico y configuración", { exact: true });

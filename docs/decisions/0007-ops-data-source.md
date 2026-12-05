@@ -11,7 +11,8 @@ with a bearer token (`OPS_READ_TOKEN`), per request, never cached, 4 s timeout, 
 256 KiB cap, validated at runtime against the contract pinned in `contracts/ops/` from a
 committed API revision. The endpoint is not routed publicly; the browser never sees the token or
 the URL. Missing values render as "no disponible"; a failed read renders a single unavailable
-notice. Data from the fixture provider is labelled synthetic. A trend chart (Recharts 3.10) is
+notice. Data from the fixture provider is labelled synthetic. A trend chart (owned SVG since M5.7; originally Recharts 3.10, superseded by
+[ADR 0012](0012-owned-svg-charts.md)) is
 drawn only with two or more days of records; the accessible table is always present.
 
 **Consequences.** History is limited to what the API retains (its run metrics keep 90 days; the

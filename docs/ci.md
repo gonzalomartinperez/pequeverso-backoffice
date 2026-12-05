@@ -150,8 +150,8 @@ bounded mutations and explicit invitation timestamps, with no network calls.
   (`--webpack`) has no `app-build-manifest.json` and no `route-bundle-stats.json`; first-load JS
   per route is `rootMainFiles` (build-manifest.json) plus the JS paths in the route's
   `server/app/<route>/page_client-reference-manifest.js`, gzipped (level 9). Fonts are the
-  `.woff2` files in `public/fonts`; the Recharts size is the chunk containing the `recharts-` class
-  prefix. Budgets (170 KiB gz per route, 160 KiB fonts) and measured baselines live in
+  `.woff2` files in `public/fonts`; the Recharts guard is the chunk containing the `recharts-` class
+  prefix (none since M5.7, [ADR 0012](decisions/0012-owned-svg-charts.md)). Budgets (170 KiB gz per route, 160 KiB fonts) and measured baselines live in
   `quality/ratchets/bundle.json`; warnings are printed and annotated, the exit code stays 0 until
   `--enforce` is added to the step.
 - **Lighthouse**: [lighthouse.yml](../.github/workflows/lighthouse.yml) is its own workflow (pull

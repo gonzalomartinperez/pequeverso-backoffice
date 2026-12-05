@@ -148,6 +148,79 @@ export const es = {
       note: "Supone que los días que faltan gastan lo mismo que el promedio reciente. No es una factura ni un compromiso.",
     },
   },
+  catalogo: {
+    ficha: "Ficha del catálogo",
+    fixtureBadge: "Datos de prueba",
+    noContent: "Solo el estado del catálogo: su contenido no se muestra aquí.",
+    state: {
+      missing: "El catálogo no está disponible",
+      missingBody: (failure: string) =>
+        `No hay un catálogo válido activo, así que el asistente no puede responder. ${failure}`,
+      stale: "Los precios están vencidos",
+      staleBody: "El asistente no los cita hasta que se verifiquen de nuevo.",
+      syncFailed: "El último intento de sincronizar falló",
+      syncFailedBody: (code: string) =>
+        `Código ${code}. El asistente sigue con el catálogo activo; los precios vencen igual si no se verifican.`,
+      lastFailure: (code: string) => `Último error: ${code}.`,
+    },
+    expiry: {
+      before: "Los precios caducan en",
+      pastBefore: "Los precios caducaron hace",
+      unverified: "Los precios figuran sin verificar",
+      missing: (unavailable: string) =>
+        `${unavailable}: sin un catálogo válido no hay precios que caduquen.`,
+      unavailable: (unavailable: string) =>
+        `${unavailable}: faltan la fecha de verificación o la ventana de precios.`,
+      duration: (days: number, hours: number, minutes: number) =>
+        days > 0
+          ? `${days} d ${hours} h`
+          : hours > 0
+            ? `${hours} h ${minutes} min`
+            : `${Math.max(minutes, 1)} min`,
+    },
+    term: {
+      status: "Estado",
+      origin: "Origen",
+      revision: "Revisión",
+      sha: "Huella (sha256)",
+      verified: "Verificado",
+      activated: "Activado",
+      lastAttempt: "Último intento",
+      lastError: "Último error",
+      products: "Productos",
+      documents: "Documentos",
+    },
+    copy: (what: string) => `Copiar ${what}`,
+    copied: "Copiado",
+    copyFailed: "No se pudo copiar; selecciona el texto y cópialo a mano.",
+    timeline: {
+      title: "Línea de tiempo",
+      description:
+        "Cuándo se generó, verificó y activó el catálogo, y el último intento de sincronizarlo.",
+      generated: "Generado",
+      verified: "Verificado",
+      activated: "Activado",
+      attempt: "Último intento",
+      nowNote: "La línea de puntos marca el momento de esta lectura.",
+      label: (items: string) => `Línea de tiempo del catálogo: ${items}`,
+      item: (label: string, when: string) => `${label}: ${when}`,
+      none: (unavailable: string) =>
+        `${unavailable}: la API no informó ninguna fecha del catálogo.`,
+      missing: (labels: string) => `Sin fecha: ${labels}.`,
+    },
+  },
+  charts: {
+    asTable: "Ver como tabla",
+    gapLegend: "Sin dato",
+    atLeast: (value: string) => `≥ ${value}`,
+    summary: (days: number, peak: string | null, missing: number) =>
+      `${days} ${days === 1 ? "día" : "días"}.${peak ? ` Máximo: ${peak}.` : ""}${
+        missing > 0 ? ` ${missing} sin dato (rayado, no es cero).` : ""
+      }`,
+    heatRange: (from: number, to: number) => `${from} a ${to}`,
+    heatWithheld: "Reservado: valor no publicado",
+    heatEmpty: "Sin registro visible",
+  },
   common: {
     siteTitle: "Backoffice · Asistente Pequeverso",
     siteDescription: "Operaciones privadas del asistente de Pequeverso.",
@@ -353,10 +426,8 @@ export const es = {
     clickGridDescription:
       "8 × 8 celdas de la sección; solo se muestran grupos de al menos 3 clics. Una celda ausente puede no tener eventos o estar retenida; no se representa como cero.",
     selectGrid: "Selecciona una página y una sección concretas para ver la cuadrícula.",
-    gridTextAlternative: "Alternativa de texto de la cuadrícula",
     gridCaption: "Solo celdas publicadas; coordenadas enteras de 0 a 7.",
-    column: "Columna",
-    row: "Fila",
+    gridCell: "Celda (columna, fila)",
     currentInterval: "Intervalo actual parcial.",
     pastInterval: "Intervalo calendario anterior.",
     noRecords: "Sin registros",
@@ -482,24 +553,14 @@ export const es = {
       title: "Catálogo",
       active: "Activo",
       noValidCatalog: "Sin catálogo válido",
-      freshPrices: "Precios vigentes",
-      stalePrices: "Precios vencidos: no se citan",
-      unknownFreshness: "Frescura no disponible",
-      storeRevision: "Revisión de la tienda",
-      origin: "Origen",
       remoteSnapshot: "Instantánea remota (no verifica despliegue)",
       bundledSnapshot: "Instantánea empaquetada",
-      verified: "Verificado",
-      priceWindow: "Ventana de precios",
-      lastSyncAttempt: "Último intento de sincronización",
-      lastSyncError: "Último error de sincronización",
       noSyncError: "Ninguno registrado",
-      activated: "Activado",
-      products: "Productos",
-      documents: "Documentos",
     },
     daily: {
       runsChart: "Ejecuciones por día",
+      runsTable: "Ejecuciones por resultado y día (UTC)",
+      costTable: "Costo por tipo y día (UTC)",
       costChart: "Costo por día (US$)",
       navLabel: "Actividad",
       title: "Actividad diaria",
@@ -702,9 +763,7 @@ export const es = {
     week: {
       title: "Últimos 7 días",
       description:
-        "Ejecuciones completadas y fallidas por día UTC. Un día ausente no cuenta como cero.",
-      asTable: "Ver como tabla",
-      tableCaption: "Ejecuciones completadas y fallidas por día (UTC)",
+        "Ejecuciones completadas, fallidas, canceladas e interrumpidas por día UTC. Un día ausente no cuenta como cero.",
       none: "Todavía no hay días con registros.",
     },
     outcomes: {

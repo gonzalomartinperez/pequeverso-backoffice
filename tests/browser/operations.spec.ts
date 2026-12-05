@@ -12,7 +12,7 @@ test("operations routes show their own heading and section", async ({ page }) =>
   for (const { path, title, section } of [
     { path: "/panel/ejecuciones", title: "Ejecuciones", section: "#recent-title" },
     { path: "/panel/consumo", title: "Consumo", section: "#daily-title" },
-    { path: "/panel/catalogo", title: "Catálogo", section: "#catalog-title" },
+    { path: "/panel/catalogo", title: "Catálogo", section: '[data-testid="ficha"]' },
   ]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
@@ -23,12 +23,8 @@ test("operations routes show their own heading and section", async ({ page }) =>
 test("Consumo keeps its daily activity and Ejecuciones keeps its run detail", async ({ page }) => {
   // Budget, ledger, tabs and projection have their own spec (consumo.spec.ts).
   await page.goto("/panel/consumo");
-  await expect(
-    page.getByTestId("chart-runs").locator(".recharts-bar-rectangle").first(),
-  ).toBeVisible();
-  await expect(
-    page.getByTestId("chart-cost").locator(".recharts-bar-rectangle").first(),
-  ).toBeVisible();
+  await expect(page.getByTestId("chart-runs").locator(".chart-bar").first()).toBeVisible();
+  await expect(page.getByTestId("chart-cost").locator(".chart-bar").first()).toBeVisible();
   await expect(
     page.getByRole("region", { name: "Actividad diaria en tabla" }).getByRole("row"),
   ).toHaveCount(8);

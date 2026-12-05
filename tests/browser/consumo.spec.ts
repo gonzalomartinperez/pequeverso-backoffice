@@ -93,9 +93,7 @@ test("the daily chart keeps its table twin and the projection stays out of an ol
   page,
 }) => {
   await open(page);
-  await expect(
-    page.getByTestId("chart-cost").locator(".recharts-bar-rectangle").first(),
-  ).toBeVisible();
+  await expect(page.getByTestId("chart-cost").locator(".chart-bar").first()).toBeVisible();
   await expect(
     page.getByRole("region", { name: "Actividad diaria en tabla" }).getByRole("row"),
   ).toHaveCount(8);
@@ -183,9 +181,7 @@ test("screenshots for the design review", async ({ page }, info) => {
   ] as const) {
     await page.setViewportSize({ width, height: 900 });
     await open(page, "current", theme);
-    await expect(
-      page.getByTestId("chart-cost").locator(".recharts-bar-rectangle").first(),
-    ).toBeVisible();
+    await expect(page.getByTestId("chart-cost").locator(".chart-bar").first()).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/${file}.png`, fullPage: true });
   }
 });
