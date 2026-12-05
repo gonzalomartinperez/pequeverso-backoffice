@@ -14,6 +14,8 @@ RUN apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 update \
         apt=3.0.4 libapt-pkg7.0=3.0.4 \
         zlib1g=1:1.3.dfsg+really1.3.1-1+deb13u1 \
         libc6=2.41-12+deb13u5 libc-bin=2.41-12+deb13u5 locales=2.41-12+deb13u5 \
+        libgssapi-krb5-2=1.21.3-5+deb13u2 libk5crypto3=1.21.3-5+deb13u2 \
+        libkrb5-3=1.21.3-5+deb13u2 libkrb5support0=1.21.3-5+deb13u2 \
     && rm -rf /var/lib/apt/lists/* /usr/local/bin/gosu \
     && test "$(id -u postgres)" = 999 \
     && test "$(id -g postgres)" = 999
