@@ -2,13 +2,19 @@ import { es } from "#shared/i18n/es.ts";
 import * as f from "#shared/lib/format.ts";
 import type { OpsReading, TelemetryReading } from "../application/ports.ts";
 import type { OpsSummary } from "../domain/summary.ts";
-import { Catalog } from "./catalog/catalog.tsx";
-import { Availability, Service } from "./overview/availability.tsx";
+import { type Answer, answer, marginNote, window24 } from "./overview/answer.ts";
+import { Service } from "./overview/availability.tsx";
+import { KpiRow } from "./overview/kpi-row.tsx";
+import { kpis } from "./overview/kpis.ts";
+import { ProportionBar } from "./overview/proportion-bar.tsx";
+import { reviewItems } from "./overview/review.ts";
+import { ReviewList } from "./overview/review-list.tsx";
+import { Stamp } from "./overview/stamp.tsx";
+import { WeekPanel } from "./overview/week-panel.tsx";
 import { OpsFrame } from "./reading.tsx";
-import { Recent, RunsGrid } from "./runs/runs.tsx";
 import { Telemetry } from "./telemetry.tsx";
-import { Budget, Daily } from "./usage/usage.tsx";
 
+/** Resumen (design playbook 10.1): three answers first, evidence below, technical state folded. */
 export function Dashboard({
   reading,
   telemetry,
@@ -16,66 +22,83 @@ export function Dashboard({
   reading: OpsReading;
   telemetry: TelemetryReading;
 }) {
+  const now = reading.fetchedAt;
+  const state =
+    reading.status === "ok"
+      ? {
+          answer: answer(reading.summary, now),
+          review: reviewItems(reading.summary, telemetry, now),
+        }
+      : null;
+  const status = state?.answer.status ?? "unknown";
   return (
     <OpsFrame
-      title={es.operations.title}
+      title={es.resumen.title}
       refreshHref="/panel"
       reading={reading}
+      aside={<Stamp status={status} />}
+      note={state ? marginNote(status, state.review.length, now) : null}
       unavailableContent={<Telemetry reading={telemetry} />}
     >
-      {(summary, fetchedAt) => <Summary summary={summary} now={fetchedAt} telemetry={telemetry} />}
+      {(summary) =>
+        state ? (
+          <Summary
+            summary={summary}
+            answer={state.answer}
+            review={state.review}
+            telemetry={telemetry}
+          />
+        ) : null
+      }
     </OpsFrame>
   );
 }
 
 function Summary({
   summary,
-  now,
+  answer: { sentence },
+  review,
   telemetry,
 }: {
   summary: OpsSummary;
-  now: Date;
+  answer: Answer;
+  review: ReturnType<typeof reviewItems>;
   telemetry: TelemetryReading;
 }) {
   return (
     <>
-      <Availability summary={summary} />
-      <nav aria-label={es.operations.sectionsLabel} className="flex flex-wrap gap-2">
-        {[
-          ["daily", es.operations.daily.navLabel],
-          ["budget", es.operations.budget.title],
-          ["runs-24", es.operations.runs.title],
-          ["recent", es.operations.runs.recentTitle],
-        ]
-          .filter(([id]) => id !== "runs-24" || summary.windows.some((w) => w.hours === 24))
-          .map(([id, label]) => (
-            <a
-              key={id}
-              href={`#${id}-title`}
-              className="inline-flex min-h-11 items-center rounded-pill border border-line px-4 text-small font-bold text-link focus-visible:outline-3 focus-visible:outline-ring"
-            >
-              {label}
-            </a>
-          ))}
-      </nav>
-      <Daily summary={summary} />
-      <div className="grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-2">
-        <Budget summary={summary} />
-        <Catalog summary={summary} now={now} />
+      <p className="max-w-3xl text-body text-sys-fg" data-testid="sentence">
+        {sentence.map((part) =>
+          part.strong ? <strong key={part.text}>{part.text}</strong> : part.text,
+        )}
+      </p>
+      <KpiRow items={kpis(summary)} />
+      <div className="grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-12">
+        <div className="min-w-0 xl:col-span-8">
+          <WeekPanel daily={summary.daily} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-5 xl:col-span-4">
+          <ReviewList items={review} />
+          <ProportionBar runs={window24(summary)?.runs ?? null} />
+        </div>
       </div>
-      <RunsGrid summary={summary} />
-      <Recent summary={summary} />
-      <details className="min-w-0 rounded-lg border border-line bg-surface-raised p-5 shadow-sm">
-        <summary className="min-h-11 cursor-pointer content-center [overflow-wrap:anywhere] text-title text-ink focus-visible:outline-3 focus-visible:outline-ring">
+      <details
+        id={es.resumen.technicalId}
+        className="min-w-0 rounded-card border border-sys-line bg-sys-surface-raised p-5 shadow-sys-1"
+      >
+        <summary className="min-h-11 cursor-pointer content-center [overflow-wrap:anywhere] text-card-title focus-visible:outline-3 focus-visible:outline-sys-ring">
           {es.operations.diagnosticsTitle}
         </summary>
-        <p className="mt-2 text-small text-muted">{es.operations.diagnosticsDescription}</p>
+        <p className="mt-2 text-compact text-sys-fg-muted">
+          {es.operations.diagnosticsDescription}
+        </p>
+        <p className="mt-1 text-compact text-sys-fg-muted">{es.resumen.stamp.caveatSentence}</p>
         <div className="mt-4 grid min-w-0 grid-cols-1 items-start gap-5">
           <Telemetry reading={telemetry} />
           <Service summary={summary} />
         </div>
       </details>
-      <p className="text-tiny text-muted">
+      <p className="text-caption text-sys-fg-muted">
         {es.operations.readingDates(f.when(summary.metricsSince), f.when(summary.generatedAt))}
       </p>
     </>

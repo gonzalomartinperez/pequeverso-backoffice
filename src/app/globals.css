@@ -490,3 +490,33 @@
 @utility shell-bottom {
   padding-bottom: max(var(--sys-space-24), env(safe-area-inset-bottom));
 }
+
+/* Gold marker (S2): one figure per page. The underlay draws left to right on first paint using
+   transform only; it is static under reduced motion and gold is never the text colour. */
+[data-marker] {
+  position: relative;
+  isolation: isolate;
+}
+[data-marker]::before {
+  content: "";
+  position: absolute;
+  inset: 55% -0.12em 0.04em -0.12em;
+  z-index: -1;
+  background: var(--sys-highlight);
+  border-radius: 0.1em;
+  transform-origin: left center;
+  animation: marker-draw 220ms ease-out both;
+}
+@keyframes marker-draw {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-marker]::before {
+    animation: none;
+  }
+}
