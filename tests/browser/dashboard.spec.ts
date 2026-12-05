@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { axe, cspViolations, OWNER_STATE, openPanel, prepare, SHOTS, variant } from "./support.ts";
 
 // Signed in once by auth.setup.ts through the fake IdP; no per-test OAuth round trip.
@@ -6,6 +6,36 @@ test.use({ storageState: OWNER_STATE });
 
 test.beforeEach(async ({ page }) => {
   await prepare(page);
+});
+
+// Percentile jargon may live only inside a closed-by-default <details>.
+const JARGON = /\bp50\b|\bp95\b|\bTTFT\b/i;
+
+/** Rendered text of the main region with every <details> body removed (its <summary> stays). */
+async function outsideDisclosures(page: Page): Promise<string> {
+  return page.locator("main").evaluate((main) => {
+    const clone = main.cloneNode(true) as HTMLElement;
+    for (const details of clone.querySelectorAll("details"))
+      for (const child of [...details.children]) if (child.tagName !== "SUMMARY") child.remove();
+    return clone.textContent ?? "";
+  });
+}
+
+test("Consumo keeps p50/p95/TTFT behind a disclosure that still holds the values @mobile", async ({
+  page,
+}) => {
+  await variant("full");
+  await page.goto("/panel/consumo");
+  await expect(page.getByRole("heading", { level: 1, name: "Consumo" })).toBeVisible();
+  const day = page.getByTestId("window-24");
+  await expect(day).toBeVisible();
+  await expect(day.getByText("1,8 s / 4,2 s")).toBeVisible();
+  expect(await outsideDisclosures(page)).not.toMatch(JARGON);
+  const technical = day.locator("details");
+  await expect(technical).not.toHaveAttribute("open");
+  await technical.getByText("Detalle técnico (percentiles)").click();
+  await expect(technical).toContainText("Primer texto (TTFT)");
+  await expect(technical).toContainText("p50 1,8 s · p95 4,2 s");
 });
 
 test("Resumen answers the three questions with labelled synthetic data @mobile", async ({
@@ -33,7 +63,8 @@ test("Resumen answers the three questions with labelled synthetic data @mobile",
   await expect(page.getByTestId("kpi-completed")).toContainText("52");
   await expect(page.getByTestId("kpi-budget")).toContainText("US$ 8,56");
   await expect(page.getByTestId("kpi-failures")).toContainText("2");
-  await expect(page.getByTestId("kpi-firstText")).toContainText("Primer texto típico (p50)");
+  await expect(page.getByTestId("kpi-firstText")).toContainText("Primer texto típico");
+  expect(await outsideDisclosures(page)).not.toMatch(JARGON);
   // Exactly one gold marker per page, on the remaining budget.
   await expect(page.locator("[data-marker]")).toHaveCount(1);
   await expect(page.getByTestId("kpi-budget").locator("[data-marker]")).toHaveText("US$ 8,56");
