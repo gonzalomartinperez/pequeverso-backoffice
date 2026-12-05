@@ -2,8 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { analyticsHttp } from "../features/analytics/adapters/analytics-http.ts";
 import type { AnalyticsReading } from "../features/analytics/application/ports.ts";
-import { defaultSelection, type Selection } from "../features/analytics/domain/report.ts";
-import { reportSelection } from "../features/analytics/domain/selection.ts";
+import { readView, type View } from "../features/analytics/domain/filters.ts";
 import { httpOpsSource } from "../features/operations/adapters/ops-http.ts";
 import { readHttpTelemetry } from "../features/operations/adapters/telemetry-http.ts";
 import type { OpsReading, TelemetryReading } from "../features/operations/application/ports.ts";
@@ -49,12 +48,11 @@ export async function readTelemetry(): Promise<TelemetryReading> {
 /** Guard at the read boundary: a layout can render concurrently with its child page. */
 export async function readAnalytics(
   params: Record<string, string | string[] | undefined>,
-): Promise<{ reading: AnalyticsReading; selection: Selection }> {
+): Promise<{ reading: AnalyticsReading; view: View }> {
   await requireActor("read_operations");
+  const view = readView(params);
   const settings = config();
-  if (!settings.analyticsReadEnabled)
-    return { reading: { status: "disabled" }, selection: defaultSelection };
-  const selection = reportSelection(params);
-  if (!selection) return { reading: { status: "invalid_selection" }, selection: defaultSelection };
-  return { reading: await analyticsHttp(settings.ops, true).read(selection), selection };
+  // Disabled does no IO at all: the address is parsed, nothing is read.
+  if (!settings.analyticsReadEnabled) return { reading: { status: "disabled" }, view };
+  return { reading: await analyticsHttp(settings.ops, true).read(view.selection), view };
 }

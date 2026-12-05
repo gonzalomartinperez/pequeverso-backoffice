@@ -487,6 +487,14 @@
   }
 }
 
+/* High contrast reads the table first: the data twin is shown without opening it (where the
+   browser supports ::details-content; elsewhere the native disclosure still works). */
+@media (forced-colors: active), (prefers-contrast: more) {
+  .chart-twin::details-content {
+    content-visibility: visible;
+  }
+}
+
 @media (forced-colors: active) {
   .chart-plot,
   .chart-key {
