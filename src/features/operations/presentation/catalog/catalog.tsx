@@ -12,10 +12,12 @@ function Expiry({ summary, now }: { summary: OpsSummary; now: Date }) {
   const line = expiryLine(summary, now);
   return (
     <p className="text-page-title" data-testid="expiry">
-      {"duration" in line ? (
+      {line.state === "ok" ? (
         <>
           {line.before} <span data-marker>{line.duration}</span>
         </>
+      ) : "duration" in line ? (
+        `${line.before} ${line.duration}`
       ) : (
         line.text
       )}

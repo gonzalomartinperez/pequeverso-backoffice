@@ -1,6 +1,6 @@
 // Deterministic stand-in for the API's private ops endpoint (tests and local previews only).
 // Serves contracts/ops/summary.fixture.json — explicitly SYNTHETIC data — behind the same bearer
-// check as the API. Variants for tests: GET /__variant?name=single|missing|invalid|down|runs-rich|current|budget-over|budget-zero|catalog-stale|catalog-error|catalog-aged.
+// check as the API. Variants for tests: GET /__variant?name=single|missing|invalid|down|runs-rich|current|budget-over|budget-zero|catalog-stale|catalog-error|catalog-aged|catalog-elapsed.
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
@@ -69,9 +69,15 @@ function payload(): unknown {
   // Prices verified nine days ago, past the 168 h window: the API itself says unverified.
   if (variant === "catalog-stale")
     return withCatalog({ price_status: "unverified", verified_at: hoursAgo(9 * 24) });
+  // The API still says "verified" but the 168 h window has elapsed: stale all the same.
+  if (variant === "catalog-elapsed") return withCatalog({ verified_at: hoursAgo(9 * 24) });
   // Active catalogue whose last sync failed an hour ago.
   if (variant === "catalog-error")
-    return withCatalog({ last_failure: "HTTPStatusError", last_failure_at: hoursAgo(1) });
+    return withCatalog({
+      verified_at: hoursAgo(1),
+      last_failure: "HTTPStatusError",
+      last_failure_at: hoursAgo(1),
+    });
   // Prices verified 43 h ago of a 168 h window: about 5 d 4 h left.
   if (variant === "catalog-aged") return withCatalog({ verified_at: hoursAgo(43) });
   if (variant === "budget-zero")

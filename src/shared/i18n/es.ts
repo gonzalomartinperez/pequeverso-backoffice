@@ -167,6 +167,8 @@ export const es = {
       before: "Los precios caducan en",
       pastBefore: "Los precios caducaron hace",
       unverified: "Los precios figuran sin verificar",
+      missing: (unavailable: string) =>
+        `${unavailable}: sin un catálogo válido no hay precios que caduquen.`,
       unavailable: (unavailable: string) =>
         `${unavailable}: faltan la fecha de verificación o la ventana de precios.`,
       duration: (days: number, hours: number, minutes: number) =>

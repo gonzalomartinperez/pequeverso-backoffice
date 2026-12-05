@@ -3,10 +3,12 @@
 import { Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
 
+const SHOWN_MS = 4000;
+
 /**
  * Copies `value` and reports what the clipboard really answered: copied or failed, never assumed.
- * The outcome sits in a polite live span, not a `role="status"` region: the shell owns the page's
- * announcer.
+ * The outcome is transient visible text, not a live region: the shell owns the page's only polite
+ * announcer. `data-ready` is set once the click handler is attached (tests wait on it).
  */
 export function CopyButton({
   value,
@@ -19,36 +21,36 @@ export function CopyButton({
   copied: string;
   failed: string;
 }) {
-  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const [ready, setReady] = useState(false);
+  // A new object per click, so a second click restarts the timer even for the same outcome.
+  const [result, setResult] = useState<{ kind: "copied" | "failed" } | null>(null);
+  useEffect(() => setReady(true), []);
   useEffect(() => {
-    if (state === "idle") return;
-    const timer = setTimeout(() => setState("idle"), 4000);
+    if (result === null) return;
+    const timer = setTimeout(() => setResult(null), SHOWN_MS);
     return () => clearTimeout(timer);
-  }, [state]);
-  const Glyph = state === "copied" ? Check : Copy;
+  }, [result]);
+  const Glyph = result?.kind === "copied" ? Check : Copy;
   return (
-    <span className="inline-flex flex-wrap items-center gap-1">
+    <span className="inline-flex flex-wrap items-center gap-1" data-ready={ready}>
       <button
         type="button"
         aria-label={label}
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(value);
-            setState("copied");
+            setResult({ kind: "copied" });
           } catch {
-            setState("failed");
+            setResult({ kind: "failed" });
           }
         }}
         className="inline-flex size-8 items-center justify-center rounded-control hover:bg-sys-surface-hover focus-visible:outline-3 focus-visible:outline-sys-ring pointer-coarse:size-11"
       >
         <Glyph aria-hidden="true" className="size-4" />
       </button>
-      <span
-        aria-live="polite"
-        className="max-w-40 whitespace-normal text-caption text-sys-fg-secondary"
-      >
-        {state === "copied" ? copied : null}
-        {state === "failed" ? failed : null}
+      <span className="max-w-40 whitespace-normal text-caption text-sys-fg-secondary">
+        {result?.kind === "copied" ? copied : null}
+        {result?.kind === "failed" ? failed : null}
       </span>
     </span>
   );

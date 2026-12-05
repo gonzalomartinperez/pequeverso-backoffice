@@ -29,6 +29,8 @@ test("states when prices expire, with the single gold marker and the synthetic b
   await expect(line.locator("[data-marker]")).toHaveText(/5 d [45] h/);
   await expect(line).toContainText("Datos de prueba");
   await expect(page.locator('main [role="status"]')).toHaveCount(0);
+  // The shell owns the only polite announcer: the page adds no live region.
+  await expect(page.locator("main [aria-live]")).toHaveCount(0);
   await expect(page.getByTestId("notice-stale")).toHaveCount(0);
   await expect(page.getByTestId("notice-syncFailed")).toHaveCount(0);
 });
@@ -61,14 +63,38 @@ test("the ficha lists the ten rows, shortens the hash and names the missing erro
   await expect(ficha.getByRole("button", { name: "Copiar Huella (sha256)" })).toBeVisible();
 });
 
+/** Both copy buttons have attached their handlers: no click before this is lost. */
+async function copyReady(page: Page) {
+  await expect(page.getByTestId("ficha").locator("[data-ready=true]")).toHaveCount(2);
+}
+
 test("copy reports what the clipboard really answered", async ({ page, context, browserName }) => {
   test.skip(browserName !== "chromium", "clipboard permissions are only grantable in chromium");
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: ORIGIN });
   await open(page);
-  const button = page.getByTestId("ficha").getByRole("button", { name: "Copiar Revisión" });
-  await button.click();
+  await copyReady(page);
+  await page.getByTestId("ficha").getByRole("button", { name: "Copiar Revisión" }).click();
   await expect(page.getByTestId("ficha").getByText("Copiado")).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("ae6d237877c2");
+});
+
+test("a second copy restarts the four second message", async ({ page, context, browserName }) => {
+  test.skip(browserName !== "chromium", "clipboard permissions are only grantable in chromium");
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: ORIGIN });
+  await page.clock.install();
+  await open(page);
+  await copyReady(page);
+  const button = page.getByTestId("ficha").getByRole("button", { name: "Copiar Revisión" });
+  const message = page.getByTestId("ficha").getByText("Copiado");
+  await button.click();
+  await expect(message).toBeVisible();
+  await page.clock.runFor(3000);
+  await button.click();
+  await page.clock.runFor(3000);
+  // Six seconds after the first click, three after the second: still shown.
+  await expect(message).toBeVisible();
+  await page.clock.runFor(1500);
+  await expect(message).toBeHidden();
 });
 
 test("copy failure is said out loud", async ({ page }) => {
@@ -79,6 +105,7 @@ test("copy failure is said out loud", async ({ page }) => {
     });
   });
   await open(page);
+  await copyReady(page);
   await page.getByTestId("ficha").getByRole("button", { name: "Copiar Revisión" }).click();
   await expect(page.getByTestId("ficha").getByText("No se pudo copiar")).toBeVisible();
 });
@@ -98,7 +125,11 @@ test("stale prices and a failed sync are two different states", async ({ page })
   await open(page, "catalog-stale");
   await expect(page.getByTestId("notice-stale")).toContainText("Los precios están vencidos");
   await expect(page.getByTestId("notice-syncFailed")).toHaveCount(0);
-  await expect(page.getByTestId("key-line")).toContainText(/Los precios caducaron hace/);
+  await expect(page.getByTestId("key-line")).toContainText(
+    /Los precios están sin verificar|Los precios figuran sin verificar|caducaron hace/,
+  );
+  // The marker highlights a countdown; a past or unverified state has none.
+  await expect(page.locator("[data-marker]")).toHaveCount(0);
   await open(page, "catalog-error");
   await expect(page.getByTestId("notice-syncFailed")).toContainText("HTTPStatusError");
   await expect(page.getByTestId("notice-stale")).toHaveCount(0);
@@ -107,11 +138,19 @@ test("stale prices and a failed sync are two different states", async ({ page })
   ).toBeVisible();
 });
 
+test("an elapsed price window is stale even when the API still says verified", async ({ page }) => {
+  await open(page, "catalog-elapsed");
+  await expect(page.getByTestId("notice-stale")).toContainText("Los precios están vencidos");
+  await expect(page.getByTestId("key-line")).toContainText(/Los precios caducaron hace \d+ d/);
+  await expect(page.locator("[data-marker]")).toHaveCount(0);
+});
+
 test("a missing catalogue is its own state and shows no marker", async ({ page }) => {
   await open(page, "missing");
   await expect(page.getByTestId("notice-missing")).toContainText("El catálogo no está disponible");
   await expect(page.getByTestId("notice-missing")).toContainText("HTTPStatusError");
   await expect(page.getByTestId("key-line")).toContainText("No disponible");
+  await expect(page.getByTestId("key-line")).not.toContainText("caducan");
   await expect(page.locator("[data-marker]")).toHaveCount(0);
   await expect(
     page.getByTestId("ficha").getByRole("definition").filter({ hasText: "Sin catálogo válido" }),

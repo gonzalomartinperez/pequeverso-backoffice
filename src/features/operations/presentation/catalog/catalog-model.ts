@@ -16,7 +16,7 @@ export type CatalogNotice = {
 };
 export type ExpiryLine =
   | { state: "ok" | "past"; before: string; duration: string }
-  | { state: "unverified" | "unavailable"; text: string };
+  | { state: "unverified" | "unavailable" | "missing"; text: string };
 export type FichaRow = { term: string; text: string; copy?: string; hint?: string };
 
 const SHORT_SHA = 12;
@@ -44,7 +44,8 @@ export function notices(summary: OpsSummary, now: Date): CatalogNotice[] {
       },
     ];
   const out: CatalogNotice[] = [];
-  if (catalogFreshness(summary, now) === "stale")
+  // One source of truth with the key line: stale when the API says so or the window has elapsed.
+  if (catalogFreshness(summary, now) === "stale" || priceExpiry(summary, now).state === "stale")
     out.push({
       id: "stale",
       tone: "notice",
@@ -63,6 +64,9 @@ export function notices(summary: OpsSummary, now: Date): CatalogNotice[] {
 
 /** "Los precios caducan en 5 d 4 h": verified_at plus price_max_age_hours, against the reading time. */
 export function expiryLine(summary: OpsSummary, now: Date): ExpiryLine {
+  // No valid catalogue, no prices that could expire: never a countdown.
+  if (summary.catalog.status === "missing")
+    return { state: "missing", text: es.catalogo.expiry.missing(f.UNAVAILABLE) };
   const expiry = priceExpiry(summary, now);
   if (expiry.state === "ok")
     return {

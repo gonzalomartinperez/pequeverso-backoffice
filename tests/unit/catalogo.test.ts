@@ -51,6 +51,8 @@ describe("expiry line", () => {
     assert.equal(unverified.state, "unverified");
     assert.equal(expiryLine(withCatalog({ verifiedAt: null }), at(1)).state, "unavailable");
     assert.equal(expiryLine(withCatalog({ priceMaxAgeHours: null }), at(1)).state, "unavailable");
+    // A missing catalogue never shows a countdown, even with dates left over.
+    assert.equal(expiryLine(withCatalog({ status: "missing" }), at(1)).state, "missing");
   });
 
   it("matches the Resumen review item about expiring prices", () => {
@@ -68,6 +70,17 @@ describe("expiry line", () => {
 describe("notices", () => {
   it("is quiet for a fresh, healthy catalogue", () => {
     assert.deepEqual(notices(summary, at(1)), []);
+  });
+
+  it("calls prices stale when the window elapsed even if the API still says verified", () => {
+    const elapsed = notices(summary, at(170));
+    assert.deepEqual(
+      elapsed.map((n) => n.id),
+      ["stale"],
+    );
+    // Same verdict as the key line: both read the elapsed window.
+    assert.equal(expiryLine(summary, at(170)).state, "past");
+    assert.deepEqual(notices(summary, at(100)), []);
   });
 
   it("keeps stale prices and a failed sync as two distinct notices", () => {
