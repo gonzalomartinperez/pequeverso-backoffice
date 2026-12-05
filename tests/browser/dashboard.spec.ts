@@ -33,9 +33,28 @@ test("Consumo keeps p50/p95/TTFT behind a disclosure that still holds the values
   expect(await outsideDisclosures(page)).not.toMatch(JARGON);
   const technical = day.locator("details");
   await expect(technical).not.toHaveAttribute("open");
+  // Closed: the jargon exists in the DOM but is not shown.
+  await expect(technical.getByText("p50 1,8 s · p95 4,2 s")).toBeHidden();
   await technical.getByText("Detalle técnico (percentiles)").click();
-  await expect(technical).toContainText("Primer texto (TTFT)");
-  await expect(technical).toContainText("p50 1,8 s · p95 4,2 s");
+  await expect(technical).toHaveAttribute("open", "");
+  await expect(technical.getByText("Primer texto (TTFT)")).toBeVisible();
+  await expect(technical.getByText("p50 1,8 s · p95 4,2 s")).toBeVisible();
+});
+
+test("the Consumo disclosure opens and closes from the keyboard", async ({ page }) => {
+  await variant("full");
+  await page.goto("/panel/consumo");
+  await expect(page.getByTestId("window-24")).toBeVisible();
+  const technical = page.getByTestId("window-24").locator("details");
+  const summary = technical.locator("summary");
+  await summary.focus();
+  await expect(summary).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(technical).toHaveAttribute("open", "");
+  await expect(technical.getByText("p50 1,8 s · p95 4,2 s")).toBeVisible();
+  await page.keyboard.press("Space");
+  await expect(technical).not.toHaveAttribute("open");
+  await expect(technical.getByText("p50 1,8 s · p95 4,2 s")).toBeHidden();
 });
 
 test("Resumen answers the three questions with labelled synthetic data @mobile", async ({
@@ -71,8 +90,9 @@ test("Resumen answers the three questions with labelled synthetic data @mobile",
   // p95 sits behind the disclosure.
   const meaning = page.getByTestId("kpi-firstText").locator("details");
   await expect(meaning).not.toHaveAttribute("open");
+  await expect(meaning.getByText(/Casi siempre antes de/)).toBeHidden();
   await meaning.getByText("¿Qué significa?").click();
-  await expect(meaning).toContainText("Casi siempre antes de");
+  await expect(meaning.getByText(/Casi siempre antes de/)).toBeVisible();
   // "Para revisar": deep link to the filtered runs and the synthetic notice.
   const review = page.getByTestId("review");
   await expect(review.getByRole("link", { name: "Ver ejecuciones fallidas" })).toHaveAttribute(
