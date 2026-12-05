@@ -9,8 +9,8 @@
  * 4. Theme     `@theme inline` maps roles to Tailwind utilities (bg-surface, text-ink, …)
  * 5. Base      typography, focus, selection and reduced motion
  *
- * Theme mechanism: `<html data-theme="light|dark">`, set before first paint by the root layout
- * from the system colour preference. The private backoffice has no embedded chat shell.
+ * Theme mechanism: `<html data-theme="system|light|dark">`, rendered by the root layout from the
+ * theme cookie (`system` follows prefers-color-scheme in CSS, so there is no pre-paint script). The private backoffice has no embedded chat shell.
  * Commerce colour tokens are retained from the storefront and unused by this backoffice.
  */
 @import "tailwindcss";
@@ -184,6 +184,54 @@
   --chart-estimated: var(--pv-gold);
 }
 
+/* Theme "system" (the default): the same dark roles when the system prefers dark. */
+@media (prefers-color-scheme: dark) {
+  [data-theme="system"] {
+    color-scheme: dark;
+    --surface: var(--pv-navy-night);
+    --surface-raised: oklch(0.27 0.075 256);
+    --surface-sunken: oklch(0.24 0.07 256);
+    --surface-user: var(--pv-turquoise);
+    --on-user: var(--pv-ink);
+    --ink: var(--pv-white);
+    --body: oklch(1 0 0 / 86%);
+    --muted: oklch(1 0 0 / 68%);
+    --line: oklch(1 0 0 / 12%);
+    --line-strong: oklch(1 0 0 / 26%);
+    --action: var(--pv-turquoise);
+    --action-hover: oklch(0.9 0.08 187);
+    --on-action: var(--pv-ink);
+    --purchase: var(--pv-coral);
+    --purchase-hover: var(--pv-coral-hover);
+    --on-purchase: var(--pv-white);
+    --price: var(--pv-coral-soft);
+    --link: var(--pv-turquoise);
+    --link-hover: var(--pv-white);
+    --icon: var(--pv-turquoise);
+    --chip: oklch(1 0 0 / 9%);
+    --chip-hover: oklch(1 0 0 / 15%);
+    --on-chip: var(--pv-white);
+    --notice: oklch(0.8908 0.1645 93.89 / 16%);
+    --on-notice: var(--pv-white);
+    --danger-surface: oklch(0.5623 0.1722 28.49 / 18%);
+    --danger: var(--pv-coral-soft);
+    --ring: var(--pv-turquoise);
+    --veil: oklch(0.215 0.07 256 / 92%);
+    --caret: var(--pv-turquoise);
+
+    --shadow-sm: 0 1px 2px oklch(0 0 0 / 30%);
+    --shadow-md: 0 12px 32px oklch(0 0 0 / 40%);
+    --shadow-purchase: 0 8px 20px oklch(0 0 0 / 35%);
+
+    --chart-completed: var(--pv-turquoise);
+    --chart-failed: oklch(0.78 0.09 256);
+    --chart-cancelled: oklch(1 0 0 / 55%);
+    --chart-interrupted: var(--pv-gold);
+    --chart-confirmed: var(--pv-turquoise);
+    --chart-estimated: var(--pv-gold);
+  }
+}
+
 /* 4. Tailwind theme: utilities read semantic roles only. */
 @theme inline {
   --color-surface: var(--surface);
@@ -297,11 +345,34 @@
   background-color: var(--surface-raised);
 }
 
+/*
+ * App shell dimensions (design playbook section 4), the single place the sizes live. The topbar
+ * is 56 px on phones. `scroll-padding-top` equals strip + topbar so a focused control is never
+ * hidden under the sticky bars (WCAG 2.4.11).
+ */
+:root {
+  --shell-strip: 2rem;
+  --shell-topbar: 3rem;
+  --shell-sidebar: 232px;
+  --shell-rail: 56px;
+  --shell-icon: 18px;
+}
+
+@media (max-width: 639.98px) {
+  :root {
+    --shell-topbar: 3.5rem;
+  }
+}
+
 /* 5. Base */
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+  }
+
+  html:has([data-shell]) {
+    scroll-padding-top: calc(var(--shell-strip) + var(--shell-topbar));
   }
 
   body {
@@ -408,4 +479,14 @@
 }
 .budget-meter[data-high="true"]::-moz-meter-bar {
   background: var(--danger);
+}
+
+/* Shell gutters honour the notch and rounded corners in landscape (viewport-fit=cover). */
+@utility shell-gutter {
+  padding-inline: max(var(--sys-space-16), env(safe-area-inset-left))
+    max(var(--sys-space-16), env(safe-area-inset-right));
+}
+
+@utility shell-bottom {
+  padding-bottom: max(var(--sys-space-24), env(safe-area-inset-bottom));
 }

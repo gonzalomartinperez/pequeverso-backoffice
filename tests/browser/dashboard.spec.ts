@@ -14,7 +14,9 @@ test("owner dashboard shows labelled synthetic data, charts and accessible table
   await openPanel(page);
   await expect(page).toHaveURL(/\/panel$/);
   await expect(page.getByRole("heading", { level: 1, name: "Estado del asistente" })).toBeVisible();
-  await expect(page.getByTestId("synthetic-banner")).toContainText("Datos sintéticos (fixture)");
+  await expect(page.getByTestId("synthetic-banner")).toContainText(
+    "Datos sintéticos, no son telemetría de producción",
+  );
   const overview = page.getByRole("region", { name: "¿Puede responder ahora?", exact: true });
   await expect(overview.getByText("PRESUPUESTO RESTANTE DEL MES", { exact: true })).toBeVisible();
   await expect(overview.getByText("RESPUESTAS COMPLETADAS · 24 H", { exact: true })).toBeVisible();
@@ -88,7 +90,11 @@ test("dark theme keeps the dashboard readable and accessible", async ({ page }, 
   await page.emulateMedia({ colorScheme: "dark" });
   await openPanel(page);
   await expect(page.getByTestId("synthetic-banner")).toBeVisible();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  // Default preference is "system": CSS resolves it from the emulated colour scheme.
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "system");
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe(
+    "dark",
+  );
   await axe(page);
   if (info.project.name === "chromium")
     await page.screenshot({ path: `${SHOTS}/desktop-dashboard-dark.png`, fullPage: true });

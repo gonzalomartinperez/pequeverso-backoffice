@@ -4,7 +4,7 @@ import type { OpsReading, TelemetryReading } from "../application/ports.ts";
 import type { OpsSummary } from "../domain/summary.ts";
 import { Catalog } from "./catalog/catalog.tsx";
 import { Availability, Service } from "./overview/availability.tsx";
-import { OpsFrame, SyntheticBanner } from "./reading.tsx";
+import { OpsFrame } from "./reading.tsx";
 import { Recent, RunsGrid } from "./runs/runs.tsx";
 import { Telemetry } from "./telemetry.tsx";
 import { Budget, Daily } from "./usage/usage.tsx";
@@ -39,7 +39,6 @@ function Summary({
 }) {
   return (
     <>
-      <SyntheticBanner summary={summary} />
       <Availability summary={summary} />
       <nav aria-label={es.operations.sectionsLabel} className="flex flex-wrap gap-2">
         {[

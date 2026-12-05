@@ -21,9 +21,12 @@ this repository, not its visual identity.
    storefront's night-sky bands extended into a full reading theme).
 3. **Tailwind theme** — `@theme inline` maps roles to utilities.
 
-Theme mechanism: `<html data-theme="light|dark">`, set before first paint (`layout.tsx`, nonce
-script) from the system preference. There is no in-app toggle. Both themes are covered by the
-browser suite (axe and screenshots).
+Theme mechanism: `<html data-theme="system|light|dark" data-density="comfortable|compact">`,
+rendered by the root layout from the `pv_theme` and `pv_density` cookies, so the first byte already
+has them and there is no pre-paint script. `system` (the default) resolves in CSS through
+`prefers-color-scheme` (a generated `@media` block in `theme.css` and its legacy twin in
+`globals.css`). The user menu in the shell sets them. Both themes are covered by the browser suite
+(axe and screenshots).
 
 ## Colour roles
 
@@ -96,6 +99,25 @@ the data), `SignInPanel` (buttons disabled until hydrated), `InviteForm` (one-ti
 feedback bound to that link), `ConfirmAction` (native modal `<dialog>`: Escape cancels, focus
 returns to the trigger or, after success, to the section heading).
 
+## App shell (M5.2, PR 1)
+
+`src/features/auth/presentation/shell/` renders every page under `/panel` (sign-in and invitation
+keep the plain `BackofficeFrame`). Spec: [design playbook](master-plan/design-playbook.md) section 4.
+
+| Part | Behaviour |
+|---|---|
+| Status strip | 32 px, sticky, one row: environment, then live, synthetic or unavailable data. Synthetic data flips it to the warning tone with an icon and "Datos sintéticos, no son telemetría de producción" (`data-testid="synthetic-banner"` stays on that text; under 640 px a short visible form shows, the full sentence stays in the accessible name and `title`). No read time: a layout survives client navigation, so it would go stale. It streams behind `Suspense` with the same height; `readOperations` is memoized per request so a page that reads the summary shares the fetch |
+| Sidebar | 232 px, six destinations (Accesos owner-only), lucide icons 18 px at stroke 1.75, current item with the bookmark notch and `aria-current="page"`; collapses to a 56 px rail with tooltips (cookie `pv_nav`); footer shows the environment and the build version |
+| Topbar | 48 px (56 px under 640 px): breadcrumbs (last crumb not a link), user menu (kit `Menu`: initial avatar, role badge, identity header, theme and density groups, Cuenta, Salir; time zone joins when the timestamp formatters consume it). The `palette` slot of `AppShell` is reserved for the command palette and g-shortcuts (PR 2) |
+| Tablet and phone | Under 1024 px the sidebar is a drawer (kit `Dialog` with `side`): native `<dialog>`, Escape closes, focus returns to the menu button |
+| Landmarks | Skip link first, `header`, `nav aria-label="Principal"`, `main#contenido`; `scroll-padding-top` equals strip plus topbar; gutters honour the safe-area insets |
+
+Theme and density apply to the root element at once and roll back if saving fails; the rail does the same. Sizes live in `globals.css` in rem (`--shell-strip`, `--shell-topbar`, `--shell-sidebar`, `--shell-rail`,
+`--shell-icon`). Preferences are cookies (`src/shared/lib/preferences.ts`: a closed table of
+names and values) written by `POST /panel/preferences` (same-origin and JSON only, actor re-read,
+HttpOnly, SameSite=Lax, Secure on https); an invalid cookie reads as the default. The kit `Menu`
+gained `checked` items (`menuitemradio`) and `Tooltip` a `side`.
+
 ## Motion
 
 Only state changes animate (150 ms colour/opacity transitions); charts render without animation.
@@ -104,7 +126,7 @@ Only state changes animate (150 ms colour/opacity transitions); charts render wi
 ## Layout rules
 
 - Content max width 72rem with 16px gutters (24 px from `sm`). Four current summary indicators lead the dashboard; daily analytics span the full width with budget/catalog in a two-column desktop grid below, while technical diagnostics use a native disclosure. Explicit zero-minimum base tracks keep enlarged text readable; wide tables scroll in their existing keyboard-focusable regions.
-- Header: brand/account/navigation share rows when space permits and wrap naturally with enlarged text. Long words in facts and native summaries can wrap; no content is hidden to mask page overflow.
+- Shell: see the section above. Long words in facts and native summaries can wrap; no content is hidden to mask page overflow.
 - Long values (e-mails, revisions, ids) wrap (`overflow-wrap: anywhere`); inside tables, e-mails
   use `overflow-wrap: break-word`, so they break only when one alone is wider than the column. Wide
   tables scroll horizontally inside a focusable, positioned region (`TableRegion`) whose

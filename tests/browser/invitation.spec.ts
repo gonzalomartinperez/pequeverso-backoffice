@@ -7,6 +7,7 @@ import {
   OWNER_STATE,
   openPanel,
   prepare,
+  primaryNav,
   SHOTS,
 } from "./support.ts";
 
@@ -58,9 +59,10 @@ test("invitation lifecycle: invite, accept as viewer, read-only, revoke", async 
   await continueWithTestProvider(viewer);
   await expect(viewer).toHaveURL(/\/panel$/);
   await expect(viewer.getByTestId("actor")).toContainText(`${email} · lectura`);
-  await expect(
-    viewer.getByRole("navigation", { name: "Backoffice" }).getByRole("link", { name: "Accesos" }),
-  ).toHaveCount(0);
+  const nav = await primaryNav(viewer);
+  await expect(nav.getByRole("link")).toHaveCount(5);
+  await expect(nav.getByRole("link", { name: "Ejecuciones" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Accesos" })).toHaveCount(0);
   await viewer.goto("/panel/accesos");
   await expect(viewer).toHaveURL(/\/panel$/);
   // Explicit linking is offered to owners only.

@@ -50,6 +50,11 @@ export const MATRIX: readonly Row[] = [
     covers: { file: AUTHZ, needle: "revokeInvitationAction" },
   },
   {
+    id: "route:src/app/panel/preferences/route.ts#POST",
+    guard: "read_operations",
+    covers: { file: browser("shell"), needle: "/panel/preferences" },
+  },
+  {
     id: "route:src/app/api/auth/[...all]/route.ts#GET",
     guard: "better-auth",
     covers: { file: AUTH, needle: "/api/auth" },

@@ -1,4 +1,4 @@
-import { CircleAlert, FlaskConical } from "lucide-react";
+import { CircleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { es } from "#shared/i18n/es.ts";
 import * as f from "#shared/lib/format.ts";
@@ -54,16 +54,4 @@ export function OpsFrame({
       {reading.status !== "ok" ? unavailableContent : null}
     </div>
   );
-}
-
-export function SyntheticBanner({ summary }: { summary: OpsSummary }) {
-  return summary.service.synthetic ? (
-    <Callout tone="notice" role="note" data-testid="synthetic-banner">
-      <FlaskConical aria-hidden="true" />
-      <p>
-        <strong>{es.operations.syntheticTitle}</strong>
-        {` ${es.operations.syntheticDescription}`}
-      </p>
-    </Callout>
-  ) : null;
 }

@@ -84,3 +84,7 @@ Pre-delete checklist for the evidence directories: push `archive/verification-20
 ## 4. No JavaScript files
 
 No `.js`, `.mjs` or `.cjs` file is tracked at origin/develop (all 268 paths checked), so there is no migration to TypeScript to schedule; `quality/js-exceptions.json` starts empty and a test fails if a file with those extensions appears without an entry.
+
+## 5. Shell location (M5.2)
+
+The shell lives in `src/features/auth/presentation/shell/` and not under `src/shared/ui/`: the user menu calls the Better Auth client (`features/auth/presentation/auth-client.ts`) and `scripts/check-boundaries.ts` lets `shared` import only `shared`, while `presentation` may import `shared`. It moves to `shared/ui/shell/` if sign-out is passed in as a prop from a client wrapper, which needs the guard to accept a new feature or shared sub-folder.

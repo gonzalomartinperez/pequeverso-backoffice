@@ -23,4 +23,5 @@ A dash means the entry has no matrix row. See the [permissions matrix](permissio
 | Route handler | `GET /healthz` | `src/app/healthz/route.ts` | `public` |
 | Route handler | `GET /internal/v1/ops/metrics` | `src/app/internal/v1/ops/metrics/route.ts` | `bearer-token` |
 | Route handler | `GET /invitacion/[token]` | `src/app/invitacion/[token]/route.ts` | `public` |
+| Route handler | `POST /panel/preferences` | `src/app/panel/preferences/route.ts` | `read_operations` |
 | Route handler | `GET /readyz` | `src/app/readyz/route.ts` | `public` |

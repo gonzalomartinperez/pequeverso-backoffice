@@ -1,5 +1,5 @@
 import { expect, type Request, test } from "@playwright/test";
-import { cspViolations, OWNER_STATE, openPanel, prepare } from "./support.ts";
+import { cspViolations, OWNER_STATE, openPanel, prepare, primaryNav } from "./support.ts";
 
 // Signed in once by auth.setup.ts through the fake IdP; no per-test OAuth round trip.
 test.use({ storageState: OWNER_STATE });
@@ -15,7 +15,7 @@ test("keyboard: skip link, navigation and focus are reachable", async ({ page })
   await expect(skip).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#contenido$/);
-  const nav = page.getByRole("navigation", { name: "Backoffice" });
+  const nav = await primaryNav(page);
   await nav.getByRole("link", { name: "Accesos" }).focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/panel\/accesos$/);
@@ -25,7 +25,15 @@ test("keyboard: skip link, navigation and focus are reachable", async ({ page })
 test("private navigation waits for explicit activation instead of prefetching @mobile", async ({
   page,
 }) => {
-  const privatePaths = new Set(["/panel", "/panel/analitica", "/panel/accesos", "/panel/cuenta"]);
+  const privatePaths = new Set([
+    "/panel",
+    "/panel/ejecuciones",
+    "/panel/consumo",
+    "/panel/analitica",
+    "/panel/catalogo",
+    "/panel/accesos",
+    "/panel/cuenta",
+  ]);
   let privatePrefetches = 0;
   const observe = (request: Request) => {
     const url = new URL(request.url());
@@ -38,9 +46,8 @@ test("private navigation waits for explicit activation instead of prefetching @m
   page.on("request", observe);
   try {
     await openPanel(page);
-    const nav = page.getByRole("navigation", { name: "Backoffice" });
-    await expect(nav).toBeVisible();
-    await expect(nav.getByRole("link")).toHaveCount(4);
+    const nav = await primaryNav(page);
+    await expect(nav.getByRole("link")).toHaveCount(6);
     await page.waitForLoadState("networkidle", { timeout: 7_000 });
     expect(privatePrefetches).toBe(0);
     for (const link of await nav.getByRole("link").all()) await link.hover();
@@ -57,13 +64,13 @@ test("private navigation waits for explicit activation instead of prefetching @m
         request.headers()["next-router-prefetch"] !== "1"
       );
     });
-    await nav.getByRole("link", { name: "Cuenta", exact: true }).click();
+    // Cuenta lives in the user menu, not in the sidebar.
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: /Menú de usuario/ }).click();
+    await page.getByRole("menuitem", { name: "Cuenta", exact: true }).click();
     expect((await accountResponse).status()).toBe(200);
     await expect(page).toHaveURL(/\/panel\/cuenta$/);
-    await expect(nav.getByRole("link", { name: "Cuenta", exact: true })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    await expect(page.getByRole("heading", { level: 1, name: "Tu cuenta" })).toBeVisible();
     expect(privatePrefetches).toBe(0);
     expect(await cspViolations(page)).toEqual([]);
   } finally {

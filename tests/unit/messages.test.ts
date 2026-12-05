@@ -13,8 +13,6 @@ const ALLOWED: readonly string[] = [
   "use client",
   // CSS border shorthand passed to the chart tooltip.
   "1px solid var(--line)",
-  // The root layout's static pre-paint theme script.
-  '(()=>{try{document.documentElement.dataset.theme=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch(e){}})()',
 ];
 
 const classToken = /^(?:[a-z0-9:/_.[\]%#()-]+|[a-z0-9-]+-\[\S+\]|(?:[a-z][\w-]*|\[\S+\]):\S+)$/;
