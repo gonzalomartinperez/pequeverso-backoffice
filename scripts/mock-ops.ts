@@ -1,6 +1,6 @@
 // Deterministic stand-in for the API's private ops endpoint (tests and local previews only).
 // Serves contracts/ops/summary.fixture.json — explicitly SYNTHETIC data — behind the same bearer
-// check as the API. Variants for tests: GET /__variant?name=single|missing|invalid|down.
+// check as the API. Variants for tests: GET /__variant?name=single|missing|invalid|down|current|budget-over|budget-zero.
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
@@ -31,8 +31,35 @@ telemetry.process_started_at = new Date(sampledAt.getTime() - 60_000).toISOStrin
 (telemetry.readiness as Record<string, unknown>).checked_at = sampledAt.toISOString();
 let variant = "full";
 
+function withBudget(patch: Record<string, unknown>): unknown {
+  return { ...fixture, budget: { ...(fixture.budget as Record<string, unknown>), ...patch } };
+}
+
+function isoDay(offset: number): string {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + offset))
+    .toISOString()
+    .slice(0, 10);
+}
+
 function payload(): unknown {
   if (variant === "invalid") return { schema_version: "9" };
+  // Budget month and seven complete daily rows re-dated to now, so the projection sentence shows.
+  if (variant === "current") {
+    const daily = (fixture.daily as Record<string, unknown>[]).map((row, index, all) => ({
+      ...row,
+      day: isoDay(index - all.length),
+    }));
+    return { ...(withBudget({ month: isoDay(0).slice(0, 7), day: isoDay(0) }) as object), daily };
+  }
+  // Spend past the limit: the safety cutoff was reached and nothing remains.
+  if (variant === "budget-over")
+    return withBudget({
+      month_spend: { confirmed: "10.400000", estimated: "0.100000", pending: "0.200000" },
+      remaining_month: "-1.700000",
+    });
+  if (variant === "budget-zero")
+    return withBudget({ monthly_limit: "0.00", monthly_cutoff: "0.00" });
   if (variant === "single") {
     const daily = fixture.daily as unknown[];
     return {
