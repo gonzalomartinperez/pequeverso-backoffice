@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "kitHash": "d276628e3a459f9b91ccd16cea465a2de8cd1c91c36c7a0934599f0c45541cdf",
+  "files": [
+    {
+      "path": "src/shared/kit/button.tsx",
+      "sha256": "e6eb42786e746954719707b0afc59e8be7937f00d06699396a065e0e4d05aed6"
+    },
+    {
+      "path": "src/shared/kit/dialog.tsx",
+      "sha256": "e8845f4053c6bfefed742d82f67479c167f8e34faec188ccc01ec946c0031be8"
+    },
+    {
+      "path": "src/shared/kit/field.tsx",
+      "sha256": "3903334e83afff3bfcb6e77b8190663115fd157072bf0e43520c91265f6c4425"
+    },
+    {
+      "path": "src/shared/kit/kbd.tsx",
+      "sha256": "fab39df79df732152b6efd8c8137e4695f71ca3fc12b298802676bbbd9cbfe12"
+    },
+    {
+      "path": "src/shared/kit/kit-card.tsx",
+      "sha256": "aa01fa169dd04c663905758a04b4cb87ff1207370da68f6ac386c5ab402092b0"
+    },
+    {
+      "path": "src/shared/kit/menu.tsx",
+      "sha256": "a645b448870bd1fbbbaf4726b5f639625ece7dc83dac787e4d9320305030e6b5"
+    },
+    {
+      "path": "src/shared/kit/roving.ts",
+      "sha256": "7a0d38800ebbcb646affa2a44ef1436d293cdf5e8603cb48c51ae65b088797c8"
+    },
+    {
+      "path": "src/shared/kit/skeleton.tsx",
+      "sha256": "b6086100f73d94d18e19fd54a16bd0158a9d895c39c7e5d87d17293d2eadb3fd"
+    },
+    {
+      "path": "src/shared/kit/status-pill.tsx",
+      "sha256": "ea32be95b9cdfb30fd9dd896e65f26725047664b40b1cc97403f939b1de19ed2"
+    },
+    {
+      "path": "src/shared/kit/switch.tsx",
+      "sha256": "d9709d24216e726a42591cc05392f1a1147e9b538a1a3b13dcc5b67d58cb4f5d"
+    },
+    {
+      "path": "src/shared/kit/tabs.tsx",
+      "sha256": "a96f8197a86d65f0e0740fc27113e15c2779b81f6be5ab547bf27afc44144d24"
+    },
+    {
+      "path": "src/shared/kit/toast.tsx",
+      "sha256": "1750e7ae1864a40a166ceb2396cf5178acc9c045479b8714d2a9d319f7860d17"
+    },
+    {
+      "path": "src/shared/kit/tooltip.tsx",
+      "sha256": "6d84eb8a22464afdd8f11f62d744a2a8a11a919dee60ed009458feefcef9a605"
+    },
+    {
+      "path": "src/shared/lib/cn.ts",
+      "sha256": "c21572c60694926002739863ac628de54fc8c93dfcde564b57a70b0f48fd33d7"
+    },
+    {
+      "path": "src/shared/tokens/structure.tokens.json",
+      "sha256": "0e92a9407632cb24e222ca141fdc651b375cc883bd64206c8a70d3aa73543250"
+    }
+  ]
+}

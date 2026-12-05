@@ -23,7 +23,8 @@ table equal to `package.json` and to the npm scripts that `.github/workflows/ci.
 | `npm run setup` | Fresh clone to green: checks the Node line, `npm ci --ignore-scripts`, then `npm run check:fast` |
 | `npm run check:fast` | Inner loop (about 20 s): `npm run lint`, `npm run typecheck`, `npm test` |
 | `npm run check` | Full local gate: `check:fast` plus `npm run knip`, `npm run security:check`, `npm run docs:check`, `npm run skills:check`, `npm run tokens:check`, `npm run build` |
-| `npm run tokens:build` | Regenerates `src/shared/tokens/theme.css` from the DTCG packs; `npm run tokens:check` verifies contrast, colour-vision distance, key parity and drift ([ADR 0019](docs/decisions/0019-token-pipeline.md)) |
+| `npm run tokens:build` | Regenerates `src/shared/tokens/theme.css` from the DTCG packs; `npm run tokens:check` verifies contrast, colour-vision distance, key parity, drift and `kit.lock.json` ([ADR 0019](docs/decisions/0019-token-pipeline.md)) |
+| `npm run kit:sync` | Rewrites `kit.lock.json` after a kit change (hashes of `src/shared/kit/`, the structure pack and `cn.ts`); `node scripts/sync-kit.ts --export <dir>` copies them for the sibling repo |
 | `npm run test:db` | Migrations and IAM integration suite; needs a disposable PostgreSQL (`TEST_DATABASE_URL` or `DATABASE_URL`) |
 | `npm run coverage` | Unit plus integration suites merged by c8 into `coverage/` (lcov, summary); needs the same PostgreSQL as `test:db`; CI runs it in the database job instead of `test:db` ([docs/ci.md](docs/ci.md)) |
 | `npm run coverage:check` | Branch floors, ratchet and diff coverage against `coverage/` |
