@@ -183,3 +183,141 @@ describe("Field and controls", () => {
     assert.match(html(createElement(Switch, { checked: true })), /aria-checked="true"/);
   });
 });
+
+const { hasModifier, nextIndex } = await import("../../src/shared/kit/roving.ts");
+const { Tabs } = await import("../../src/shared/kit/tabs.tsx");
+const { Dialog } = await import("../../src/shared/kit/dialog.tsx");
+const { Menu } = await import("../../src/shared/kit/menu.tsx");
+const { Tooltip } = await import("../../src/shared/kit/tooltip.tsx");
+const { ToastRegion } = await import("../../src/shared/kit/toast.tsx");
+
+describe("roving focus", () => {
+  it("wraps with the arrow keys of the orientation and jumps with Home and End", () => {
+    assert.equal(nextIndex("ArrowRight", 2, 3), 0);
+    assert.equal(nextIndex("ArrowLeft", 0, 3), 2);
+    assert.equal(nextIndex("ArrowDown", 0, 3, "vertical"), 1);
+    assert.equal(nextIndex("ArrowRight", 0, 3, "vertical"), null);
+    assert.equal(nextIndex("Home", 2, 5), 0);
+    assert.equal(nextIndex("End", 0, 5), 4);
+    assert.equal(nextIndex("a", 0, 5), null);
+    assert.equal(nextIndex("ArrowRight", 0, 0), null);
+    assert.equal(hasModifier({ altKey: true, ctrlKey: false, metaKey: false }), true);
+    assert.equal(hasModifier({ altKey: false, ctrlKey: false, metaKey: false }), false);
+  });
+});
+
+describe("Tabs, Dialog, Menu, Tooltip and ToastRegion", () => {
+  const items = [
+    { id: "a", label: "Uno", panel: "PA" },
+    { id: "b", label: "Dos", panel: "PB" },
+  ];
+  const body = { children: "x" };
+  const tabs = html(createElement(Tabs, { items, label: "Secciones" }));
+
+  it("marks one tab selected and in the tab order, with labelled panels", () => {
+    assert.equal((tabs.match(/role="tab"/g) ?? []).length, 2);
+    assert.equal((tabs.match(/aria-selected="true"/g) ?? []).length, 1);
+    assert.equal((tabs.match(/role="tab"[^>]*tabindex="0"/g) ?? []).length, 1);
+    assert.equal((tabs.match(/tabindex="-1"/g) ?? []).length, 1);
+    assert.equal((tabs.match(/role="tabpanel"[^>]*tabindex="0"/g) ?? []).length, 2);
+    assert.match(tabs, /role="tablist"[^>]*aria-label="Secciones"/);
+    const hiddenPanels = tabs.match(/role="tabpanel"[^>]*hidden/g) ?? [];
+    assert.equal(hiddenPanels.length, 1);
+    assert.match(tabs, /aria-labelledby="[^"]+-tab-a"/);
+  });
+
+  it("falls back to the first tab for an unknown default", () => {
+    const fallback = html(createElement(Tabs, { items, label: "S", defaultId: "zzz" }));
+    assert.equal((fallback.match(/aria-selected="true"/g) ?? []).length, 1);
+    assert.match(fallback, /role="tab"[^>]*id="[^"]*-tab-a"[^>]*aria-selected="true"/);
+  });
+
+  it("honours the default tab", () => {
+    const second = html(createElement(Tabs, { items, label: "S", defaultId: "b" }));
+    assert.match(second, /role="tab"[^>]*id="[^"]*-tab-b"[^>]*aria-selected="true"/);
+  });
+
+  it("renders a dialog and a sheet named by their title, with a labelled close button", () => {
+    const dialog = html(
+      createElement(Dialog, {
+        open: false,
+        onClose: () => {},
+        title: "Detalle",
+        closeLabel: "Cerrar",
+        ...body,
+      }),
+    );
+    assert.match(dialog, /<dialog[^>]*aria-labelledby="([^"]+)"/);
+    const id = dialog.match(/aria-labelledby="([^"]+)"/)?.[1];
+    assert.match(dialog, new RegExp(`<h2 id="${id}"[^>]*>Detalle<`));
+    assert.match(dialog, /aria-label="Cerrar"/);
+    const sheet = html(
+      createElement(Dialog, {
+        open: false,
+        onClose: () => {},
+        title: "T",
+        closeLabel: "C",
+        side: "right",
+        ...body,
+      }),
+    );
+    assert.match(sheet, /data-slot="sheet"/);
+    assert.match(sheet, /motion-safe:open:animate-/);
+    assert.doesNotMatch(dialog, /(?<!motion-safe:)open:animate/);
+  });
+
+  it("renders the menu on the popover API with menu items out of the tab order", () => {
+    const markup = html(
+      createElement(Menu, {
+        trigger: "Acciones",
+        label: "Fila",
+        items: [
+          { id: "1", label: "Copiar", onSelect: () => {} },
+          { id: "2", label: "Revocar", onSelect: () => {}, destructive: true },
+        ],
+      }),
+    );
+    assert.match(markup, /popovertarget="([^"]+)"/i);
+    assert.match(markup, /popover="auto"/);
+    assert.match(markup, /role="menu"[^>]*aria-label="Fila"/);
+    assert.equal((markup.match(/role="menuitem"[^>]*tabindex="-1"/g) ?? []).length, 2);
+    assert.match(markup, /text-sys-critical/);
+  });
+
+  it("links the tooltip to its control and reveals it on hover and focus only", () => {
+    const render = {
+      children: (d: { "aria-describedby": string }) =>
+        createElement("button", { type: "button", ...d }, "B"),
+    };
+    const markup = html(createElement(Tooltip, { text: "Ayuda", ...render }));
+    const id = markup.match(/aria-describedby="([^"]+)"/)?.[1];
+    assert.match(markup, /role="tooltip"[^>]*>.*>Ayuda</);
+    assert.match(markup, new RegExp(`id="${id}"`));
+    assert.match(markup, /group-focus-within:opacity-100/);
+    assert.doesNotMatch(markup, /data-dismissed=/);
+    assert.doesNotMatch(markup, /pointer-events-none/);
+    assert.match(markup, /motion-reduce:transition-none/);
+  });
+
+  it("keeps the toast region in the DOM when empty and tones each toast with a glyph", () => {
+    const empty = html(createElement(ToastRegion, { items: [], dismissLabel: "x" }));
+    assert.match(
+      empty,
+      /role="status"[^>]*aria-live="polite"[^>]*aria-atomic="false"[^>]*aria-relevant="additions"/,
+    );
+    const full = html(
+      createElement(ToastRegion, {
+        dismissLabel: "Descartar",
+        onDismiss: () => {},
+        items: [
+          { id: "1", tone: "ok", message: "Hecho" },
+          { id: "2", tone: "critical", message: "Falló" },
+        ],
+      }),
+    );
+    assert.equal((full.match(/data-slot="toast"/g) ?? []).length, 2);
+    assert.match(full, /data-tone="critical"/);
+    assert.equal((full.match(/aria-label="Descartar"/g) ?? []).length, 2);
+    assert.equal((full.match(/<svg[^>]*aria-hidden="true"/g) ?? []).length, 4);
+  });
+});

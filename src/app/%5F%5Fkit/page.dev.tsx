@@ -8,6 +8,7 @@ import { KitCard } from "#shared/kit/kit-card.tsx";
 import { Skeleton } from "#shared/kit/skeleton.tsx";
 import { OUTCOMES, StatusPill } from "#shared/kit/status-pill.tsx";
 import { Switch } from "#shared/kit/switch.tsx";
+import { OverlaysDemo } from "./overlays-demo.tsx";
 
 export const metadata: Metadata = { title: es.kit.metadataTitle, robots: { index: false } };
 
@@ -100,6 +101,9 @@ export default function KitPage() {
           </Choice>
           <Choice label={es.kit.fieldLabels.compact}>{(control) => <Switch {...control} />}</Choice>
         </div>
+      </Section>
+      <Section id="overlays" title={es.kit.sections.overlays}>
+        <OverlaysDemo />
       </Section>
       <Section id="keys" title={es.kit.sections.keys}>
         <p className="flex items-center gap-2 text-sys-fg-secondary">

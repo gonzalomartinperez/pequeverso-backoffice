@@ -128,7 +128,13 @@ ${lines(colour(sys.light), "sys")}
 ${lines(colour(sys.dark), "sys")}
 }
 
-${tailwindTheme({ atelier, structure })}`;
+${tailwindTheme({ atelier, structure })}
+@keyframes kit-slide-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+`;
 }
 
 if (import.meta.main) {

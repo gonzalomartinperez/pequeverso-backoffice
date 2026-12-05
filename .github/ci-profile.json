@@ -33,6 +33,8 @@
         "quality/**",
         "package.json",
         "package-lock.json",
+        "kit.lock.json",
+        "kit.exceptions.json",
         "next.config.ts",
         "next-env.d.ts",
         "tsconfig.json",

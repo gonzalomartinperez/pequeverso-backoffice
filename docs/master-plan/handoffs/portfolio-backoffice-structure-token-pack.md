@@ -1,0 +1,38 @@
+# Handoff: shared structure token pack for the portfolio backoffice
+
+- From: `pequeverso-backoffice` (roadmap M5.1)
+- To: `portfolio-backoffice` lead
+- Date: 2026-12-05
+- Kind: offer. Nothing here is required, and no pull request was opened in the sibling.
+
+## Why no kit pull request
+
+The roadmap asks for the kit to be upstreamed to `portfolio-backoffice`. The sibling's own
+decisions rule out the kit as written: it uses CSS Modules and owned primitives, with no Tailwind,
+no CVA and no icon package (its `docs/design-system.md` and `docs/master-plan/research/dependencies.md`).
+The kit in this repository is Tailwind 4 plus CVA. Copying it would add a second styling
+convention, so the decision belongs to the sibling lead (an ADR there), not to this repository.
+
+## What can be shared as is
+
+| Artifact | Why it is tool-agnostic |
+| --- | --- |
+| `src/shared/tokens/structure.tokens.json` | DTCG 2025.10: type, space, radius, z-index, motion and density scales |
+| `scripts/token-color.ts`, `scripts/check-tokens.ts`, `scripts/build-tokens.ts` | No dependencies. The generator emits plain CSS custom properties (`--sys-*`); the Tailwind block is a separate function that a CSS Modules repository can drop |
+| `docs/decisions/0019-token-pipeline.md` | The contrast, colour-vision and key-parity rules |
+| Behaviour specs in `tests/unit/kit.test.ts` | Roving focus, tab fallback, dialog, menu, tooltip and toast contracts: the same rules apply to CSS Modules components |
+
+`node scripts/sync-kit.ts --export <dir>` copies the kit files and `kit.lock.json` for anyone who
+decides to adopt the Tailwind kit.
+
+## What the sibling would write itself
+
+`atelier.tokens.json` (its own palette, the `--ref-*` ramps and the light and dark mapping), and its
+components in CSS Modules reading `--sys-*`. The identity test in the roadmap (M5.9) then compares
+structure tokens only, not component markup.
+
+## Request
+
+When the sibling reaches M5, decide whether to adopt `structure.tokens.json` and the checker.
+Until then this repository treats the kit as canonical for itself and does not depend on a sibling
+pull request.
