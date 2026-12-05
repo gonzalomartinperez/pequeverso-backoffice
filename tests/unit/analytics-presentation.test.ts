@@ -39,7 +39,7 @@ test("real report markup distinguishes synthetic and production-class data with 
     const html = renderToStaticMarkup(
       createElement(AnalyticsReport, {
         reading: { status: "available", report },
-        selection: report.selection,
+        view: { selection: report.selection, measure: "page_views" },
       }),
     );
     assert.ok(
@@ -70,7 +70,7 @@ test("real production country markup retains merged withholding and discloses co
   const html = renderToStaticMarkup(
     createElement(AnalyticsReport, {
       reading: { status: "available", report },
-      selection: report.selection,
+      view: { selection: report.selection, measure: "page_views" },
     }),
   );
   assert.ok(html.includes('<th scope="row"'));
@@ -86,11 +86,15 @@ test("disabled and unavailable markup do not invent a dataset classification or 
     const html = renderToStaticMarkup(
       createElement(AnalyticsReport, {
         reading,
-        selection: defaultSelection,
+        view: { selection: defaultSelection, measure: "page_views" },
       }),
     );
     assert.ok(html.includes("Sin clasificación de datos disponible."));
-    assert.ok(html.includes('role="status"'));
+    // The shell owns the only polite announcer; the page adds none. Only an error is an alert.
+    assert.equal(html.includes('role="status"'), false);
+    assert.equal(html.includes('role="alert"'), reading.status === "unavailable");
+    assert.equal(html.includes("data-marker"), false);
+    assert.equal(html.includes("Seleccionado"), false);
     assert.equal(html.includes("<table"), false);
     assert.equal(html.includes("Datos sintéticos."), false);
     assert.equal(html.includes("Datos clasificados como producción"), false);
