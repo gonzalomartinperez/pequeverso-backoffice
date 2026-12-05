@@ -20,10 +20,14 @@ import type {
 } from "../../src/features/auth/application/ports.ts";
 import {
   can,
+  INVITATION_TTL_HOURS,
   type InvitationRecord,
   invitationState,
+  isInvitationToken,
+  isRole,
   normalizeEmail,
   type Role,
+  removalBlock,
   routeSignUp,
 } from "../../src/features/auth/domain/access.ts";
 
@@ -561,5 +565,145 @@ describe("e-mail normalization boundaries", () => {
     assert.equal(at255.length, 255);
     assert.equal(normalizeEmail(at255), null);
     assert.equal(normalizeEmail(`  ${at254.toUpperCase()}  `), at254);
+  });
+});
+
+describe("access domain, surviving-mutant guards", () => {
+  const record: InvitationRecord = {
+    id: "i",
+    email: "a@b.co",
+    role: "viewer",
+    createdAt: new Date(0),
+    expiresAt: new Date(1000),
+    acceptedAt: null,
+    revokedAt: null,
+  };
+  const owner = "owner@example.test";
+
+  it("knows exactly two roles and nothing else", () => {
+    assert.equal(isRole("owner"), true);
+    assert.equal(isRole("viewer"), true);
+    for (const bad of ["", "Owner", "admin", "constructor", "__proto__", null, undefined, 1, {}])
+      assert.equal(isRole(bad), false, String(bad));
+  });
+
+  it("grants each role exactly its own actions and fails closed otherwise", () => {
+    assert.equal(can("owner", "read_operations"), true);
+    assert.equal(can("owner", "manage_access"), true);
+    assert.equal(can("viewer", "read_operations"), true);
+    assert.equal(can("viewer", "manage_access"), false);
+    assert.equal(can(undefined, "manage_access"), false);
+    for (const bad of ["admin", "constructor", "__proto__", "toString"])
+      for (const action of ["read_operations", "manage_access"] as const)
+        assert.equal(can(bad as Role, action), false, `${bad} ${action}`);
+  });
+
+  it("keeps the invitation lifetime at 48 hours", () => {
+    assert.equal(INVITATION_TTL_HOURS, 48);
+  });
+
+  it("lets revocation win over acceptance and acceptance over expiry", () => {
+    const both = { ...record, acceptedAt: new Date(10), revokedAt: new Date(20) };
+    assert.equal(invitationState(both, new Date(5)), "revoked");
+    assert.equal(invitationState(both, new Date(5000)), "revoked");
+    assert.equal(invitationState({ ...record, acceptedAt: new Date(10) }, new Date(5)), "accepted");
+    assert.equal(invitationState(record, new Date(999)), "pending");
+    assert.equal(invitationState(record, new Date(1001)), "expired");
+  });
+
+  it("rejects non-string e-mails and every forbidden local-part character", () => {
+    for (const bad of [null, undefined, 42 as unknown as string, {} as unknown as string])
+      assert.equal(normalizeEmail(bad), null);
+    for (const ch of ["(", ")", "[", "]", "\\", ",", ";", ":", '"', "<", ">", " ", "\t", "@"])
+      assert.equal(normalizeEmail(`a${ch}b@x.co`), null, JSON.stringify(ch));
+    assert.equal(normalizeEmail("a.b_c+d-e@x.co"), "a.b_c+d-e@x.co");
+    assert.equal(normalizeEmail("a@x.co "), "a@x.co");
+    assert.equal(normalizeEmail("\n a@x.co \t"), "a@x.co");
+    assert.equal(normalizeEmail("a@1.2"), "a@1.2");
+    assert.equal(normalizeEmail("a@x_y.co"), null);
+    assert.equal(normalizeEmail("a@X.CO"), "a@x.co");
+    assert.equal(normalizeEmail(""), null);
+    assert.equal(normalizeEmail("@x.co"), null);
+  });
+
+  it("routes sign-up with a fixed precedence: format, verification, owner, invitation", () => {
+    const route = (
+      email: string | null,
+      emailVerified: boolean,
+      ownerEmail: string | null,
+      token: boolean,
+    ) => routeSignUp({ email, emailVerified, ownerEmail }, token);
+    assert.deepEqual(route(null, true, owner, true), { kind: "denied", reason: "invalid_email" });
+    assert.deepEqual(route("nope", false, owner, true), {
+      kind: "denied",
+      reason: "invalid_email",
+    });
+    assert.deepEqual(route(owner, false, owner, true), {
+      kind: "denied",
+      reason: "email_unverified",
+    });
+    assert.deepEqual(route("x@y.co", false, null, true), {
+      kind: "denied",
+      reason: "email_unverified",
+    });
+    // Only the boolean true counts as verified.
+    assert.deepEqual(
+      routeSignUp(
+        { email: owner, emailVerified: "true" as unknown as boolean, ownerEmail: owner },
+        false,
+      ),
+      { kind: "denied", reason: "email_unverified" },
+    );
+    assert.deepEqual(route(owner, true, owner, true), { kind: "owner" });
+    assert.deepEqual(route(` ${owner.toUpperCase()} `, true, ` ${owner} `, false), {
+      kind: "owner",
+    });
+    // An unset or malformed owner e-mail never matches anything.
+    assert.deepEqual(route("x@y.co", true, null, false), { kind: "denied", reason: "not_invited" });
+    assert.deepEqual(route("x@y.co", true, "", false), { kind: "denied", reason: "not_invited" });
+    assert.deepEqual(route("x@y.co", true, "x", false), { kind: "denied", reason: "not_invited" });
+    assert.deepEqual(route("x@y.co", true, owner, false), {
+      kind: "denied",
+      reason: "not_invited",
+    });
+    assert.deepEqual(route("X@Y.co", true, owner, true), { kind: "invitation", email: "x@y.co" });
+  });
+
+  it("accepts invitation tokens of exactly 43 base64url characters", () => {
+    const token = (length: number, char = "A") => char.repeat(length);
+    assert.equal(isInvitationToken(token(43)), true);
+    assert.equal(isInvitationToken(`${token(20)}-_${token(21)}`), true);
+    assert.equal(isInvitationToken(`${"aZ09".repeat(10)}aZ0`), true);
+    assert.equal(isInvitationToken(token(42)), false);
+    assert.equal(isInvitationToken(token(44)), false);
+    assert.equal(isInvitationToken(""), false);
+    for (const bad of ["+", "/", "=", " ", ".", "\n", "é"]) {
+      assert.equal(isInvitationToken(`${token(42)}${bad}`), false, JSON.stringify(bad));
+      assert.equal(isInvitationToken(`${bad}${token(42)}`), false, JSON.stringify(bad));
+    }
+    // Anchored: a valid token inside longer text is not a token.
+    assert.equal(isInvitationToken(` ${token(43)}`), false);
+    assert.equal(isInvitationToken(`${token(43)}\n`), false);
+    for (const bad of [null, undefined, 43, {}, [token(43)]])
+      assert.equal(isInvitationToken(bad), false);
+  });
+
+  it("explains removal blocks in a fixed order and allows everything else", () => {
+    const me = { id: "u-1", email: owner, role: "owner" as const };
+    const other = { id: "u-2", email: "two@example.test", role: "owner" as const };
+    const viewer = { id: "u-3", email: "v@example.test", role: "viewer" as const };
+    const all = [me, other, viewer];
+    // Self wins over the configured owner and last owner.
+    assert.equal(removalBlock(me, "u-1", owner, [me]), "self");
+    // The configured owner wins over last owner.
+    assert.equal(removalBlock(me, "u-2", owner, [me]), "configured_owner");
+    assert.equal(removalBlock(me, "u-2", owner, all), "configured_owner");
+    assert.equal(removalBlock(other, "u-1", owner, [other]), "last_owner");
+    assert.equal(removalBlock(other, "u-1", owner, all), null);
+    // A viewer is never the last owner, even when no owner remains.
+    assert.equal(removalBlock(viewer, "u-1", owner, [viewer]), null);
+    // A malformed configured owner never blocks anyone.
+    assert.equal(removalBlock(viewer, "u-1", "garbage", all), null);
+    assert.equal(removalBlock(viewer, "u-1", null, all), null);
   });
 });

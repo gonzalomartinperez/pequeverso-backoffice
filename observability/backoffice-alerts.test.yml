@@ -1,0 +1,122 @@
+# Offline synthetic-series tests for backoffice-alerts.yml (no Prometheus server, no credentials):
+#   docker run --rm -v "$PWD/observability:/rules:ro" --entrypoint promtool prom/prometheus@<digest> \
+#     test rules /rules/backoffice-alerts.test.yml
+# Every alert has a good (silent), a breached (firing) and an insufficient-data (silent) case.
+rule_files:
+  - backoffice-alerts.yml
+evaluation_interval: 1m
+
+tests:
+  # --- PequeversoBackofficeScrapeUnavailable -------------------------------------------------
+  - name: scrape good, target up
+    interval: 1m
+    input_series:
+      - series: 'up{job="pequeverso-backoffice"}'
+        values: "1x10"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: PequeversoBackofficeScrapeUnavailable
+        exp_alerts: []
+  - name: scrape breached, target down for more than two minutes
+    interval: 1m
+    input_series:
+      - series: 'up{job="pequeverso-backoffice"}'
+        values: "1 1 0x10"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: PequeversoBackofficeScrapeUnavailable
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: pequeverso-backoffice
+            exp_annotations:
+              summary: Private backoffice metrics scrape has been unavailable for two minutes
+              description: Check network, scrape credential, exporter switch and process health. This is not evidence that the buyer API is down.
+  - name: scrape insufficient data, no series at all is not an alert
+    interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: PequeversoBackofficeScrapeUnavailable
+        exp_alerts: []
+
+  # --- PequeversoBackofficeOperationsUnavailable ---------------------------------------------
+  - name: operations good, reads succeed
+    interval: 1m
+    input_series:
+      - series: 'pequeverso_backoffice_operation_total{operation="ops_summary",outcome="ok"}'
+        values: "0+2x30"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: PequeversoBackofficeOperationsUnavailable
+        exp_alerts: []
+  - name: operations breached, most reads unavailable
+    interval: 1m
+    input_series:
+      - series: 'pequeverso_backoffice_operation_total{operation="ops_summary",outcome="ok"}'
+        values: "0+1x30"
+      - series: 'pequeverso_backoffice_operation_total{operation="ops_summary",outcome="unavailable"}'
+        values: "0+3x30"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: PequeversoBackofficeOperationsUnavailable
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: Multiple private summary reads failed
+              description: At least five observations are needed. No request traffic means no availability percentage can be inferred.
+  - name: operations insufficient data, every read failed but fewer than five in the window
+    interval: 1m
+    input_series:
+      - series: 'pequeverso_backoffice_operation_total{operation="ops_summary",outcome="error"}'
+        values: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 2 3 4"
+    alert_rule_test:
+      - eval_time: 33m
+        alertname: PequeversoBackofficeOperationsUnavailable
+        exp_alerts: []
+
+  # --- PequeversoBackofficeSummarySloFastBurn ------------------------------------------------
+  - name: slo good, one failure in two hundred reads stays under the burn threshold
+    interval: 1m
+    input_series:
+      - series: 'pequeverso_backoffice_operation_total{operation="ops_summary",outcome="ok"}'
+        values: "0+4x120"
+      - series: 'pequeverso_backoffice_operation_total{operation="ops_summary",outcome="error"}'
+        values: "0x60 1x60"
+    alert_rule_test:
+      - eval_time: 120m
+        alertname: PequeversoBackofficeSummarySloFastBurn
+        exp_alerts: []
+  - name: slo breached, a quarter of the reads fail for over an hour
+    interval: 1m
+    input_series:
+      - series: 'pequeverso_backoffice_operation_total{operation="ops_summary",outcome="ok"}'
+        values: "0+3x120"
+      - series: 'pequeverso_backoffice_operation_total{operation="ops_summary",outcome="unavailable"}'
+        values: "0+1x120"
+    alert_rule_test:
+      - eval_time: 120m
+        alertname: PequeversoBackofficeSummarySloFastBurn
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: Private summary reads are spending the 28-day error budget 14 times too fast
+              description: At least twenty reads in the hour are needed. Fewer reads is "insufficient data", never a pass and never a breach.
+  - name: slo insufficient data, all reads failed but only ten arrived in the hour
+    interval: 1m
+    input_series:
+      - series: 'pequeverso_backoffice_operation_total{operation="ops_summary",outcome="error"}'
+        values: "0x60 0+1x10 10x50"
+    alert_rule_test:
+      - eval_time: 120m
+        alertname: PequeversoBackofficeSummarySloFastBurn
+        exp_alerts: []
+  - name: slo insufficient data, no traffic at all is neither good nor breached
+    interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 120m
+        alertname: PequeversoBackofficeSummarySloFastBurn
+        exp_alerts: []

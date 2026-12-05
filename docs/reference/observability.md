@@ -64,6 +64,43 @@ only allow-listed, code-like fields (`reason`, `outcome`, `operation`, `status`,
 `count`); any other field, or a value with spaces, `@`, `/` or over 64 characters, is dropped.
 `tests/unit/log-redaction.test.ts` plants synthetic e-mails and tokens to prove it.
 
+## Summary availability SLO (offline definition)
+
+This is a definition and a test, not a running service level: no Prometheus, Grafana or alert
+receiver exists yet (vps-ops owns them), so nothing here is a production availability claim.
+The target below is a proposal until the VPS and an owner decision exist.
+
+| Item | Definition |
+|---|---|
+| Service | The private dashboard's read of the API summary (`operation="ops_summary"`) |
+| SLI | `ok` reads divided by all reads: `sum(increase(pequeverso_backoffice_operation_total{operation="ops_summary",outcome="ok"}[28d])) / sum(increase(pequeverso_backoffice_operation_total{operation="ops_summary"}[28d]))`; `unavailable` and `error` both count as bad |
+| Objective (proposed) | 99 % of reads good over a rolling 28 days (error budget 1 %) |
+| Minimum sample | 100 reads in the 28-day window; fewer is **insufficient data** |
+| Fast-burn alert | `PequeversoBackofficeSummarySloFastBurn`: more than 14.4 % bad over one hour (14.4 times the budget rate) with at least 20 reads in that hour, held for 5 minutes |
+| Excluded | Scrape failures (`up == 0`), `ops_telemetry` and `readiness` reads, and any period in which the process was not running |
+
+Three verdicts exist and they never collapse into each other: **good** (enough reads, within
+budget), **breached** (enough reads, over budget) and **insufficient data** (too few reads, or no
+series at all). Insufficient data is neither a pass nor a breach: it is reported as "no verdict",
+exactly like the dashboard's **No disponible** and the rule that no traffic does not imply
+successful service. A counter reset by a restart is handled by `increase()`; the window then
+simply has fewer reads.
+
+The rules are proven offline with synthetic series, using `promtool test rules` on
+[`observability/backoffice-alerts.test.yml`](../../observability/backoffice-alerts.test.yml):
+every alert has a good case (stays silent), a breached case (fires with the exact labels and
+annotations) and an insufficient-data case (silent although every read in the window failed).
+`tests/unit/observability-alerts.test.ts` fails when an alert has no such three cases or when this
+section and the rule thresholds disagree. Run the rule tests locally with a pinned Prometheus image:
+
+```bash
+docker run --rm -v "$PWD/observability:/rules:ro" --entrypoint promtool \
+  prom/prometheus@sha256:<digest> test rules /rules/backoffice-alerts.test.yml
+```
+
+Last local run: promtool 3.16.0, 9 test cases, SUCCESS (2026-12-05). Wiring that command into CI
+is a workflow change, tracked separately.
+
 ## Infrastructure handoff
 
 vps-ops owns the actual collector, Prometheus/Grafana versions, network, credentials, storage,
