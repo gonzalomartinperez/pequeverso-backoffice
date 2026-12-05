@@ -16,7 +16,7 @@ import { confirmMatches } from "./access-model.ts";
  */
 export function ConfirmDialog({
   label,
-  subject,
+  subject = "",
   title,
   consequence,
   confirmLabel,
@@ -25,7 +25,8 @@ export function ConfirmDialog({
   action,
 }: {
   label: string;
-  subject: string;
+  /** Names what is affected; empty when the label already says it. */
+  subject?: string;
   title: string;
   consequence: ReactNode;
   confirmLabel: string;
@@ -81,7 +82,7 @@ export function ConfirmDialog({
         }}
       >
         {label}
-        <span className="sr-only"> {subject}</span>
+        {subject ? <span className="sr-only"> {subject}</span> : null}
       </KitButton>
       <Dialog
         open={open}
@@ -97,7 +98,9 @@ export function ConfirmDialog({
             void confirm();
           }}
         >
-          <p className="font-semibold text-sys-fg [overflow-wrap:anywhere]">{subject}</p>
+          {subject ? (
+            <p className="font-semibold text-sys-fg [overflow-wrap:anywhere]">{subject}</p>
+          ) : null}
           <p className="text-compact text-sys-fg-secondary">{consequence}</p>
           {typeToConfirm === undefined ? null : (
             <Field label={es.access.typeToConfirm(typeToConfirm)}>

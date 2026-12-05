@@ -13,6 +13,7 @@ it("discovers the real browser specifications from the canonical directory", () 
     [
       "accesos.spec.ts",
       "analytics.spec.ts",
+      "auditoria.spec.ts",
       "auth.setup.ts",
       "dashboard.spec.ts",
       "errors.spec.ts",

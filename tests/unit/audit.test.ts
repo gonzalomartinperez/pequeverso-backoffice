@@ -1,0 +1,186 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import type { AuditEntry } from "../../src/features/auth/application/ports.ts";
+import {
+  AUDIT_ACTIONS,
+  auditBounds,
+  auditCsv,
+  auditQuery,
+  csvCell,
+  isFiltered,
+  NO_FILTER,
+  parseAuditFilter,
+} from "../../src/features/auth/domain/audit.ts";
+import { sessionRowView } from "../../src/features/auth/presentation/access/access-model.ts";
+import {
+  auditRowView,
+  csvRows,
+  nameOf,
+} from "../../src/features/auth/presentation/access/audit-model.ts";
+
+describe("parseAuditFilter", () => {
+  it("reads known fields and lower-cases who", () => {
+    assert.deepEqual(
+      parseAuditFilter({
+        accion: "member_removed",
+        quien: "  Ana@Example.TEST ",
+        desde: "2026-11-01",
+        hasta: "2026-11-30",
+      }),
+      { action: "member_removed", who: "ana@example.test", from: "2026-11-01", to: "2026-11-30" },
+    );
+  });
+
+  it("drops anything unknown, malformed or impossible instead of failing", () => {
+    assert.deepEqual(
+      parseAuditFilter({
+        accion: "drop table",
+        quien: "   ",
+        desde: "2026-02-30",
+        hasta: "01/12/2026",
+      }),
+      NO_FILTER,
+    );
+    assert.deepEqual(
+      parseAuditFilter({ accion: ["invitation_created", "x"] }).action,
+      "invitation_created",
+    );
+    assert.equal(parseAuditFilter({ quien: "a".repeat(400) }).who?.length, 254);
+    for (const action of AUDIT_ACTIONS)
+      assert.equal(parseAuditFilter({ accion: action }).action, action);
+  });
+
+  it("knows when it is filtered", () => {
+    assert.equal(isFiltered(NO_FILTER), false);
+    assert.equal(isFiltered({ ...NO_FILTER, who: "a" }), true);
+  });
+});
+
+describe("auditBounds and auditQuery", () => {
+  it("makes the range inclusive of the last day", () => {
+    const { from, until } = auditBounds({ ...NO_FILTER, from: "2026-11-30", to: "2026-11-30" });
+    assert.equal(from?.toISOString(), "2026-11-30T00:00:00.000Z");
+    assert.equal(until?.toISOString(), "2026-12-01T00:00:00.000Z");
+    assert.deepEqual(auditBounds(NO_FILTER), { from: null, until: null });
+  });
+
+  it("round-trips the filter and cursor through a query string", () => {
+    const filter = parseAuditFilter({
+      accion: "member_removed",
+      quien: "a b&c",
+      desde: "2026-11-01",
+    });
+    const query = auditQuery(filter, "1700000000000.abc");
+    assert.deepEqual(parseAuditFilter(Object.fromEntries(new URLSearchParams(query))), filter);
+    assert.match(query, /cursor=1700000000000\.abc/);
+    assert.equal(auditQuery(NO_FILTER), "");
+  });
+});
+
+describe("CSV export", () => {
+  it("neutralises formula starters, quotes and doubles quotes", () => {
+    for (const start of ["=", "+", "-", "@", "\t", "\r"])
+      assert.equal(csvCell(`${start}cmd`), `"'${start}cmd"`);
+    assert.equal(csvCell('say "hi", ok'), '"say ""hi"", ok"');
+    assert.equal(csvCell("plain"), '"plain"');
+    assert.equal(csvCell(""), '""');
+    assert.equal(csvCell("a=b"), '"a=b"');
+  });
+
+  it("writes a header and CRLF rows with ids and an empty actor id for the system", () => {
+    const csv = auditCsv([
+      {
+        at: new Date("2026-11-22T10:00:00.123Z"),
+        action: "invitation_accepted",
+        actor: "=HYPERLINK(1)",
+        subject: "new@example.test",
+        actorId: null,
+        subjectId: "inv-1",
+      },
+    ]);
+    assert.equal(
+      csv,
+      '"at_utc","action","actor","subject","actor_id","subject_id"\r\n"2026-11-22T10:00:00.123Z","invitation_accepted","\'=HYPERLINK(1)","new@example.test","","inv-1"\r\n',
+    );
+    assert.equal(auditCsv([]).split("\r\n").length, 2);
+  });
+});
+
+const entry = (overrides: Partial<AuditEntry>): AuditEntry => ({
+  id: "e-1",
+  action: "invitation_created",
+  at: new Date("2026-11-22T10:00:00Z"),
+  actorId: "u-1",
+  actorEmail: "owner@example.test",
+  subjectId: "inv-1",
+  subjectEmail: "new@example.test",
+  ...overrides,
+});
+
+describe("audit rows", () => {
+  it("resolves names, and says so when an account is gone or the system acted", () => {
+    assert.equal(nameOf(null), "cuenta eliminada");
+    assert.equal(
+      auditRowView(entry({})).sentence,
+      "owner@example.test creó una invitación para new@example.test",
+    );
+    assert.equal(
+      auditRowView(entry({ action: "member_removed", subjectEmail: null })).sentence,
+      "owner@example.test quitó el acceso de cuenta eliminada",
+    );
+    assert.equal(
+      auditRowView(entry({ action: "invitation_accepted", actorId: null, actorEmail: null })).actor,
+      "el sistema",
+    );
+    assert.equal(auditRowView(entry({ actorEmail: null })).actor, "cuenta eliminada");
+    for (const action of AUDIT_ACTIONS) assert.ok(auditRowView(entry({ action })).action);
+  });
+
+  it("feeds the CSV with the same names plus ids", () => {
+    const [row] = csvRows([entry({ actorEmail: null })]);
+    assert.equal(row?.actor, "cuenta eliminada");
+    assert.equal(row?.action, "invitation_created");
+    assert.equal(row?.subjectId, "inv-1");
+  });
+});
+
+describe("sessionRowView", () => {
+  const now = new Date("2026-11-22T12:00:00Z");
+  it("describes the device and shows only the network prefix", () => {
+    const view = sessionRowView(
+      {
+        id: "s-1",
+        browser: "Safari",
+        system: "macOS",
+        network: "203.0.113.0/24",
+        lastSeenAt: new Date("2026-11-22T09:00:00Z"),
+        current: true,
+      },
+      now,
+    );
+    assert.equal(view.device, "Safari en macOS");
+    assert.equal(view.network, "Red 203.0.113.0/24");
+    assert.equal(view.lastActive, "Activa hace 3 h");
+    assert.equal(view.current, true);
+  });
+
+  it("falls back honestly when the agent or the network is unknown", () => {
+    const base = { id: "s", lastSeenAt: now, current: false };
+    assert.equal(
+      sessionRowView({ ...base, browser: null, system: null, network: null }, now).device,
+      "Dispositivo desconocido",
+    );
+    assert.equal(
+      sessionRowView({ ...base, browser: "Firefox", system: null, network: null }, now).device,
+      "Firefox",
+    );
+    assert.equal(
+      sessionRowView({ ...base, browser: null, system: "Linux", network: null }, now).device,
+      "Linux",
+    );
+    assert.equal(
+      sessionRowView({ ...base, browser: null, system: null, network: null }, now).network,
+      "Red no disponible",
+    );
+  });
+});

@@ -1,20 +1,34 @@
+import { listSessions } from "#features/auth/application/account.ts";
 import { invitationState } from "#features/auth/domain/access.ts";
 import { AccessCard } from "#features/auth/presentation/access/access-card.tsx";
-import { invitationView, memberView } from "#features/auth/presentation/access/access-model.ts";
+import {
+  invitationView,
+  memberView,
+  sessionRowView,
+} from "#features/auth/presentation/access/access-model.ts";
+import { ConfirmDialog } from "#features/auth/presentation/access/confirm-dialog.tsx";
 import { InvitationRow } from "#features/auth/presentation/access/invitation-row.tsx";
 import { InviteForm } from "#features/auth/presentation/access/invite-form.tsx";
 import { MemberRow } from "#features/auth/presentation/access/member-row.tsx";
-import { accessDeps, requireActor } from "#server/auth.ts";
+import { SessionRow } from "#features/auth/presentation/access/session-row.tsx";
+import { accessDeps, accountDeps, currentSessionId, requireActor } from "#server/auth.ts";
 import { config } from "#server/env.ts";
 import { es } from "#shared/i18n/es.ts";
-import { inviteAction, removeMemberAction, revokeInvitationAction } from "./actions.ts";
+import {
+  inviteAction,
+  removeMemberAction,
+  revokeInvitationAction,
+  revokeOtherSessionsAction,
+  revokeSessionAction,
+} from "./actions.ts";
 
 export default async function AccessPage() {
   const actor = await requireActor("manage_access");
   const deps = accessDeps();
-  const [members, invitations] = await Promise.all([
+  const [members, invitations, sessions] = await Promise.all([
     deps.store.listMembers(),
     deps.store.listInvitations(),
+    currentSessionId().then((current) => listSessions(accountDeps(), actor, current)),
   ]);
   const now = new Date();
   const { ownerEmail } = config();
@@ -51,6 +65,39 @@ export default async function AccessPage() {
           </ul>
         )}
       </AccessCard>
+      <AccessCard id="sessions" title={es.sessions.title} hint={es.sessions.hint}>
+        <ul aria-label={es.sessions.list} className="@container divide-y divide-sys-line">
+          {sessions.map((session) => (
+            <SessionRow
+              key={session.id}
+              session={sessionRowView(session, now)}
+              revoke={revokeSessionAction}
+            />
+          ))}
+        </ul>
+        {sessions.some((session) => !session.current) ? (
+          <div>
+            <ConfirmDialog
+              label={es.sessions.revokeOthers}
+              title={es.sessions.revokeOthersTitle}
+              consequence={es.sessions.revokeOthersConsequence}
+              confirmLabel={es.sessions.revokeOthers}
+              fallbackFocusId="sessions-title"
+              action={revokeOtherSessionsAction}
+            />
+          </div>
+        ) : (
+          <p className="text-compact text-sys-fg-secondary">{es.sessions.noOthers}</p>
+        )}
+      </AccessCard>
+      <p className="text-compact">
+        <a
+          className="text-sys-fg-link underline underline-offset-4"
+          href="/panel/accesos/auditoria"
+        >
+          {es.audit.open}
+        </a>
+      </p>
     </div>
   );
 }
