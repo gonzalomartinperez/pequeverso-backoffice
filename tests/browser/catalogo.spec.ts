@@ -79,15 +79,21 @@ test("copy reports what the clipboard really answered", async ({ page, context, 
 test("a second copy restarts the four second message", async ({ page, context, browserName }) => {
   test.skip(browserName !== "chromium", "clipboard permissions are only grantable in chromium");
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: ORIGIN });
+  // The fake clock is in place before the page loads; time only moves through runFor below.
   await page.clock.install();
   await open(page);
   await copyReady(page);
-  const button = page.getByTestId("ficha").getByRole("button", { name: "Copiar Revisión" });
-  const message = page.getByTestId("ficha").getByText("Copiado");
+  const ficha = page.getByTestId("ficha");
+  const root = ficha.locator("[data-ready=true]").first();
+  const button = root.getByRole("button", { name: "Copiar Revisión" });
+  const message = root.getByText("Copiado");
   await button.click();
+  // `data-armed` is written by the effect that starts the 4 s timer: the clock may move after it.
+  await expect(root).toHaveAttribute("data-armed", "1");
   await expect(message).toBeVisible();
   await page.clock.runFor(3000);
   await button.click();
+  await expect(root).toHaveAttribute("data-armed", "2");
   await page.clock.runFor(3000);
   // Six seconds after the first click, three after the second: still shown.
   await expect(message).toBeVisible();
