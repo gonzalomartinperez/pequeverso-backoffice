@@ -23,7 +23,7 @@ export function MemberRow({
   remove: (id: string) => Promise<{ ok: boolean }>;
 }) {
   return (
-    <li className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 @min-[40rem]:flex-row @min-[40rem]:items-start">
+    <li className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 @row:flex-row @row:items-start">
       <span
         aria-hidden="true"
         className="inline-flex size-9 shrink-0 items-center justify-center rounded-pill bg-sys-accent font-bold text-sys-accent-fg"
@@ -47,7 +47,7 @@ export function MemberRow({
         ) : null}
       </div>
       {member.block ? null : (
-        <div className="@min-[40rem]:shrink-0">
+        <div className="@row:shrink-0">
           <ConfirmDialog
             label={es.access.removeAccess}
             subject={member.email}

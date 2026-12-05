@@ -303,6 +303,8 @@
 
   /* Reading measure for answers; container widths follow the panel, not the viewport. */
   --container-measure: 42rem;
+  /* Rows (members, invitations) stack below 640 px of container width: `@row:` variants. */
+  --container-row: 40rem;
 
   @keyframes enter {
     from {

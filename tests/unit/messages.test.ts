@@ -16,7 +16,7 @@ const ALLOWED: readonly string[] = [
 ];
 
 const classToken =
-  /^(?:[a-z0-9:/_.[\]%#()-]+|@container|@(?:min|max)-\[[\w.]+\]:\S+|[a-z0-9-]+-\[\S+\]|(?:[a-z][\w-]*|\[\S+\]):\S+)$/;
+  /^(?:[a-z0-9:/_.[\]%#()-]+|@container|@row:\S+|[a-z0-9-]+-\[\S+\]|(?:[a-z][\w-]*|\[\S+\]):\S+)$/;
 const classUtility =
   /^(?:[\w-]+:\S|\[|(?:bg|border|duration|font|gap|grid|items|justify|p[xytrbl]?|ring|rounded|size|text|tracking|w)-)/;
 

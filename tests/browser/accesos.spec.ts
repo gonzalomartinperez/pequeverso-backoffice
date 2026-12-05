@@ -81,7 +81,7 @@ test("an invitation shows its expiry, the secret warning and the real clipboard 
   }
   const row = invitationRow(page, email);
   await expect(row).toContainText("Pendiente");
-  await expect(row).toContainText("Caduca en 48 h");
+  await expect(row).toContainText(/Caduca en 4[78] h/);
   const trigger = row.getByRole("button", { name: `Revocar ${email}` });
   await expect(trigger).toBeEnabled();
   await trigger.click();

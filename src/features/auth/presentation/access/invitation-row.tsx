@@ -16,7 +16,7 @@ export function InvitationRow({
 }) {
   const Glyph = GLYPH[invitation.state];
   return (
-    <li className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 @min-[40rem]:flex-row @min-[40rem]:items-center">
+    <li className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 @row:flex-row @row:items-center">
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <p className="min-w-0 font-semibold text-sys-fg [overflow-wrap:break-word]">
           {invitation.email}
@@ -35,7 +35,7 @@ export function InvitationRow({
         </div>
       </div>
       {invitation.state === "pending" ? (
-        <div className="@min-[40rem]:shrink-0">
+        <div className="@row:shrink-0">
           <ConfirmDialog
             label={es.access.revoke}
             subject={invitation.email}
