@@ -2,7 +2,7 @@ import { es } from "#shared/i18n/es.ts";
 import * as f from "#shared/lib/format.ts";
 import { type RunOutcome as Outcome, RUN_OUTCOMES, type RunWindow } from "../../domain/summary.ts";
 
-export type Part = { outcome: Outcome; count: number; share: number; x: number; width: number };
+type Part = { outcome: Outcome; count: number; share: number; x: number; width: number };
 export type Proportion = {
   total: number;
   parts: Part[];
