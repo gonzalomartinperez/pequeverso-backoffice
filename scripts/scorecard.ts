@@ -4,7 +4,7 @@
 //
 //   node scripts/scorecard.ts [--out scorecard.json] [--coverage coverage-summary.json]
 //     [--bundle bundle-report.json] [--lighthouse lighthouse-summary.json]
-//     [--mutation stryker-mutation.json]
+//     [--mutation stryker-mutation.json] [--flake results.json[,kit-results.json...]]
 //     [--base origin/develop]   fail when a ratchet is looser than at that base revision
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -32,6 +32,8 @@ export type Inputs = {
   bundle?: Json;
   lighthouse?: Json;
   mutation?: Json;
+  /** Playwright JSON reports (browser and kit suites, every shard). */
+  flake?: Json[];
 };
 
 export const AXES = [
@@ -81,7 +83,6 @@ const g = (axis: AxisId, id: string, reason: string, plannedIn: string): Gap => 
  */
 export const GAPS: Gap[] = [
   g("D2", "complexity.max", "biome's complexity ceiling is not read by the scorecard yet", "M4.8"),
-  g("D3", "flake.count", "no flake detector data", "M2.5"),
   g("D4", "ci-duration.p50", "no CI duration report", "M6.3"),
   g(
     "D7",
@@ -256,6 +257,26 @@ function mutationReadings(
   return { readings: out, gaps };
 }
 
+type PlaywrightTest = { status?: string; results?: unknown[] };
+function collectTests(node: unknown, out: PlaywrightTest[]): void {
+  if (!isObject(node)) return;
+  for (const spec of Array.isArray(node.specs) ? node.specs : [])
+    if (isObject(spec) && Array.isArray(spec.tests)) out.push(...(spec.tests as PlaywrightTest[]));
+  for (const child of Array.isArray(node.suites) ? node.suites : []) collectTests(child, out);
+}
+
+/**
+ * Flaky tests in Playwright JSON reports: a test whose first attempt failed and a retry passed
+ * (`status: "flaky"`; the report keeps every attempt). A report without tests is not evidence.
+ */
+export function flakeCount(reports: Json[]): { flaky: number; tests: number } {
+  const tests: PlaywrightTest[] = [];
+  for (const report of reports) collectTests(report, tests);
+  const ran = tests.filter((t) => t.status !== "skipped");
+  if (ran.length === 0) throw new Error("the Playwright reports contain no executed tests");
+  return { flaky: ran.filter((t) => t.status === "flaky").length, tests: ran.length };
+}
+
 export function readings(input: Inputs): { readings: Reading[]; gaps: Gap[] } {
   const { ratchets, local } = input;
   const out: Reading[] = [];
@@ -296,6 +317,18 @@ export function readings(input: Inputs): { readings: Reading[]; gaps: Gap[] } {
     out.push(...m.readings);
     gaps.push(...m.gaps);
   } else gaps.push(pending("D3", "mutation", "M6.3"));
+  if (input.flake)
+    out.push(
+      reading(
+        "D3",
+        "flake.count",
+        flakeCount(input.flake).flaky,
+        limit(ratchets.flake, "count", "flake.count"),
+        "lower",
+        ratchets.flake,
+      ),
+    );
+  else gaps.push(pending("D3", "flake.count", "M2.5"));
   return { readings: out, gaps };
 }
 
@@ -478,7 +511,15 @@ export function measureLocal(root: string, runner: Runner = run): Record<string,
   };
 }
 
-const VALUE_FLAGS = ["--out", "--coverage", "--bundle", "--lighthouse", "--mutation", "--base"];
+const VALUE_FLAGS = [
+  "--out",
+  "--coverage",
+  "--bundle",
+  "--lighthouse",
+  "--mutation",
+  "--flake",
+  "--base",
+];
 /** Every flag takes a value; a missing value, one starting with `--` or an unknown flag throws. */
 export function parseFlags(args: string[]): Record<string, string> {
   const flags: Record<string, string> = {};
@@ -599,6 +640,7 @@ export function loosening(
         k,
         "lower",
       );
+  else if (name === "flake") walk(base.count, current.count, "count", "count", "lower");
   else for (const k of keys) walk(base[k], current[k], k, k, "lower");
   return out;
 }
@@ -628,6 +670,11 @@ if (import.meta.main) {
       const value = read(`--${key}`);
       if (value) input[key] = value;
     }
+    if (flags["--flake"])
+      input.flake = flags["--flake"]
+        .split(",")
+        .filter(Boolean)
+        .map((file) => JSON.parse(readFileSync(file, "utf8")) as Json);
     const commit =
       process.env.GITHUB_SHA ??
       spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).stdout.trim();
@@ -647,6 +694,10 @@ if (import.meta.main) {
           console.log(
             `  gap ${id} ${m.id}: ${m.reason}${m.reason === PENDING ? " (automatable: supply the artifact)" : isJudgedReason(m.reason) ? " (judged)" : ""}`,
           );
+    if (input.flake) {
+      const f = flakeCount(input.flake);
+      console.log(`Flaky tests: ${f.flaky} of ${f.tests} executed (passed only on retry).`);
+    }
     const s = card.summary;
     console.log(
       `Scorecard: ${s.measured} measured, ${s.gaps} named gaps, ${s.warnings} warnings, ${s.regressions} regressions.`,

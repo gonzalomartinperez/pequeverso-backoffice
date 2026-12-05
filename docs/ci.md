@@ -58,8 +58,11 @@ engine projects chromium, firefox, webkit, mobile-webkit (iPhone 15) and mobile-
 all depending on `setup`. Pull requests run `npm run test:browser:pr` (chromium and mobile-webkit)
 and install only those engines; push, merge queue and manual runs run every project, which is the
 nightly engine set; `browser-nightly.yml` (not a ci-gate prerequisite) runs every project on a schedule, with `failOnFlakyTests`, and on pull requests that touch it. GitHub schedules only fire from `main`, so the schedule activates at M7.
-`retries: 1` on CI; a pass on retry is flaky, reported as a warning, and `failOnFlakyTests` is on
-for `main` and pull requests into `main`. `backoffice.spec.ts` was split by area with every test
+`retries: 1` on CI; a pass on retry is flaky and `failOnFlakyTests` (`PW_FAIL_ON_FLAKY=1`) fails the
+job on every pull request and push. The JSON reports keep every attempt and are uploaded as the
+`playwright-results` artifact; the scorecard counts them as `flake.count` (ratchet 0,
+`quality/ratchets/flake.json`). Pull requests also repeat each changed `tests/browser/*.spec.ts`
+(at most six) three times with `--retries=0`. `backoffice.spec.ts` was split by area with every test
 kept (70 listed IDs before the split, the same 70 after, plus the new setup and viewer tests).
 Fake-provider tests do not verify real provider credentials.
 
