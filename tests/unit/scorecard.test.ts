@@ -394,12 +394,15 @@ test("every file in quality/ratchets parses to an object with sane leaves", () =
 
 test("a bundle or Lighthouse baseline may only rise through a documented CI re-baseline", () => {
   const base = { mode: "warn", baseline: { routes: { "/panel": 100 } } };
-  const raised = { mode: "enforce", baseline: { routes: { "/panel": 120 } } };
+  const raised = { mode: "enforce", baseline: { routes: { "/panel": 104 } } };
   assert.equal(loosening("bundle", base, raised).length, 1);
   const documented = { ...raised, rebaseline: { ciRun: "1", reason: "CI value" } };
   assert.deepEqual(loosening("bundle", base, documented), []);
   // The same run id twice, a missing reason or a mode downgrade is not a new re-baseline.
   assert.equal(rebaselined({ rebaseline: { ciRun: "1" } }, documented), false);
+  // The run id must be a numeric GitHub run id.
+  assert.equal(rebaselined(base, { rebaseline: { ciRun: "see PR", reason: "x" } }), false);
+  assert.equal(rebaselined(base, { rebaseline: { ciRun: "1; rm", reason: "x" } }), false);
   assert.equal(rebaselined(base, { rebaseline: { ciRun: "2", reason: "" } }), false);
   assert.equal(
     loosening("bundle", { ...base, mode: "enforce" }, { ...documented, mode: "warn" }).length,
@@ -530,4 +533,120 @@ test("a declared owner-gated exemption is a loud named gap, an undeclared miss s
   assert.ok(
     d6(b)?.metrics.some((m) => m.id === "bundle.route./panel.target" && m.status === "gap"),
   );
+});
+
+test("a documented re-baseline may raise a value by at most 5 percent", () => {
+  const base = { mode: "enforce", baseline: { routes: { "/panel": 100000 } } };
+  const next = (bytes: number) => ({
+    mode: "enforce",
+    rebaseline: { ciRun: "5", reason: "CI value" },
+    baseline: { routes: { "/panel": bytes } },
+  });
+  assert.deepEqual(loosening("bundle", base, next(105000)), []);
+  assert.match(loosening("bundle", base, next(105001)).join(), /by more than 5%/);
+  const lh = { baseline: { s: { performance: 1, lcpMs: 1000 } } };
+  const lhNext = (performance: number, lcpMs: number) => ({
+    rebaseline: { ciRun: "5", reason: "CI value" },
+    baseline: { s: { performance, lcpMs } },
+  });
+  assert.deepEqual(loosening("lighthouse", lh, lhNext(0.96, 1040)), []);
+  assert.equal(loosening("lighthouse", lh, lhNext(0.9, 1040)).length, 1);
+  assert.equal(loosening("lighthouse", lh, lhNext(1, 1100)).length, 1);
+});
+
+test("new exemptions and a larger tolerance count as loosening", () => {
+  const base = {
+    mode: "enforce",
+    regressionToleranceBytes: 512,
+    budgetUnmet: { routes: ["/panel"] },
+    baseline: { routes: {} },
+  };
+  assert.deepEqual(loosening("bundle", base, structuredClone(base)), []);
+  assert.match(
+    loosening("bundle", base, { ...base, budgetUnmet: { routes: ["/panel", "/ingresar"] } }).join(),
+    /\/ingresar is a new exemption/,
+  );
+  assert.equal(loosening("bundle", base, { ...base, regressionToleranceBytes: 2048 }).length, 1);
+  assert.equal(loosening("bundle", base, { ...base, regressionToleranceBytes: 0 }).length, 0);
+  const lh = { unmetBudgets: { dashboard_mobile: { lcpMs: 2500 } }, baseline: {} };
+  assert.equal(loosening("lighthouse", lh, structuredClone(lh)).length, 0);
+  assert.equal(
+    loosening("lighthouse", lh, {
+      unmetBudgets: { dashboard_mobile: { lcpMs: 3000 } },
+      baseline: {},
+    }).length,
+    1,
+  );
+  assert.equal(
+    loosening("lighthouse", lh, {
+      unmetBudgets: { dashboard_mobile: { lcpMs: 2500, tbtMs: 900 } },
+      baseline: {},
+    }).length,
+    1,
+  );
+});
+
+test("exemption edge cases: undeclared miss, absent key, higher-is-better replacement, route under budget", () => {
+  // An undeclared miss is a regression and never an owner-gated gap.
+  const undeclared = lhCard(lhFile(), { performance: 0.95, tbtMs: 60, lcpMs: 2100 });
+  assert.equal(
+    d6(undeclared)?.metrics.some((m) => m.id.endsWith(".target")),
+    false,
+  );
+  // A replacement for a metric absent from the baseline is ignored (nothing is read for it).
+  const absent = lhFile({ unmetBudgets: { dashboard_mobile: { cls: 0.5 } } });
+  const ignored = lhCard(absent, { performance: 0.95, tbtMs: 60, lcpMs: 1900 });
+  assert.equal(ignored.summary.regressions, 0);
+  assert.equal(
+    d6(ignored)?.metrics.some((m) => m.id.endsWith(".target")),
+    false,
+  );
+  // A higher-is-better key: performance 0.85 misses the 0.9 budget, passes the 0.8 replacement.
+  const higher = lhFile({ unmetBudgets: { dashboard_mobile: { performance: 0.8 } } });
+  const within = lhCard(higher, { performance: 0.85, tbtMs: 60, lcpMs: 1900 });
+  assert.equal(within.summary.regressions, 0);
+  assert.ok(
+    d6(within)?.metrics.some((m) => m.id === "lighthouse.dashboard_mobile.performance.target"),
+  );
+  assert.equal(
+    lhCard(higher, { performance: 0.75, tbtMs: 60, lcpMs: 1900 }).summary.regressions,
+    1,
+  );
+  // A budgetUnmet route that now fits the budget makes no gap.
+  const fits = {
+    mode: "enforce",
+    budgets: { routeFirstLoadGzBytes: 200 },
+    budgetUnmet: { routes: ["/panel"] },
+    baseline: { routes: { "/panel": 150 }, fontsBytes: 10, rechartsGzBytes: 50 },
+  };
+  const b = buildScorecard(
+    { ratchets: { ...ratchets, bundle: fits }, local, bundle: bundleArtifact(150) },
+    meta,
+  );
+  assert.equal(
+    d6(b)?.metrics.some((m) => m.id.endsWith(".target")),
+    false,
+  );
+});
+
+test("a documented re-baseline may accompany a new exemption; without it the exemption is loosening", () => {
+  const base = { mode: "enforce", budgetUnmet: { routes: [] }, baseline: { routes: {} } };
+  const withRoute = { ...base, budgetUnmet: { routes: ["/new"] } };
+  assert.equal(loosening("bundle", base, withRoute).length, 1);
+  const documented = {
+    ...withRoute,
+    rebaseline: { ciRun: "9", reason: "new route measured in CI" },
+  };
+  assert.deepEqual(loosening("bundle", base, documented), []);
+  const lhBase = { unmetBudgets: {}, baseline: {} };
+  const lhNew = { unmetBudgets: { s: { lcpMs: 99999 } }, baseline: {} };
+  assert.equal(loosening("lighthouse", lhBase, lhNew).length, 1);
+  assert.deepEqual(
+    loosening("lighthouse", lhBase, { ...lhNew, rebaseline: { ciRun: "9", reason: "measured" } }),
+    [],
+  );
+  // A raised higher-is-better replacement direction: lowering performance's floor is loosening.
+  const perf = (floor: number) => ({ unmetBudgets: { s: { performance: floor } }, baseline: {} });
+  assert.equal(loosening("lighthouse", perf(0.8), perf(0.7)).length, 1);
+  assert.equal(loosening("lighthouse", perf(0.8), perf(0.9)).length, 0);
 });
