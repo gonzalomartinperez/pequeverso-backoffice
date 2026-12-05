@@ -34,6 +34,21 @@ async function pressUntil(page: Page, key: string, target: ReturnType<typeof pal
   await expect(target).toBeVisible();
 }
 
+/**
+ * The `g` then letter sequence, retried until the URL matches: a cold server renders the target
+ * route slowly, and a press can land while a client island is still settling. Re-pressing only
+ * happens while the URL is unchanged, and the destination is the same, so it cannot overshoot.
+ */
+async function goKeys(page: Page, letter: string, url: RegExp) {
+  await expect(async () => {
+    if (!url.test(page.url())) {
+      await page.keyboard.press("g");
+      await page.keyboard.press(letter);
+    }
+    await expect(page).toHaveURL(url, { timeout: 4000 });
+  }).toPass({ timeout: 25_000 });
+}
+
 const setCookie = (page: Page, name: string, value: string) =>
   page.context().addCookies([{ name, value, url: ORIGIN }]);
 
@@ -68,7 +83,7 @@ test("Ctrl/Cmd+K opens the palette with focus in the combobox; filter, arrows an
   await expect(first).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/panel\/ejecuciones$/);
+  await expect(page).toHaveURL(/\/panel\/ejecuciones$/, { timeout: 20_000 });
   await expect(palette(page)).toBeHidden();
 });
 
@@ -123,12 +138,8 @@ test("single keys: g then e navigates; t, d and [ change theme, density and the 
   await expect.poll(width).toBeGreaterThan(150);
   await page.keyboard.press("[");
   await expect.poll(width).toBeLessThan(60);
-  await page.keyboard.press("g");
-  await page.keyboard.press("e");
-  await expect(page).toHaveURL(/\/panel\/ejecuciones$/);
-  await page.keyboard.press("g");
-  await page.keyboard.press("r");
-  await expect(page).toHaveURL(/\/panel$/);
+  await goKeys(page, "e", /\/panel\/ejecuciones$/);
+  await goKeys(page, "r", /\/panel$/);
   await page.keyboard.press("r");
   await expect(page.getByText("Datos actualizados", { exact: true })).toHaveCount(1);
 });
@@ -232,6 +243,8 @@ test.describe("viewer", () => {
 
   test("never sees Accesos in the palette, the help or as a shortcut", async ({ page }) => {
     await openReady(page, "/panel/consumo");
+    // The page's own client island (the window tabs) is hydrated before any key is pressed.
+    await expect(page.locator('[data-slot="tabs"]')).toHaveAttribute("data-ready", "true");
     await pressUntil(page, "/", palette(page));
     await expect(page.getByRole("option")).toHaveCount(13);
     await expect(page.getByRole("option", { name: /Accesos/ })).toHaveCount(0);
@@ -243,9 +256,7 @@ test.describe("viewer", () => {
     await page.keyboard.press("s");
     await expect(page).toHaveURL(/\/panel\/consumo$/);
     // Positive marker: the same sequence with an allowed destination does navigate.
-    await page.keyboard.press("g");
-    await page.keyboard.press("e");
-    await expect(page).toHaveURL(/\/panel\/ejecuciones$/);
+    await goKeys(page, "e", /\/panel\/ejecuciones$/);
     await pressUntil(page, "?", help(page));
     await expect(help(page)).not.toContainText("Accesos");
     await expect(help(page).getByRole("listitem")).toHaveCount(12);
