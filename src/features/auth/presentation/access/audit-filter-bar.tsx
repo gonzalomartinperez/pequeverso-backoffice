@@ -12,7 +12,8 @@ const OPTION = {
 
 /**
  * Filters live in the URL (a plain GET form, no script): action, who and a UTC day range. Sticky
- * under the topbar so it stays reachable while the list scrolls.
+ * under the topbar once the container is wide enough that the bar stays short (a tall sticky bar
+ * would hide focused rows on phones and at large text sizes).
  */
 export function AuditFilterBar({ filter, action }: { filter: AuditFilter; action: string }) {
   return (
@@ -20,7 +21,7 @@ export function AuditFilterBar({ filter, action }: { filter: AuditFilter; action
       method="get"
       action={action}
       aria-label={es.audit.filters.label}
-      className="sticky top-[calc(var(--shell-strip)+var(--shell-topbar))] z-1 grid gap-3 rounded-card border border-sys-line bg-sys-surface-raised p-3 @row:grid-cols-[repeat(4,1fr)_auto] @row:items-end"
+      className="@row:sticky @row:top-[calc(var(--shell-strip)+var(--shell-topbar))] @row:z-1 grid gap-3 rounded-card border border-sys-line bg-sys-surface-raised p-3 @row:grid-cols-[repeat(4,1fr)_auto] @row:items-end"
     >
       <Field label={es.audit.filters.action}>
         {(control) => (

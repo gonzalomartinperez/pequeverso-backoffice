@@ -207,6 +207,8 @@ export const es = {
     newest: "Volver a los más recientes",
     exportCsv: "Descargar CSV",
     exportNote: "El CSV incluye nombres y es solo para propietarios.",
+    truncated: (count: number) =>
+      `Exportación incompleta: solo los ${count} eventos más recientes que coinciden.`,
     detail: { at: "Fecha (UTC)", actor: "Quién", subject: "Sobre", ids: "Identificadores" },
   },
   account: {

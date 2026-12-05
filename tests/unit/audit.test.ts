@@ -50,6 +50,16 @@ describe("parseAuditFilter", () => {
       assert.equal(parseAuditFilter({ accion: action }).action, action);
   });
 
+  it("strips control characters from who and keeps dates to a sane range", () => {
+    assert.equal(parseAuditFilter({ quien: "a\u0000b\n@x" }).who, "ab@x");
+    assert.equal(parseAuditFilter({ quien: "\u0000\u0007" }).who, null);
+    assert.equal(parseAuditFilter({ desde: "2000-01-01" }).from, "2000-01-01");
+    assert.equal(parseAuditFilter({ desde: "1999-12-31" }).from, null);
+    assert.equal(parseAuditFilter({ hasta: "2999-12-31" }).to, "2999-12-31");
+    assert.equal(parseAuditFilter({ hasta: "3000-01-01" }).to, null);
+    assert.equal(parseAuditFilter({ hasta: "9999-12-31" }).to, null);
+  });
+
   it("knows when it is filtered", () => {
     assert.equal(isFiltered(NO_FILTER), false);
     assert.equal(isFiltered({ ...NO_FILTER, who: "a" }), true);
@@ -79,7 +89,7 @@ describe("auditBounds and auditQuery", () => {
 
 describe("CSV export", () => {
   it("neutralises formula starters, quotes and doubles quotes", () => {
-    for (const start of ["=", "+", "-", "@", "\t", "\r"])
+    for (const start of ["=", "+", "-", "@", "\t", "\r", "\n"])
       assert.equal(csvCell(`${start}cmd`), `"'${start}cmd"`);
     assert.equal(csvCell('say "hi", ok'), '"say ""hi"", ok"');
     assert.equal(csvCell("plain"), '"plain"');
@@ -103,6 +113,10 @@ describe("CSV export", () => {
       '"at_utc","action","actor","subject","actor_id","subject_id"\r\n"2026-11-22T10:00:00.123Z","invitation_accepted","\'=HYPERLINK(1)","new@example.test","","inv-1"\r\n',
     );
     assert.equal(auditCsv([]).split("\r\n").length, 2);
+    const note = auditCsv([
+      { at: null, action: "truncated", actor: "x", subject: "", actorId: null, subjectId: "" },
+    ]).split("\r\n");
+    assert.equal(note[1], '"","truncated","x","","",""');
   });
 });
 

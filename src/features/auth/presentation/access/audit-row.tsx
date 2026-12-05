@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import { es } from "#shared/i18n/es.ts";
 import { age, when } from "#shared/lib/format.ts";
 import type { AuditRowView } from "./audit-model.ts";
@@ -11,10 +12,16 @@ export function AuditRow({ row, now }: { row: AuditRowView; now: Date }) {
     <li className="py-2 first:pt-0 last:pb-0">
       <details className="group">
         <summary className="flex cursor-pointer flex-col gap-1 rounded-control py-1 focus-visible:outline-3 focus-visible:outline-sys-ring @row:flex-row @row:items-baseline @row:justify-between @row:gap-4">
-          <span className="min-w-0 text-compact text-sys-fg [overflow-wrap:break-word]">
-            <span className="font-semibold">{row.action}</span>
-            {": "}
-            {row.sentence}
+          <span className="flex min-w-0 items-start gap-1 text-compact text-sys-fg">
+            <ChevronRight
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none"
+            />
+            <span className="[overflow-wrap:break-word]">
+              <span className="font-semibold">{row.action}</span>
+              {": "}
+              {row.sentence}
+            </span>
           </span>
           <time
             dateTime={row.at.toISOString()}

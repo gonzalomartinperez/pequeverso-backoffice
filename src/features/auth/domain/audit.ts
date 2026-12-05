@@ -31,13 +31,26 @@ const first = (value: string | string[] | undefined): string | null =>
 function day(value: string | null): string | null {
   if (value === null || !DAY.test(value)) return null;
   const date = new Date(`${value}T00:00:00Z`);
-  return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value ? null : value;
+  // Years 2000 to 2999 only: a far-future bound is not an event range and not a database value.
+  const year = date.getUTCFullYear();
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) return null;
+  return year >= 2000 && year <= 2999 ? value : null;
 }
 
 /** Anything unknown, malformed or empty reads as "no filter" for that field, never as an error. */
 export function parseAuditFilter(raw: RawParams): AuditFilter {
   const action = first(raw.accion);
-  const who = first(raw.quien)?.trim().toLowerCase().slice(0, WHO_MAX) ?? "";
+  // Control characters (a NUL byte is refused by PostgreSQL) never belong in an e-mail search.
+  const typed = first(raw.quien) ?? "";
+  const who = Array.from(typed)
+    .filter((char) => {
+      const code = char.codePointAt(0) ?? 0;
+      return code > 31 && code !== 127;
+    })
+    .join("")
+    .trim()
+    .toLowerCase()
+    .slice(0, WHO_MAX);
   return {
     action: AUDIT_ACTIONS.find((known) => known === action) ?? null,
     who: who === "" ? null : who,
@@ -70,16 +83,17 @@ export function auditQuery(filter: AuditFilter, cursor: string | null = null): s
 }
 
 /**
- * One CSV cell. Cells a spreadsheet would read as a formula (start with `=`, `+`, `-`, `@`, tab or
- * carriage return) get a leading apostrophe; every cell is quoted with doubled quotes.
+ * One CSV cell. Cells a spreadsheet would read as a formula (start with `=`, `+`, `-`, `@`, tab,
+ * carriage return or line feed) get a leading apostrophe; every cell is quoted with doubled quotes.
  */
 export function csvCell(value: string): string {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  const safe = /^[=+\-@\t\r\n]/.test(value) ? `'${value}` : value;
   return `"${safe.replaceAll('"', '""')}"`;
 }
 
 export type CsvRow = {
-  at: Date;
+  /** Null on the closing note of a truncated export. */
+  at: Date | null;
   action: string;
   actor: string;
   subject: string;
@@ -89,10 +103,17 @@ export type CsvRow = {
 
 const HEADER = ["at_utc", "action", "actor", "subject", "actor_id", "subject_id"] as const;
 
-/** RFC 4180 lines joined by CRLF; `deleted` is the text for an account that no longer exists. */
+/** RFC 4180 lines joined by CRLF, with a header row. */
 export function auditCsv(rows: readonly CsvRow[]): string {
   const lines = rows.map((row) =>
-    [row.at.toISOString(), row.action, row.actor, row.subject, row.actorId ?? "", row.subjectId]
+    [
+      row.at?.toISOString() ?? "",
+      row.action,
+      row.actor,
+      row.subject,
+      row.actorId ?? "",
+      row.subjectId,
+    ]
       .map(csvCell)
       .join(","),
   );

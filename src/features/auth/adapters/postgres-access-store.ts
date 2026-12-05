@@ -112,7 +112,10 @@ const AUDIT_SELECT = `
    WHERE ($1::timestamptz IS NULL
           OR (date_trunc('milliseconds', a.at), a.id) < ($1::timestamptz, $2::text))
      AND ($4::text IS NULL OR a.action = $4)
-     AND ($5::text IS NULL OR lower(actor.email) LIKE $5 ESCAPE '\\')
+     AND ($5::text IS NULL
+          OR lower(actor.email) LIKE $5 ESCAPE '\\'
+          OR lower(CASE WHEN a.action = 'member_removed' THEN member.email ELSE invitation.email END)
+               LIKE $5 ESCAPE '\\')
      AND ($6::timestamptz IS NULL OR a.at >= $6)
      AND ($7::timestamptz IS NULL OR a.at < $7)
    ORDER BY date_trunc('milliseconds', a.at) DESC, a.id DESC

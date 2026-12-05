@@ -202,6 +202,11 @@ describe("account sessions and audit (PostgreSQL)", {
       [],
       "who is stored lower-case by the parser",
     );
+    assert.deepEqual(
+      await ids({ who: "new@example.test" }),
+      ["4", "2", "1"],
+      "the subject is searchable too",
+    );
     assert.deepEqual(await ids({ who: "%" }), [], "a percent sign is a character, not a wildcard");
     assert.deepEqual(await ids({ who: "_" }), [], "an underscore is a character, not a wildcard");
     assert.deepEqual(await ids({ from: "2026-11-22", to: "2026-11-22" }), ["5", "4"]);
