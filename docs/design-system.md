@@ -101,6 +101,9 @@ type-to-confirm of an e-mail; Escape cancels, focus returns to the trigger or, a
 section heading), `MemberRow` and `InvitationRow` (stack under 640 px of container width, so a long
 e-mail wraps only when it must) inside `AccessCard` fieldset cards. The pure rules (who cannot be
 removed, hours left, the typed text) live in `access-model.ts` and `removalBlock`.
+Deviation from playbook 10.6: owner-only routes redirect viewers to `/panel`; a typed Forbidden
+state needs Next's experimental `authInterrupts`, parked (recorded for `progress.md`, which the
+coordinating session updates).
 
 ## App shell (M5.2, PR 1 and 2)
 
