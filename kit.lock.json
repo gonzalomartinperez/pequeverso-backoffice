@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "kitHash": "c81d440fcd769dd36e81ed905bfb4bb3035fffb42c4286b93540c38d78958237",
+  "kitHash": "2520749f6bb968884b939ab00669f655524d89a5e3db7abfe3aed24ec59ea27d",
   "files": [
     {
       "path": "src/shared/kit/button.tsx",
@@ -60,7 +60,7 @@
     },
     {
       "path": "src/shared/tokens/structure.tokens.json",
-      "sha256": "0e92a9407632cb24e222ca141fdc651b375cc883bd64206c8a70d3aa73543250"
+      "sha256": "ead3d75977c68d6afabfca2e09fe4f7d6af54d0a8fde0525ef9291c8d8b6fa66"
     }
   ]
 }

@@ -9,6 +9,7 @@ import { Skeleton } from "#shared/kit/skeleton.tsx";
 import { OUTCOMES, StatusPill } from "#shared/kit/status-pill.tsx";
 import { Switch } from "#shared/kit/switch.tsx";
 import { OverlaysDemo } from "./overlays-demo.tsx";
+import { StatesDemo } from "./states-demo.tsx";
 
 export const metadata: Metadata = { title: es.kit.metadataTitle, robots: { index: false } };
 
@@ -62,6 +63,9 @@ export default function KitPage() {
           <Skeleton className="h-4 w-3/4" />
           <Skeleton className="h-4 w-1/2" />
         </div>
+      </Section>
+      <Section id="states" title={es.kit.sections.states}>
+        <StatesDemo />
       </Section>
       <Section id="buttons" title={es.kit.sections.buttons}>
         {(["primary", "secondary", "ghost", "destructive", "link"] as const).map((variant) => (

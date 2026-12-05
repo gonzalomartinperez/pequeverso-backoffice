@@ -82,9 +82,9 @@
   --sys-z-dialog: 40;
   --sys-z-toast: 50;
   --sys-z-tooltip: 60;
-  --sys-motion-fast: 120ms;
+  --sys-motion-fast: 150ms;
   --sys-motion-base: 200ms;
-  --sys-motion-slow: 320ms;
+  --sys-motion-slow: 300ms;
   --sys-motion-ease: cubic-bezier(0.2, 0, 0, 1);
   --sys-density-row: 40px;
   --sys-density-control: 40px;
