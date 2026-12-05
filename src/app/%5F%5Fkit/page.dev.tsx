@@ -1,9 +1,13 @@
+import { X } from "lucide-react";
 import type { Metadata } from "next";
 import { es } from "#shared/i18n/es.ts";
+import { IconButton, KitButton } from "#shared/kit/button.tsx";
+import { Checkbox, Choice, Field, Input, Select } from "#shared/kit/field.tsx";
 import { Kbd } from "#shared/kit/kbd.tsx";
 import { KitCard } from "#shared/kit/kit-card.tsx";
 import { Skeleton } from "#shared/kit/skeleton.tsx";
 import { OUTCOMES, StatusPill } from "#shared/kit/status-pill.tsx";
+import { Switch } from "#shared/kit/switch.tsx";
 
 export const metadata: Metadata = { title: es.kit.metadataTitle, robots: { index: false } };
 
@@ -56,6 +60,45 @@ export default function KitPage() {
         <div className="w-56 space-y-2">
           <Skeleton className="h-4 w-3/4" />
           <Skeleton className="h-4 w-1/2" />
+        </div>
+      </Section>
+      <Section id="buttons" title={es.kit.sections.buttons}>
+        {(["primary", "secondary", "ghost", "destructive", "link"] as const).map((variant) => (
+          <KitButton key={variant} variant={variant}>
+            {es.kit.buttonLabels[variant]}
+          </KitButton>
+        ))}
+        <KitButton loading>{es.kit.buttonLabels.loading}</KitButton>
+        <KitButton disabled>{es.kit.buttonLabels.disabled}</KitButton>
+        <KitButton size="sm">{es.kit.buttonLabels.secondary}</KitButton>
+        <KitButton size="lg">{es.kit.buttonLabels.primary}</KitButton>
+        <IconButton label={es.kit.buttonLabels.iconOnly} variant="secondary">
+          <X aria-hidden="true" />
+        </IconButton>
+      </Section>
+      <Section id="fields" title={es.kit.sections.fields}>
+        <div className="grid w-full max-w-md gap-4">
+          <Field label={es.kit.fieldLabels.name} hint={es.kit.fieldLabels.nameHint}>
+            {(control) => <Input {...control} />}
+          </Field>
+          <Field label={es.kit.fieldLabels.name} error={es.kit.fieldLabels.nameError}>
+            {(control) => <Input {...control} />}
+          </Field>
+          <Field label={es.kit.fieldLabels.disabledField}>
+            {(control) => <Input {...control} disabled />}
+          </Field>
+          <Field label={es.kit.fieldLabels.role}>
+            {(control) => (
+              <Select {...control}>
+                <option>{es.kit.fieldLabels.roles.owner}</option>
+                <option>{es.kit.fieldLabels.roles.viewer}</option>
+              </Select>
+            )}
+          </Field>
+          <Choice label={es.kit.fieldLabels.notify}>
+            {(control) => <Checkbox {...control} defaultChecked />}
+          </Choice>
+          <Choice label={es.kit.fieldLabels.compact}>{(control) => <Switch {...control} />}</Choice>
         </div>
       </Section>
       <Section id="keys" title={es.kit.sections.keys}>

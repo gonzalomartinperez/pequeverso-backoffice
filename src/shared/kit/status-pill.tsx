@@ -13,7 +13,7 @@ const ENCODING = {
   failed: { Glyph: X, tone: "critical" },
   cancelled: { Glyph: Minus, tone: "unknown" },
   interrupted: { Glyph: Pause, tone: "warn" },
-  refused: { Glyph: Ban, tone: "info" },
+  refused: { Glyph: Ban, tone: "plum" },
 } as const;
 
 const pill = cva(
@@ -25,7 +25,7 @@ const pill = cva(
         critical: "border-sys-critical-line bg-sys-critical-soft text-sys-critical-fg",
         unknown: "border-sys-unknown-line bg-sys-unknown-soft text-sys-unknown-fg",
         warn: "border-sys-warn-line bg-sys-warn-soft text-sys-warn-fg",
-        info: "border-sys-info-line bg-sys-info-soft text-sys-info-fg",
+        plum: "border-sys-plum-line bg-sys-plum-soft text-sys-plum-fg",
       },
     },
   },

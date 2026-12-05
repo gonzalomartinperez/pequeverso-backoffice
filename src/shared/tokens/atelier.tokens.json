@@ -383,6 +383,22 @@
       "border-elev": {
         "$type": "color",
         "$value": "oklch(0.3175 0.1094 256 / 10%)"
+      },
+      "plum": {
+        "$type": "color",
+        "$value": "#6b3f94"
+      },
+      "plum-fg": {
+        "$type": "color",
+        "$value": "#54307a"
+      },
+      "plum-soft": {
+        "$type": "color",
+        "$value": "oklch(0.955 0.025 310)"
+      },
+      "plum-line": {
+        "$type": "color",
+        "$value": "oklch(0.55 0.13 310)"
       }
     },
     "dark": {
@@ -621,6 +637,22 @@
       "border-elev": {
         "$type": "color",
         "$value": "oklch(1 0 0 / 10%)"
+      },
+      "plum": {
+        "$type": "color",
+        "$value": "#d9b3f0"
+      },
+      "plum-fg": {
+        "$type": "color",
+        "$value": "#e6ccf6"
+      },
+      "plum-soft": {
+        "$type": "color",
+        "$value": "oklch(0.78 0.1 310 / 18%)"
+      },
+      "plum-line": {
+        "$type": "color",
+        "$value": "oklch(0.78 0.1 310 / 60%)"
       }
     }
   }

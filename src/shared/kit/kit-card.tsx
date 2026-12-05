@@ -6,7 +6,7 @@ const card = cva("rounded-card border text-sys-fg", {
   variants: {
     surface: {
       flat: "border-sys-line bg-sys-surface",
-      paper: "border-sys-border-elev bg-sys-surface-raised shadow-sm",
+      paper: "border-sys-border-elev bg-sys-surface-raised shadow-sys-1",
       inset: "border-sys-line-subtle bg-sys-surface-inset",
     },
     padding: { default: "p-5", compact: "p-4", none: "" },
