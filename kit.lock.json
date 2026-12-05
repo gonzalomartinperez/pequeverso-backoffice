@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "kitHash": "55b4f97f2cf00c0cef623a9d83f31ac0454d5c8e1dc6291cbf7e16a019bfb9ae",
+  "kitHash": "c207b50474129baafd7b0f43ef26ccf664764209c38486e82bc4a2724c40d6a6",
   "files": [
     {
       "path": "src/shared/kit/button.tsx",
@@ -24,7 +24,7 @@
     },
     {
       "path": "src/shared/kit/menu.tsx",
-      "sha256": "667304b70ffe6131408fde5a5cf3b4d261e53931c66bdba5c27bb0bd43577d88"
+      "sha256": "0578dcdfa7dddaa1aba1f8ad541566befb884881ae1adaf79725a7d00255f904"
     },
     {
       "path": "src/shared/kit/roving.ts",

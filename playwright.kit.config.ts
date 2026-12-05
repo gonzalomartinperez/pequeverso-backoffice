@@ -19,12 +19,15 @@ export default defineConfig({
   forbidOnly: ci,
   retries: ci ? 1 : 0,
   failOnFlakyTests: process.env.PW_FAIL_ON_FLAKY === "1",
-  reporter: [["list"]],
+  reporter: ci
+    ? [["list"], ["json", { outputFile: "playwright-json/kit-results.json" }]]
+    : [["list"]],
   use: {
     baseURL: "http://localhost:3243",
     locale: "es-ES",
     trace: "off",
-    screenshot: "only-on-failure",
+    // No screenshots: the CI step uploads no artifacts and the page holds no state worth keeping.
+    screenshot: "off",
   },
   // `npm run test:kit` runs chromium and webkit (the engines the pull request job installs).
   projects: [

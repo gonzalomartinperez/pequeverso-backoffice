@@ -494,7 +494,7 @@ jobs:
       - name: Report flaky tests (passed only on retry)
         if: always()
         run: |
-          flaky=$(jq -r '.stats.flaky // 0' playwright-json/results.json 2>/dev/null || echo 0)
+          flaky=$(jq -s 'map(.stats.flaky // 0) | add // 0' playwright-json/results.json playwright-json/kit-results.json 2>/dev/null || echo 0)
           if [ "$flaky" != "0" ]; then
             echo "::warning title=Flaky browser tests::$flaky test(s) passed only on retry (policy: fix or quarantine within 7 days)"
           fi

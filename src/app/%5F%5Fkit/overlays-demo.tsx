@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { es } from "#shared/i18n/es.ts";
 import { KitButton } from "#shared/kit/button.tsx";
 import { Dialog } from "#shared/kit/dialog.tsx";
@@ -16,7 +16,7 @@ export function OverlaysDemo() {
   const [dialog, setDialog] = useState<"dialog" | "sheet" | null>(null);
   const [saving, setSaving] = useState(false);
   const [saves, setSaves] = useState(0);
-  const [added, setAdded] = useState(0);
+  const added = useRef(0);
   const [toasts, setToasts] = useState<ToastItem[]>([
     { id: "1", tone: "ok", message: copy.toasts.ok },
     { id: "2", tone: "critical", message: copy.toasts.critical },
@@ -76,11 +76,9 @@ export function OverlaysDemo() {
         <KitButton
           variant="secondary"
           onClick={() => {
-            setAdded((count) => count + 1);
-            setToasts((list) => [
-              ...list,
-              { id: `added-${added}`, tone: "info", message: copy.addedToast },
-            ]);
+            added.current += 1;
+            const id = `added-${added.current}`;
+            setToasts((list) => [...list, { id, tone: "info", message: copy.addedToast }]);
           }}
         >
           {copy.addToast}

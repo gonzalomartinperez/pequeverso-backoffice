@@ -9,10 +9,19 @@ const copy = es.kit.overlayLabels;
 async function openKit(page: Page) {
   await page.goto("/__kit");
   await expect(page.getByTestId("kit-marker")).toBeVisible();
-  // Hydrated: client handlers only work after React attached its props to the switch.
+  // Hydrated: client handlers only work once React attached its props to each island.
   await page.waitForFunction(() => {
-    const node = document.querySelector("[data-slot='switch']");
-    return node ? Object.keys(node).some((key) => key.startsWith("__reactProps")) : false;
+    const hydrated = (selector: string) => {
+      const node = document.querySelector(selector);
+      return node !== null && Object.keys(node).some((key) => key.startsWith("__reactProps"));
+    };
+    return [
+      "[data-slot='switch']",
+      "[data-slot='menu'] > button",
+      "[role='tab']",
+      "[data-slot='kit-button']",
+      "[data-slot='toast'] button",
+    ].every(hydrated);
   });
 }
 
@@ -38,7 +47,12 @@ for (const [name, open, side] of [
         const active = document.activeElement;
         return active !== document.body && active?.closest("dialog[open]") === null;
       });
-    for (let step = 0; step < 6; step += 1) {
+    // Opening moves focus into the dialog (before any Tab).
+    await expect(modal.getByRole("button", { name: copy.close, exact: true })).toBeFocused();
+    const focusables = await modal
+      .locator("button, a[href], input, select, [tabindex='0']")
+      .count();
+    for (let step = 0; step < focusables + 1; step += 1) {
       await page.keyboard.press("Tab");
       expect(await leaked()).toBe(false);
     }
@@ -106,9 +120,32 @@ test.describe("menu", () => {
   test("Tab closes it and moves on instead of trapping focus", async ({ page }) => {
     await trigger(page).click();
     await expect(items(page).first()).toBeFocused();
+    const nextAfterTrigger = await trigger(page).evaluate((node) => {
+      const all = [
+        ...document.querySelectorAll<HTMLElement>("button, a[href], input, select, [tabindex='0']"),
+      ].filter((el) => el.tabIndex >= 0 && !el.closest("[popover]"));
+      return all.indexOf(node as HTMLElement) + 1;
+    });
     await page.keyboard.press("Tab");
     await expect(menu(page)).toBeHidden();
-    await expect(page.locator("[role='menuitem']").first()).not.toBeFocused();
+    const where = await page.evaluate(() => {
+      const active = document.activeElement;
+      return {
+        inPopover: active?.closest("[popover]") !== null,
+        trigger: active?.getAttribute("aria-haspopup") === "menu",
+        index: [
+          ...document.querySelectorAll<HTMLElement>(
+            "button, a[href], input, select, [tabindex='0']",
+          ),
+        ]
+          .filter((el) => el.tabIndex >= 0 && !el.closest("[popover]"))
+          .indexOf(active as HTMLElement),
+      };
+    });
+    expect(where.inPopover).toBe(false);
+    expect(where.trigger).toBe(false);
+    // Focus moves on to the next control after the trigger, not back or out of the page.
+    expect(where.index).toBe(nextAfterTrigger);
   });
 
   test("selecting an item closes the menu", async ({ page }) => {
@@ -213,6 +250,10 @@ test("loading button: busy, same width, activates once", async ({ page }) => {
   await page.keyboard.press("Enter");
   await page.keyboard.press("Space");
   await button.dispatchEvent("click");
+  // Positive barrier: the later toast-add click is processed after the three attempts above, so
+  // the unchanged count below cannot be a state read from before they were handled.
+  await page.getByRole("button", { name: copy.addToast, exact: true }).click();
+  await expect(page.getByText(copy.addedToast)).toBeVisible();
   await expect(count).toHaveText("1");
   expect(Math.abs(((await button.boundingBox())?.width ?? 0) - widthBefore)).toBeLessThan(0.5);
   await page.getByRole("button", { name: copy.saveFinish, exact: true }).click();
