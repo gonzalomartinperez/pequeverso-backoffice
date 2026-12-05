@@ -118,6 +118,11 @@ export const MATRIX: readonly Row[] = [
     covers: { file: browser("operations"), needle: "/panel/ejecuciones" },
   },
   {
+    id: "page:src/app/panel/ejecuciones/[id]/page.tsx#default",
+    guard: "read_operations",
+    covers: { file: browser("runs"), needle: "/panel/ejecuciones/" },
+  },
+  {
     id: "page:src/app/panel/consumo/page.tsx#default",
     guard: "read_operations",
     covers: { file: browser("operations"), needle: "/panel/consumo" },

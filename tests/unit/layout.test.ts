@@ -21,6 +21,7 @@ it("discovers the real browser specifications from the canonical directory", () 
       "no-overflow.spec.ts",
       "operations.spec.ts",
       "palette.spec.ts",
+      "runs.spec.ts",
       "shell.spec.ts",
       "sign-in.spec.ts",
       "support.ts",

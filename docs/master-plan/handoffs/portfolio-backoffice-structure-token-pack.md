@@ -23,7 +23,8 @@ convention, so the decision belongs to the sibling lead (an ADR there), not to t
 | Behaviour specs in `tests/unit/kit.test.ts` | Roving focus, tab fallback, dialog, menu, tooltip and toast contracts: the same rules apply to CSS Modules components |
 
 `node scripts/sync-kit.ts --export <dir>` copies the kit files and `kit.lock.json` for anyone who
-decides to adopt the Tailwind kit.
+decides to adopt the Tailwind kit. Kit change to note when re-exporting: `Dialog` gained an optional
+`className` (merged last, used for the 480 px peek sheet), so its hash in `kit.lock.json` changed.
 
 ## What the sibling would write itself
 
