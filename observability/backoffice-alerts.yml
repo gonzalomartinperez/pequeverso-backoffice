@@ -18,8 +18,8 @@ groups:
         annotations:
           summary: Multiple private summary reads failed
           description: At least five observations are needed. No request traffic means no availability percentage can be inferred.
-      # Offline SLO (docs/reference/observability.md, "Summary availability SLO"): a fast-burn page for
-      # the 99 % / 28-day objective. 14.4x the 1 % budget over one hour would spend 2 % of the
+      # Offline SLO (docs/reference/observability.md, "Summary availability SLO"): a single-window
+      # burn-rate warning (no short-window confirmation, no page) for the 99 % / 28-day objective. 14.4x the 1 % budget over one hour would spend 2 % of the
       # budget; at least 20 reads in that hour are required, below that the SLO has no verdict.
       - alert: PequeversoBackofficeSummarySloFastBurn
         expr: sum(increase(pequeverso_backoffice_operation_total{operation="ops_summary",outcome=~"unavailable|error"}[1h])) / clamp_min(sum(increase(pequeverso_backoffice_operation_total{operation="ops_summary"}[1h])), 0.000001) > 0.144 and sum(increase(pequeverso_backoffice_operation_total{operation="ops_summary"}[1h])) >= 20

@@ -59,5 +59,15 @@ describe("SLO documentation matches the rule", () => {
     assert.match(expr, />= 20\b/);
     assert.equal(Math.round(14.4 * 0.01 * 1000) / 1000, 0.144);
     assert.match(docs, /more than 14\.4 % bad over one hour/);
+    // The documented numbers are read back from the rule, not repeated here.
+    const reads = /sum\(increase\([^)]*\[1h\]\)\) >= (\d+)/.exec(expr)?.[1];
+    assert.ok(reads, "minimum reads in the rule");
+    assert.match(docs, new RegExp(`at least ${reads} reads in that hour`));
+    const ratio = /> (0\.\d+) and/.exec(expr)?.[1];
+    assert.match(docs, new RegExp(`more than ${(Number(ratio) * 100).toFixed(1)} % bad`));
+  });
+
+  it("states that promtool is not yet a CI gate", () => {
+    assert.match(docs, /not yet a CI gate/);
   });
 });

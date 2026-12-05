@@ -76,7 +76,7 @@ The target below is a proposal until the VPS and an owner decision exist.
 | SLI | `ok` reads divided by all reads: `sum(increase(pequeverso_backoffice_operation_total{operation="ops_summary",outcome="ok"}[28d])) / sum(increase(pequeverso_backoffice_operation_total{operation="ops_summary"}[28d]))`; `unavailable` and `error` both count as bad |
 | Objective (proposed) | 99 % of reads good over a rolling 28 days (error budget 1 %) |
 | Minimum sample | 100 reads in the 28-day window; fewer is **insufficient data** |
-| Fast-burn alert | `PequeversoBackofficeSummarySloFastBurn`: more than 14.4 % bad over one hour (14.4 times the budget rate) with at least 20 reads in that hour, held for 5 minutes |
+| Burn-rate alert | `PequeversoBackofficeSummarySloFastBurn` (severity warning, one window, no short-window confirmation and no paging): more than 14.4 % bad over one hour (14.4 times the budget rate) with at least 20 reads in that hour, held for 5 minutes |
 | Excluded | Scrape failures (`up == 0`), `ops_telemetry` and `readiness` reads, and any period in which the process was not running |
 
 Three verdicts exist and they never collapse into each other: **good** (enough reads, within
@@ -98,8 +98,8 @@ docker run --rm -v "$PWD/observability:/rules:ro" --entrypoint promtool \
   prom/prometheus@sha256:<digest> test rules /rules/backoffice-alerts.test.yml
 ```
 
-Last local run: promtool 3.16.0, 9 test cases, SUCCESS (2026-12-05). Wiring that command into CI
-is a workflow change, tracked separately.
+Last local run: promtool 3.16.0, SUCCESS (2026-12-05). The promtool tests are **not yet a CI gate**:
+only the Node guard below runs in CI; wiring promtool in is a workflow change, tracked separately.
 
 ## Infrastructure handoff
 

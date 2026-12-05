@@ -608,6 +608,8 @@ describe("access domain, surviving-mutant guards", () => {
     assert.equal(invitationState(both, new Date(5000)), "revoked");
     assert.equal(invitationState({ ...record, acceptedAt: new Date(10) }, new Date(5)), "accepted");
     assert.equal(invitationState(record, new Date(999)), "pending");
+    // At exactly expiresAt the invitation is already expired.
+    assert.equal(invitationState(record, record.expiresAt), "expired");
     assert.equal(invitationState(record, new Date(1001)), "expired");
   });
 
