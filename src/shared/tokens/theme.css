@@ -238,6 +238,77 @@
   --sys-plum-line: oklch(0.78 0.1 310 / 60%);
 }
 
+/* Theme "system": light above, dark when the visitor's system prefers it (the cookie holds no
+   resolved value, so the first byte needs no script). */
+@media (prefers-color-scheme: dark) {
+  [data-theme="system"] {
+    color-scheme: dark;
+    --sys-canvas: var(--ref-night);
+    --sys-surface: var(--ref-night-raised);
+    --sys-surface-raised: oklch(0.3 0.075 256);
+    --sys-surface-inset: var(--ref-night-inset);
+    --sys-surface-hover: var(--ref-night-hover);
+    --sys-surface-selected: oklch(0.34 0.08 220);
+    --sys-overlay: oklch(0.1 0.04 256 / 60%);
+    --sys-fg: var(--ref-white);
+    --sys-fg-secondary: var(--ref-mist-200);
+    --sys-fg-muted: var(--ref-mist-400);
+    --sys-fg-on-accent: var(--ref-ink);
+    --sys-fg-link: var(--ref-turquoise);
+    --sys-line-subtle: oklch(1 0 0 / 8%);
+    --sys-line: oklch(1 0 0 / 14%);
+    --sys-line-control: oklch(1 0 0 / 50%);
+    --sys-ring: var(--ref-turquoise);
+    --sys-accent: var(--ref-turquoise);
+    --sys-accent-hover: oklch(0.9 0.08 187);
+    --sys-accent-fg: var(--ref-ink);
+    --sys-accent-soft: oklch(0.8521 0.0956 187 / 16%);
+    --sys-accent-text: var(--ref-turquoise);
+    --sys-highlight: oklch(0.8908 0.1645 94 / 20%);
+    --sys-ok: var(--ref-green-300);
+    --sys-ok-fg: #a9ecc9;
+    --sys-ok-soft: oklch(0.78 0.12 165 / 16%);
+    --sys-ok-line: oklch(0.78 0.12 165 / 55%);
+    --sys-warn: var(--ref-amber-300);
+    --sys-warn-fg: #f8e48f;
+    --sys-warn-soft: oklch(0.86 0.14 95 / 16%);
+    --sys-warn-line: oklch(0.86 0.14 95 / 55%);
+    --sys-critical: var(--ref-berry-300);
+    --sys-critical-fg: #fdbab4;
+    --sys-critical-soft: oklch(0.78 0.12 25 / 18%);
+    --sys-critical-line: oklch(0.78 0.12 25 / 60%);
+    --sys-info: var(--ref-blue-300);
+    --sys-info-fg: #b6d3f6;
+    --sys-info-soft: oklch(0.78 0.08 250 / 18%);
+    --sys-info-line: oklch(0.78 0.08 250 / 60%);
+    --sys-unknown: var(--ref-mist-400);
+    --sys-unknown-fg: var(--ref-mist-200);
+    --sys-unknown-soft: oklch(1 0 0 / 8%);
+    --sys-unknown-line: oklch(1 0 0 / 40%);
+    --sys-viz-1: var(--ref-teal-300);
+    --sys-viz-2: var(--ref-blue-viz-300);
+    --sys-viz-3: var(--ref-ochre-300);
+    --sys-viz-4: var(--ref-berry-viz-300);
+    --sys-viz-5: var(--ref-plum-300);
+    --sys-viz-seq-1: oklch(0.38 0.05 200);
+    --sys-viz-seq-2: oklch(0.5 0.08 195);
+    --sys-viz-seq-3: oklch(0.62 0.1 192);
+    --sys-viz-seq-4: oklch(0.74 0.1 190);
+    --sys-viz-seq-5: oklch(0.86 0.09 188);
+    --sys-viz-grid: oklch(1 0 0 / 12%);
+    --sys-viz-axis: var(--ref-mist-400);
+    --sys-viz-withheld: oklch(0.7 0.03 256);
+    --sys-shadow-1: oklch(0 0 0 / 30%);
+    --sys-shadow-2: oklch(0 0 0 / 40%);
+    --sys-shadow-3: oklch(0 0 0 / 50%);
+    --sys-border-elev: oklch(1 0 0 / 10%);
+    --sys-plum: #d9b3f0;
+    --sys-plum-fg: #e6ccf6;
+    --sys-plum-soft: oklch(0.78 0.1 310 / 18%);
+    --sys-plum-line: oklch(0.78 0.1 310 / 60%);
+  }
+}
+
 @theme inline {
   --color-sys-canvas: var(--sys-canvas);
   --color-sys-surface: var(--sys-surface);

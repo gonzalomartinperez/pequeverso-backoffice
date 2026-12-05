@@ -15,7 +15,7 @@ test("a stored viewer session reads the panel but cannot reach access management
   await expect(page).toHaveURL(/\/panel$/);
   await expect(page.getByTestId("actor")).toContainText("· lectura");
   await expect(
-    page.getByRole("navigation", { name: "Backoffice" }).getByRole("link", { name: "Accesos" }),
+    page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Accesos" }),
   ).toHaveCount(0);
   await page.goto("/panel/accesos");
   await expect(page).toHaveURL(/\/panel$/);

@@ -1,28 +1,9 @@
 "use client";
-import { Link2, LogOut } from "lucide-react";
+import { Link2 } from "lucide-react";
 import { useState } from "react";
 import { es } from "#shared/i18n/es.ts";
 import { Button } from "#shared/ui/button.tsx";
 import { authClient } from "./auth-client.ts";
-
-export function SignOutButton() {
-  const [pending, setPending] = useState(false);
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      disabled={pending}
-      onClick={async () => {
-        setPending(true);
-        await authClient.signOut();
-        window.location.assign("/ingresar");
-      }}
-    >
-      <LogOut aria-hidden="true" />
-      {es.account.signOut}
-    </Button>
-  );
-}
 
 /**
  * Explicit linking of another provider to the signed-in account. Better Auth only links an

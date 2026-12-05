@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { cn } from "#shared/lib/cn.ts";
 
 /**
  * Tooltip shown on hover and on keyboard focus of the wrapped control, linked by
@@ -11,9 +12,12 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
  */
 export function Tooltip({
   text,
+  side = "bottom",
   children,
 }: {
   text: string;
+  /** Where the bubble sits: below the control (default) or beside it, for stacked controls. */
+  side?: "bottom" | "right";
   children: (describedBy: { "aria-describedby": string }) => ReactNode;
 }) {
   const id = useId();
@@ -40,7 +44,11 @@ export function Tooltip({
       <span
         id={id}
         role="tooltip"
-        className="absolute top-full left-1/2 z-60 -translate-x-1/2 pt-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 motion-reduce:transition-none data-dismissed:hidden"
+        className={cn(
+          "absolute z-60 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 motion-reduce:transition-none data-dismissed:hidden",
+          side === "bottom" && "top-full left-1/2 -translate-x-1/2 pt-1",
+          side === "right" && "top-1/2 left-full -translate-y-1/2 pl-1",
+        )}
         data-dismissed={dismissed || undefined}
       >
         <span className="block rounded-control bg-sys-fg px-2 py-1 text-caption whitespace-nowrap text-sys-canvas">

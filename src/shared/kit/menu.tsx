@@ -1,10 +1,18 @@
 "use client";
 
+import { Check } from "lucide-react";
 import { type ReactNode, useId, useRef } from "react";
 import { cn } from "#shared/lib/cn.ts";
 import { hasModifier, nextIndex } from "./roving.ts";
 
-export type MenuItem = { id: string; label: string; onSelect: () => void; destructive?: boolean };
+/** `checked` (true or false) turns the item into a radio choice (`menuitemradio`, `aria-checked`). */
+export type MenuItem = {
+  id: string;
+  label: string;
+  onSelect: () => void;
+  destructive?: boolean;
+  checked?: boolean;
+};
 
 /**
  * Menu on the native Popover API: the browser handles light dismiss, Escape and top-layer
@@ -23,7 +31,7 @@ export function Menu({
   const popover = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const focusItem = (index: number) =>
-    popover.current?.querySelectorAll<HTMLElement>('[role="menuitem"]')[index]?.focus();
+    popover.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]')[index]?.focus();
   return (
     <div data-slot="menu" className="relative inline-block">
       <button
@@ -61,7 +69,9 @@ export function Menu({
           <button
             key={item.id}
             type="button"
-            role="menuitem"
+            {...(item.checked === undefined
+              ? { role: "menuitem" }
+              : { role: "menuitemradio", "aria-checked": item.checked })}
             tabIndex={-1}
             onClick={() => {
               item.onSelect();
@@ -84,6 +94,7 @@ export function Menu({
             )}
           >
             {item.label}
+            {item.checked ? <Check aria-hidden="true" className="ml-auto size-4" /> : null}
           </button>
         ))}
       </div>

@@ -80,3 +80,15 @@ export async function prepare(page: Page) {
   await variant("full");
   await watchCsp(page);
 }
+
+/**
+ * The primary navigation of the shell: the sidebar on desktop, the drawer (opened first) below
+ * 1024 px. Returns the visible "Principal" navigation landmark.
+ */
+export async function primaryNav(page: Page) {
+  const opener = page.getByRole("button", { name: "Abrir menú" });
+  if (await opener.isVisible()) await opener.click();
+  const nav = page.getByRole("navigation", { name: "Principal" });
+  await expect(nav).toBeVisible();
+  return nav;
+}

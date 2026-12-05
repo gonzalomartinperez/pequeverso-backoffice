@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import { preload } from "react-dom";
+import { currentPreferences } from "#server/preferences.ts";
 import { es } from "#shared/i18n/es.ts";
 import "./globals.css";
 
@@ -19,15 +19,10 @@ export const viewport: Viewport = {
   themeColor: "#fffaf2",
 };
 
-/**
- * Applies the theme before first paint: the system preference (the backoffice has no stored
- * theme setting). Runs with the per-request CSP nonce.
- */
-const themeScript = `(()=>{try{document.documentElement.dataset.theme=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch(e){}})()`;
-
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  // Backoffice routes carry a per-request CSP nonce (src/proxy.ts); other routes have none.
-  const nonce = (await headers()).get("x-nonce") ?? undefined;
+  // Theme and density come from cookies, so the first byte already has them (no pre-paint script).
+  // `system` resolves in CSS through prefers-color-scheme.
+  const { theme, density } = await currentPreferences();
   preload("/fonts/nunito-sans-latin-wght-29e38904.woff2", {
     as: "font",
     type: "font/woff2",
@@ -39,11 +34,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     crossOrigin: "",
   });
   return (
-    <html lang="es" data-theme="light" suppressHydrationWarning>
-      <head>
-        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: static pre-paint theme script, no user input */}
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeScript }} />
-      </head>
+    <html lang="es" data-theme={theme} data-density={density}>
       <body>{children}</body>
     </html>
   );

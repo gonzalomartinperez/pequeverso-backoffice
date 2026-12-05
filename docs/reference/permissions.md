@@ -10,6 +10,7 @@ source drift apart.
 | action | `src/app/panel/accesos/actions.ts#inviteAction` | `manage_access` | `allowed` | `redirect:/panel` | `redirect:/ingresar` |
 | action | `src/app/panel/accesos/actions.ts#removeMemberAction` | `manage_access` | `allowed` | `redirect:/panel` | `redirect:/ingresar` |
 | action | `src/app/panel/accesos/actions.ts#revokeInvitationAction` | `manage_access` | `allowed` | `redirect:/panel` | `redirect:/ingresar` |
+| route | `src/app/panel/preferences/route.ts#POST` | `read_operations` | `allowed` | `allowed` | `redirect:/ingresar` |
 | route | `src/app/api/auth/[...all]/route.ts#GET` | `better-auth` | `delegated:better-auth` | `delegated:better-auth` | `delegated:better-auth` |
 | route | `src/app/api/auth/[...all]/route.ts#POST` | `better-auth` | `delegated:better-auth` | `delegated:better-auth` | `delegated:better-auth` |
 | route | `src/app/healthz/route.ts#GET` | `public` | `allowed` | `allowed` | `allowed` |

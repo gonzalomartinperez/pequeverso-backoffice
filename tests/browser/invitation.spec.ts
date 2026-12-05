@@ -59,7 +59,7 @@ test("invitation lifecycle: invite, accept as viewer, read-only, revoke", async 
   await expect(viewer).toHaveURL(/\/panel$/);
   await expect(viewer.getByTestId("actor")).toContainText(`${email} · lectura`);
   await expect(
-    viewer.getByRole("navigation", { name: "Backoffice" }).getByRole("link", { name: "Accesos" }),
+    viewer.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Accesos" }),
   ).toHaveCount(0);
   await viewer.goto("/panel/accesos");
   await expect(viewer).toHaveURL(/\/panel$/);

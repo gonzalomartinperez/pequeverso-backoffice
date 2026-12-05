@@ -128,6 +128,15 @@ ${lines(colour(sys.light), "sys")}
 ${lines(colour(sys.dark), "sys")}
 }
 
+/* Theme "system": light above, dark when the visitor's system prefers it (the cookie holds no
+   resolved value, so the first byte needs no script). */
+@media (prefers-color-scheme: dark) {
+  [data-theme="system"] {
+    color-scheme: dark;
+${lines(colour(sys.dark), "sys").replace(/^/gm, "  ")}
+  }
+}
+
 ${tailwindTheme({ atelier, structure })}
 @keyframes kit-slide-in {
   from {

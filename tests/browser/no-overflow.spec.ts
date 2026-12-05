@@ -5,7 +5,15 @@ import { axe, newPage, OWNER_STATE, prepare, SHOTS } from "./support.ts";
 // Signed in as the owner (auth.setup.ts), who can open every route including /panel/accesos.
 test.use({ storageState: OWNER_STATE });
 
-const ROUTES = ["/panel", "/panel/analitica", "/panel/accesos", "/panel/cuenta"] as const;
+const ROUTES = [
+  "/panel",
+  "/panel/ejecuciones",
+  "/panel/consumo",
+  "/panel/analitica",
+  "/panel/catalogo",
+  "/panel/accesos",
+  "/panel/cuenta",
+] as const;
 const WIDTHS = [320, 390, 768, 1440] as const;
 
 for (const route of ROUTES)
