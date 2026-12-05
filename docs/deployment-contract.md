@@ -28,6 +28,13 @@ baseline. This is a mixed dependency/runtime comparison, not proof of lower RAM 
 requests. The same Node version, migration, readiness/failure, headers and stop checks passed
 on both exact local fixtures. Production/containerd/registry size measures are distinct.
 
+Since 2026-12-05 the runtime image carries one security patch the pinned distroless digest does not
+yet ship: `libssl3t64=3.5.10-1~deb13u1` (CVE-2026-124709 and CVE-2026-107494, fixable High in the
+Grype gate; the base has 3.5.9-1~deb13u1). A `libssl` builder stage installs the exact version from
+signed Debian security repositories, and the runtime copies its files and its `status.d` dpkg
+metadata so scanners see the new version. Drop the stage and both `COPY --from=libssl` lines once the
+base digest ships 3.5.10.
+
 ## PostgreSQL (required)
 
 Use the [PostgreSQL runtime and recovery worksheet](how-to/postgres-runtime-and-restore.md) for historical
