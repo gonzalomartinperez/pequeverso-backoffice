@@ -31,7 +31,7 @@ export function AuditRow({ row, now }: { row: AuditRowView; now: Date }) {
             {age(row.at, now)}
           </time>
         </summary>
-        <dl className="mt-2 grid gap-x-4 gap-y-1 rounded-control bg-sys-surface-inset p-3 text-label @row:grid-cols-[auto_1fr]">
+        <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 rounded-control bg-sys-surface-inset p-3 text-label @row:grid-cols-[auto_1fr]">
           <dt className="text-sys-fg-secondary">{es.audit.detail.at}</dt>
           <dd className="[overflow-wrap:anywhere]">{when(row.at)}</dd>
           <dt className="text-sys-fg-secondary">{es.audit.detail.actor}</dt>

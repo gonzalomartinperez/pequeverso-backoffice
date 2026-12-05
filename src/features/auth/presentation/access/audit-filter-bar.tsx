@@ -21,7 +21,7 @@ export function AuditFilterBar({ filter, action }: { filter: AuditFilter; action
       method="get"
       action={action}
       aria-label={es.audit.filters.label}
-      className="@row:sticky @row:top-[calc(var(--shell-strip)+var(--shell-topbar))] @row:z-1 grid gap-3 rounded-card border border-sys-line bg-sys-surface-raised p-3 @row:grid-cols-[repeat(4,1fr)_auto] @row:items-end"
+      className="@row:sticky @row:top-[calc(var(--shell-strip)+var(--shell-topbar))] @row:z-1 grid grid-cols-1 gap-3 rounded-card border border-sys-line bg-sys-surface-raised p-3 @row:grid-cols-[repeat(4,1fr)_auto] @row:items-end"
     >
       <Field label={es.audit.filters.action}>
         {(control) => (

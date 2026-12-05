@@ -165,7 +165,7 @@ test("a single other session can be ended from its row", async ({ browser, page 
   // Start from this session alone (other specs also sign the owner in), then add exactly one.
   await page.goto("/panel/accesos");
   const leftovers = page.getByRole("button", { name: "Cerrar todas las demás" });
-  if (await leftovers.isEnabled().catch(() => false)) {
+  if (!(await page.getByText("No hay otras sesiones abiertas.").isVisible())) {
     await leftovers.click();
     await page
       .getByRole("dialog", { name: "¿Cerrar las demás sesiones?" })

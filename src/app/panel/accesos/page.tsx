@@ -66,7 +66,7 @@ export default async function AccessPage() {
         )}
       </AccessCard>
       <AccessCard id="sessions" title={es.sessions.title} hint={es.sessions.hint}>
-        <ul aria-label={es.sessions.list} className="@container divide-y divide-sys-line">
+        <ul aria-label={es.sessions.list} className="divide-y divide-sys-line">
           {sessions.map((session) => (
             <SessionRow
               key={session.id}

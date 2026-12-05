@@ -3,7 +3,11 @@ import { when } from "#shared/lib/format.ts";
 import type { SessionRowView } from "./access-model.ts";
 import { ConfirmDialog } from "./confirm-dialog.tsx";
 
-/** One of your sessions: device, network prefix, last activity, and "Esta sesión" for this one. */
+/**
+ * One of your sessions: device, network prefix, last activity, and "Esta sesión" for this one. It
+ * wraps with plain flex rather than a container query: with one on the list, Chromium dropped the
+ * layout of the remaining row once a sibling was removed.
+ */
 export function SessionRow({
   session,
   revoke,
@@ -12,8 +16,8 @@ export function SessionRow({
   revoke: (id: string) => Promise<{ ok: boolean }>;
 }) {
   return (
-    <li className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 @row:flex-row @row:items-center">
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
+      <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
         <p className="flex min-w-0 flex-wrap items-center gap-2 font-semibold text-sys-fg">
           <span className="[overflow-wrap:break-word]">{session.device}</span>
           {session.current ? (
@@ -28,7 +32,7 @@ export function SessionRow({
         </p>
       </div>
       {session.current ? null : (
-        <div className="@row:shrink-0">
+        <div className="shrink-0">
           <ConfirmDialog
             label={es.sessions.revoke}
             subject={session.device}
