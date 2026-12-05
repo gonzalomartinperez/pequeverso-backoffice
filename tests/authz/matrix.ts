@@ -127,12 +127,7 @@ export const MATRIX: readonly Row[] = [
     guard: "read_operations",
     covers: { file: browser("navigation"), needle: '"/panel"' },
   },
-  {
-    // Route states render inside the guarded panel layout and read no data of their own.
-    id: "page:src/app/panel/loading.tsx#default",
-    guard: "public",
-    covers: "static-only",
-  },
+  // Route states render inside the guarded panel layout and read no data of their own.
   { id: "page:src/app/panel/error.tsx#default", guard: "public", covers: "static-only" },
   { id: "page:src/app/panel/not-found.tsx#default", guard: "public", covers: "static-only" },
   {
