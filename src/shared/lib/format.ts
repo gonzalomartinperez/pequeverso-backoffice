@@ -82,9 +82,14 @@ const REASONS: Readonly<Record<string, string>> = {
   busy: es.format.reasons.busy,
 };
 
+/** The dictionary meaning of a known API code, or null when the code is not one we describe. */
+export function knownReason(code: string): string | null {
+  return Object.hasOwn(REASONS, code) ? (REASONS[code] ?? null) : null;
+}
+
 export function reason(code: string | null): string {
   if (code == null) return es.format.noReason;
-  return Object.hasOwn(REASONS, code) ? (REASONS[code] ?? code) : code;
+  return knownReason(code) ?? code;
 }
 
 export function windowLabel(hours: number): string {
