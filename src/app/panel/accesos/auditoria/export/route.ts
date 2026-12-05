@@ -1,5 +1,5 @@
 import { exportAudit } from "#features/auth/application/account.ts";
-import { parseAuditFilter } from "#features/auth/domain/audit.ts";
+import { paramsOf, parseAuditFilter } from "#features/auth/domain/audit.ts";
 import { exportResponse } from "#features/auth/presentation/access/audit-model.ts";
 import { accountDeps, requireActor } from "#server/auth.ts";
 
@@ -10,7 +10,7 @@ import { accountDeps, requireActor } from "#server/auth.ts";
  */
 export async function GET(request: Request) {
   const actor = await requireActor("manage_access");
-  const filter = parseAuditFilter(Object.fromEntries(new URL(request.url).searchParams));
+  const filter = parseAuditFilter(paramsOf(new URL(request.url).searchParams));
   const result = await exportAudit(accountDeps(), actor, filter);
   return exportResponse(result, new Date().toISOString().slice(0, 10));
 }

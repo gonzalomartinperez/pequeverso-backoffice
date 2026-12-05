@@ -9,7 +9,7 @@ import type { AuditRowView } from "./audit-model.ts";
  */
 export function AuditRow({ row, now }: { row: AuditRowView; now: Date }) {
   return (
-    <li className="py-2 first:pt-0 last:pb-0">
+    <li className="py-2 first:pt-0 last:pb-0 @row:scroll-mt-32">
       <details className="group">
         <summary className="flex cursor-pointer flex-col gap-1 rounded-control py-1 focus-visible:outline-3 focus-visible:outline-sys-ring @row:flex-row @row:items-baseline @row:justify-between @row:gap-4">
           <span className="flex min-w-0 items-start gap-1 text-compact text-sys-fg">

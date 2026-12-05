@@ -33,8 +33,13 @@ export async function inviteAction(_: InviteState, form: FormData): Promise<Invi
   };
 }
 
+const ID_MAX = 128;
+/** An id from the client: a bounded string, anything else is refused before any lookup. */
+const validId = (id: unknown): id is string => typeof id === "string" && id.length <= ID_MAX;
+
 export async function revokeInvitationAction(id: string): Promise<{ ok: boolean }> {
   const actor = await requireActor("manage_access");
+  if (!validId(id)) return { ok: false };
   const ok = await revokeInvitation(accessDeps(), actor, id);
   revalidatePath("/panel/accesos");
   return { ok };
@@ -42,6 +47,7 @@ export async function revokeInvitationAction(id: string): Promise<{ ok: boolean 
 
 export async function removeMemberAction(id: string): Promise<{ ok: boolean }> {
   const actor = await requireActor("manage_access");
+  if (!validId(id)) return { ok: false };
   const result = await removeMember(accessDeps(), actor, id);
   revalidatePath("/panel/accesos");
   return { ok: result.ok };
@@ -50,6 +56,7 @@ export async function removeMemberAction(id: string): Promise<{ ok: boolean }> {
 /** Ends one of the caller's own other sessions (any role: sessions are always the caller's own). */
 export async function revokeSessionAction(id: string): Promise<{ ok: boolean }> {
   const actor = await requireActor("read_operations");
+  if (!validId(id)) return { ok: false };
   const result = await revokeSession(accountDeps(), actor, id, await currentSessionId());
   revalidatePath("/panel/accesos");
   return { ok: result === "revoked" };

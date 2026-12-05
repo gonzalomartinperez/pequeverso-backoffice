@@ -76,7 +76,7 @@ test("filters live in the URL and narrow the list; clearing them restores it @mo
   await openAudit(page, "?quien=nadie-existe&desde=2001-01-01&hasta=2001-01-02");
   await expect(page.getByText("Ningún evento coincide con los filtros.")).toBeVisible();
   await page.getByRole("link", { name: "Quitar filtros" }).click();
-  await expect(page).toHaveURL(new RegExp(`${AUDIT}$`));
+  await expect(page).toHaveURL((url) => url.pathname === AUDIT && url.search === "");
   await expect(page.getByText(`creó una invitación para ${email}`)).toBeVisible();
   // A tampered cursor is refused with an alert, not a crash.
   await openAudit(page, "?cursor=not-a-cursor");
@@ -95,7 +95,9 @@ test("the owner's CSV is private, never cached and neutralises formulas", async 
   expect(response.headers()["content-disposition"]).toMatch(
     /^attachment; filename="auditoria-\d{4}-\d{2}-\d{2}\.csv"$/,
   );
-  const body = await response.text();
+  // UTF-8 byte order mark first (spreadsheets), then the header row.
+  expect([...(await response.body()).subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+  const body = (await response.text()).replace(/^\ufeff/, "");
   expect(body.startsWith('"at_utc","action","actor","subject","actor_id","subject_id"\r\n')).toBe(
     true,
   );
@@ -136,7 +138,8 @@ test("sessions list this device, show only a network prefix and end the others",
     await page.goto("/panel/accesos");
     const sessions = page.getByRole("list", { name: "Lista de sesiones" });
     await expect(sessions.getByText("Esta sesión", { exact: true })).toHaveCount(1);
-    await expect(sessions.getByText(/^Red .+\/(24|48)$/).first()).toBeVisible();
+    // Behind a proxy the address is a /24 or /48 prefix; without one Better Auth stores none.
+    await expect(sessions.getByText(/^Red (no disponible|.+\/(24|48))$/).first()).toBeVisible();
     expect(await sessions.textContent()).not.toMatch(
       /\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b(?!\/)/,
     );
@@ -197,5 +200,28 @@ test("a single other session can be ended from its row", async ({ browser, page 
     await expect(other).toHaveURL(/\/ingresar/);
   } finally {
     await other.context().close();
+  }
+});
+
+test("a keyboard-focused row is never hidden under the sticky filter bar", async ({
+  page,
+}, info) => {
+  // Enough events to scroll, whatever ran before.
+  for (const n of [1, 2, 3]) await invite(page, `focus-${n}-${attemptOf(info)}@example.test`);
+  await page.setViewportSize({ width: 1440, height: 500 });
+  await openAudit(page);
+  const rows = page.locator("summary");
+  await expect.poll(() => rows.count()).toBeGreaterThan(5);
+  const bar = page.getByRole("form", { name: "Filtrar la auditoría" });
+  for (const index of [3, -1]) {
+    await rows.nth(index).focus();
+    await expect
+      .poll(async () => {
+        const top = (await bar.boundingBox())?.y ?? 0;
+        const barBottom = top + ((await bar.boundingBox())?.height ?? 0);
+        const row = await rows.nth(index).boundingBox();
+        return row ? row.y >= barBottom - 1 : false;
+      })
+      .toBe(true);
   }
 });

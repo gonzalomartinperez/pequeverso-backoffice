@@ -22,6 +22,13 @@ export const NO_FILTER: AuditFilter = { action: null, who: null, from: null, to:
 
 export type RawParams = Readonly<Record<string, string | string[] | undefined>>;
 
+/** Every value of every parameter, so the first one wins here exactly as it does on the page. */
+export function paramsOf(search: URLSearchParams): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const key of new Set(search.keys())) out[key] = search.getAll(key);
+  return out;
+}
+
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const WHO_MAX = 254;
 
@@ -83,11 +90,12 @@ export function auditQuery(filter: AuditFilter, cursor: string | null = null): s
 }
 
 /**
- * One CSV cell. Cells a spreadsheet would read as a formula (start with `=`, `+`, `-`, `@`, tab,
- * carriage return or line feed) get a leading apostrophe; every cell is quoted with doubled quotes.
+ * One CSV cell. Cells a spreadsheet would read as a formula (a `=`, `+`, `-` or `@` after any
+ * leading whitespace, quotes or apostrophes, or a leading tab, carriage return or line feed) get a
+ * leading apostrophe; every cell is quoted with doubled quotes.
  */
 export function csvCell(value: string): string {
-  const safe = /^[=+\-@\t\r\n]/.test(value) ? `'${value}` : value;
+  const safe = /^[\s"']*[=+\-@]|^[\t\r\n]/.test(value) ? `'${value}` : value;
   return `"${safe.replaceAll('"', '""')}"`;
 }
 
@@ -103,7 +111,7 @@ export type CsvRow = {
 
 const HEADER = ["at_utc", "action", "actor", "subject", "actor_id", "subject_id"] as const;
 
-/** RFC 4180 lines joined by CRLF, with a header row. */
+/** RFC 4180 lines joined by CRLF, with a header row, behind a UTF-8 byte order mark (Excel). */
 export function auditCsv(rows: readonly CsvRow[]): string {
   const lines = rows.map((row) =>
     [
@@ -117,5 +125,5 @@ export function auditCsv(rows: readonly CsvRow[]): string {
       .map(csvCell)
       .join(","),
   );
-  return `${[HEADER.map(csvCell).join(","), ...lines].join("\r\n")}\r\n`;
+  return `\ufeff${[HEADER.map(csvCell).join(","), ...lines].join("\r\n")}\r\n`;
 }

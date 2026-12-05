@@ -104,7 +104,7 @@ export type AuditEntry = {
 export interface AuditStore {
   /**
    * Up to `limit` entries, newest first (`at` then `id` descending), strictly after `cursor`,
-   * narrowed by `filter` (action, actor e-mail contains, UTC day range).
+   * narrowed by `filter` (action, actor or subject e-mail contains, UTC day range).
    */
   listAudit(cursor: AuditCursor | null, limit: number, filter?: AuditFilter): Promise<AuditEntry[]>;
 }

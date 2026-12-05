@@ -9,6 +9,7 @@ import {
   csvCell,
   isFiltered,
   NO_FILTER,
+  paramsOf,
   parseAuditFilter,
 } from "../../src/features/auth/domain/audit.ts";
 import { sessionRowView } from "../../src/features/auth/presentation/access/access-model.ts";
@@ -61,9 +62,40 @@ describe("parseAuditFilter", () => {
     assert.equal(parseAuditFilter({ hasta: "9999-12-31" }).to, null);
   });
 
+  it("reads the first value of a repeated parameter, like the page", () => {
+    const params = paramsOf(
+      new URLSearchParams("accion=member_removed&accion=invitation_created&quien=a&quien=b"),
+    );
+    assert.deepEqual(params, {
+      accion: ["member_removed", "invitation_created"],
+      quien: ["a", "b"],
+    });
+    assert.deepEqual(parseAuditFilter(params), {
+      ...NO_FILTER,
+      action: "member_removed",
+      who: "a",
+    });
+  });
+
+  it("drops control characters at their exact boundary and keeps the space", () => {
+    assert.equal(parseAuditFilter({ quien: "a\u001fb" }).who, "ab");
+    assert.equal(parseAuditFilter({ quien: "a\u007fb" }).who, "ab");
+    assert.equal(parseAuditFilter({ quien: "a\u0020b" }).who, "a b");
+    assert.equal(parseAuditFilter({ quien: "a\u0021b" }).who, "a!b");
+    assert.equal(parseAuditFilter({ quien: "a\u007eb" }).who, "a~b");
+  });
+
+  it("anchors the day pattern", () => {
+    for (const bad of ["x2026-12-05", "2026-12-05x", "2026-12-050", "02026-12-05", "2026-12-05\n"])
+      assert.equal(parseAuditFilter({ desde: bad, hasta: bad }).from, null, bad);
+  });
+
   it("knows when it is filtered", () => {
     assert.equal(isFiltered(NO_FILTER), false);
     assert.equal(isFiltered({ ...NO_FILTER, who: "a" }), true);
+    assert.equal(isFiltered({ ...NO_FILTER, action: "member_removed" }), true);
+    assert.equal(isFiltered({ ...NO_FILTER, from: "2026-01-01" }), true);
+    assert.equal(isFiltered({ ...NO_FILTER, to: "2026-01-01" }), true);
   });
 });
 
@@ -85,6 +117,16 @@ describe("auditBounds and auditQuery", () => {
     assert.deepEqual(parseAuditFilter(Object.fromEntries(new URLSearchParams(query))), filter);
     assert.match(query, /cursor=1700000000000\.abc/);
     assert.equal(auditQuery(NO_FILTER), "");
+    const all = auditQuery(
+      { action: "member_removed", who: "a@b.co", from: "2026-01-02", to: "2026-03-04" },
+      "c.1",
+    );
+    assert.equal(
+      all,
+      "?accion=member_removed&quien=a%40b.co&desde=2026-01-02&hasta=2026-03-04&cursor=c.1",
+    );
+    assert.equal(auditQuery({ ...NO_FILTER, to: "2026-03-04" }), "?hasta=2026-03-04");
+    assert.equal(auditQuery({ ...NO_FILTER, from: "2026-03-04" }), "?desde=2026-03-04");
   });
 });
 
@@ -96,6 +138,13 @@ describe("CSV export", () => {
     assert.equal(csvCell("plain"), '"plain"');
     assert.equal(csvCell(""), '""');
     assert.equal(csvCell("a=b"), '"a=b"');
+  });
+
+  it("neutralises a formula behind leading whitespace, quotes or apostrophes", () => {
+    for (const value of [" =1+1", "  @SUM(A1)", '"=1', "'=1", ' "\t-2', "\u00a0+1"])
+      assert.equal(csvCell(value), `"'${value.replaceAll('"', '""')}"`, JSON.stringify(value));
+    for (const value of ["a =1", "x-y", "1+1", "e-mail=a", " plain ", "'ok"])
+      assert.equal(csvCell(value), `"${value}"`, JSON.stringify(value));
   });
 
   it("writes a header and CRLF rows with ids and an empty actor id for the system", () => {
@@ -111,13 +160,14 @@ describe("CSV export", () => {
     ]);
     assert.equal(
       csv,
-      '"at_utc","action","actor","subject","actor_id","subject_id"\r\n"2026-11-22T10:00:00.123Z","invitation_accepted","\'=HYPERLINK(1)","new@example.test","","inv-1"\r\n',
+      '\ufeff"at_utc","action","actor","subject","actor_id","subject_id"\r\n"2026-11-22T10:00:00.123Z","invitation_accepted","\'=HYPERLINK(1)","new@example.test","","inv-1"\r\n',
     );
     assert.equal(auditCsv([]).split("\r\n").length, 2);
     const note = auditCsv([
       { at: null, action: "truncated", actor: "x", subject: "", actorId: null, subjectId: "" },
     ]).split("\r\n");
     assert.equal(note[1], '"","truncated","x","","",""');
+    assert.ok(auditCsv([]).startsWith("\ufeff"));
   });
 });
 
