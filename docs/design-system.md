@@ -99,7 +99,7 @@ the data), `SignInPanel` (buttons disabled until hydrated), `InviteForm` (one-ti
 feedback bound to that link), `ConfirmAction` (native modal `<dialog>`: Escape cancels, focus
 returns to the trigger or, after success, to the section heading).
 
-## App shell (M5.2, PR 1)
+## App shell (M5.2, PR 1 and 2)
 
 `src/features/auth/presentation/shell/` renders every page under `/panel` (sign-in and invitation
 keep the plain `BackofficeFrame`). Spec: [design playbook](master-plan/design-playbook.md) section 4.
@@ -108,7 +108,7 @@ keep the plain `BackofficeFrame`). Spec: [design playbook](master-plan/design-pl
 |---|---|
 | Status strip | 32 px, sticky, one row: environment, then live, synthetic or unavailable data. Synthetic data flips it to the warning tone with an icon and "Datos sintéticos, no son telemetría de producción" (`data-testid="synthetic-banner"` stays on that text; under 640 px a short visible form shows, the full sentence stays in the accessible name and `title`). No read time: a layout survives client navigation, so it would go stale. It streams behind `Suspense` with the same height; `readOperations` is memoized per request so a page that reads the summary shares the fetch |
 | Sidebar | 232 px, six destinations (Accesos owner-only), lucide icons 18 px at stroke 1.75, current item with the bookmark notch and `aria-current="page"`; collapses to a 56 px rail with tooltips (cookie `pv_nav`); footer shows the environment and the build version |
-| Topbar | 48 px (56 px under 640 px): breadcrumbs (last crumb not a link), user menu (kit `Menu`: initial avatar, role badge, identity header, theme and density groups, Cuenta, Salir; time zone joins when the timestamp formatters consume it). The `palette` slot of `AppShell` is reserved for the command palette and g-shortcuts (PR 2) |
+| Topbar | 48 px (56 px under 640 px): breadcrumbs (last crumb not a link), user menu (kit `Menu`: initial avatar, role badge, identity header, theme and density groups, Cuenta, Salir; time zone joins when the timestamp formatters consume it). The palette trigger (kit button, visible name "Buscar", `Ctrl K` / `⌘K` hint hidden on touch) sits before the user menu |
 | Tablet and phone | Under 1024 px the sidebar is a drawer (kit `Dialog` with `side`): native `<dialog>`, Escape closes, focus returns to the menu button |
 | Landmarks | Skip link first, `header`, `nav aria-label="Principal"`, `main#contenido`; `scroll-padding-top` equals strip plus topbar; gutters honour the safe-area insets |
 
@@ -117,6 +117,39 @@ Theme and density apply to the root element at once and roll back if saving fail
 names and values) written by `POST /panel/preferences` (same-origin and JSON only, actor re-read,
 HttpOnly, SameSite=Lax, Secure on https); an invalid cookie reads as the default. The kit `Menu`
 gained `checked` items (`menuitemradio`) and `Tooltip` a `side`.
+
+### Command palette and shortcuts (M5.2, PR 2)
+
+Code: `command-palette.tsx` (UI), `command-model.ts` (registry by role, fuzzy filter, combobox keys),
+`shortcut-model.ts` (key state machine, matcher, help table), `use-shell-shortcuts.tsx` (one
+document `keydown` listener) and `shortcuts-help.tsx`. The models are pure `.ts` with unit tests;
+the `.tsx` files only render and wire. Strings live in `es.shell` (`palette`, `commands`, `shortcuts`).
+
+- **Palette:** kit `Dialog` (native modal `<dialog>`, Escape closes, focus returns to the opener, or to
+  the trigger when `/` opened it from the page body) around an owned ARIA 1.2 combobox: the input
+  keeps focus (`role="combobox"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`), the
+  list is a `listbox` of `option`s in two labelled groups (Ir a, Acciones), a polite status says the
+  result count or "Sin resultados". Arrows wrap, Enter runs, a click runs. The body mounts on open,
+  so each opening starts empty. Matching ignores case and accents; every word must match; a prefix
+  ranks above a word start, a substring, an alias and letters in order. No animation of its own.
+- **Registry:** destinations come from the sidebar's role filter (Accesos never exists for a viewer);
+  actions are theme (3), density (2), expand or collapse the sidebar, refresh (`router.refresh()`, announced
+  politely as "Actualizando datos…" then "Datos actualizados") and the shortcuts list. Seams, not
+  built because the data is not available to the shell without a new endpoint: copy the build version
+  (it renders only in the server footer slot) and find a run by id prefix (the runs list belongs to
+  Ejecuciones). Conversation content is never searched.
+- **Shortcuts:** `Ctrl/Cmd+K` and `/` open the palette; `g` then `r e c a k s` (Resumen, Ejecuciones,
+  Consumo, Actividad, Catálogo, Accesos for the owner) within 1.2 s; `[` collapses the sidebar rail
+  (below 1024 px, where there is no rail, it opens the drawer); `t` cycles the theme; `d` flips the
+  density; `r` refreshes; `?` opens the help dialog. A wrong second key cancels the sequence.
+  Single keys are off while typing in an input, textarea, select or contenteditable, with
+  Ctrl, Cmd or Alt held, during IME composition, on key repeat, and while any dialog or menu is open;
+  only `Ctrl/Cmd+K` works while typing (it toggles the palette, and yields to any other dialog).
+- **WCAG:** 2.1.4 each shortcut has a visible control (sidebar links, rail button, user menu for
+  theme and density, palette trigger, and the palette's own commands for refresh and help); 3.2.6 the
+  only help entry is the one "Atajos de teclado" dialog, reached by `?` or the palette; 2.5.3 the trigger's
+  accessible name is its visible text; no animation beyond the dialog's own, so reduced motion needs
+  no special case.
 
 ## Motion
 

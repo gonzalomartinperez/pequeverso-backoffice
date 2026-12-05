@@ -1,0 +1,52 @@
+"use client";
+import { useEffect, useRef } from "react";
+import {
+  handleKey,
+  isTypingTarget,
+  OPEN_OVERLAY_SELECTOR,
+  type Pending,
+  type ShortcutAction,
+} from "./shortcut-model.ts";
+
+/** A dialog or a menu is open: single-key shortcuts must leave the keyboard to it. */
+function modalOpen(): boolean {
+  return document.querySelector(OPEN_OVERLAY_SELECTOR) !== null;
+}
+
+const typingIn = (event: KeyboardEvent) =>
+  isTypingTarget(event.target instanceof HTMLElement ? event.target : null);
+
+/**
+ * Feeds document key presses to the shortcut model and runs the action it returns. The listener is
+ * attached once (the latest `run` is read from a ref) so the `g` prefix survives re-renders.
+ */
+export function useShellShortcuts({
+  owner,
+  paletteOpen,
+  run,
+}: {
+  owner: boolean;
+  paletteOpen: boolean;
+  run: (action: ShortcutAction) => void;
+}) {
+  const latest = useRef({ owner, paletteOpen, run });
+  latest.current = { owner, paletteOpen, run };
+  useEffect(() => {
+    let pending: Pending = null;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      const { owner, paletteOpen, run } = latest.current;
+      const result = handleKey(
+        pending,
+        event,
+        { owner, paletteOpen, typing: typingIn(event), modalOpen: modalOpen() },
+        event.timeStamp,
+      );
+      pending = result.pending;
+      if (result.consume) event.preventDefault();
+      if (result.action) run(result.action);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
+}
