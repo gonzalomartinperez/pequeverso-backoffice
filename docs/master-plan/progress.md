@@ -69,6 +69,8 @@ Updated on every task merge (not only at milestones). One row per task that is `
 | M4.9 | done | `docs/m4-stage-spans-request` | #153 | `664ff9f` | 2026-11-22 | Handoff to the API lead, ADR 0016, contract test pins the absence of stage spans |
 | contract | done | `chore/m4-contract-repin` | #152 | `023d075` | 2026-11-22 | Ops, telemetry, analytics re-pinned to API `6c1147e` (description strings only); drift watch green |
 | unplanned | done | `fix/deps-distroless-libc6` | #159 | `c6dc1b3` | 2026-11-22 | glibc CVE-2026-19499 and CVE-2026-5435: distroless runtime re-pinned, PostgreSQL fixture pins libc 2.41-12+deb13u5 |
+| M5.1 | partly done (slice 1 of 3) | `feat/m5-token-pipeline` | #167 | `4669061` | 2026-12-05 | DTCG packs, owned generator (ADR 0019), `check-tokens` and `check-literals`. **Open:** primitives with all states, `/__kit`, `sync-kit.ts` and `kit.lock.json`, upstream kit PR to the sibling |
+| unplanned | done | `fix/deps-cross-spawn-minimatch` | #168 | merged | 2026-12-05 | npm audit fix (cross-spawn, minimatch) and krb5 pins in the PostgreSQL fixture |
 
 ## Milestone log
 
@@ -79,7 +81,7 @@ Updated on every task merge (not only at milestones). One row per task that is `
 | M2 | 2026-11-21 | `75b1fa6` (#142, last M2 task) | baseline | Quality net: coverage, mutation, property and fuzz, authz matrix, browser projects, no-overflow, visual infrastructure, Lighthouse and bundle, ZAP, scorecard, copy lint | M3 | Nightly jobs run only from `main` (M7); budgets in warn mode until 2026-11-28 |
 | M3 | 2026-11-22 | `0517a53` (re-score subject) | D1 87, D2 86, D3 84, D4 88, D5 84, D6 78, D7 74, D8 86; P1 72, P2 72, P3 86, P4 76, P5 78, P6 76; O1 66, O2 92, O3 80, O4 87, O5 60 | P1 fixes (overflow, daily table, dashboard TBT), docs structure and content, threat model, docs CI; independent re-score (P0: none; A-P1-1, -2, -3, -5, -6, -7, -8 closed; A-P1-4 open until M7 publish and provenance; A-P1-9 information architecture open until M5); no M2 ratchet regressed apart from the 68 to 70 byte bundle note | M4 | Top gaps: the M5 design surface, warn-mode budgets, supply-chain provenance (M7), flake data and auth branch coverage below 90, observability todo tests (M4.7) |
 | M4 | 2026-11-22 | `67a8e16` (#163) | not re-scored (next at M6); measured above | Composition root and single env reader; authz-export guard; typed routes and Node subpath imports; dashboard split into route modules (old look, pixel diff 0.002); Spanish dictionary and `shared/lib`; `Metric` and IAM session/audit use cases with adapter; `x-request-id` and health versions; Biome second layer with complexity ≤ 10 and the 250-line rule; contracts re-pinned; glibc CVE fix; stage-span request | M5 | Node 26 and budgets due 2026-11-28; TS 7.1 not stable |
-| M5 | | | | | | |
+| M5 | 2026-12-05 (in progress) | see In-flight tasks | not re-scored | M5.1 slice 1: token packs, generator and contract | M5.1 remainder, then M5.2 | Long design stream: 150 h; only the token foundation is done |
 | M6 | | | | | | |
 | M7 | | | | | | |
 | MV | | | | | | |
