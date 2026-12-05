@@ -40,7 +40,8 @@ test("the ficha lists the ten rows, shortens the hash and names the missing erro
 }) => {
   await open(page);
   const ficha = page.getByTestId("ficha");
-  for (const term of [
+  // No pattern building: the ten terms, in order, compared as plain text.
+  await expect(ficha.getByRole("term")).toHaveText([
     "Estado",
     "Origen",
     "Revisión",
@@ -51,10 +52,7 @@ test("the ficha lists the ten rows, shortens the hash and names the missing erro
     "Último error",
     "Productos",
     "Documentos",
-  ])
-    await expect(
-      ficha.getByRole("term").filter({ hasText: new RegExp(`^${term.replace(/[()]/g, "\\$&")}$`) }),
-    ).toHaveCount(1);
+  ]);
   await expect(
     ficha.getByRole("definition").filter({ hasText: "Ninguno registrado" }),
   ).toBeVisible();
