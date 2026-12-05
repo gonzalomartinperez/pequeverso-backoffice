@@ -134,7 +134,7 @@ test("journey: from Resumen to the reason of a failed run in at most 3 interacti
     await action();
   };
   await act(() => page.getByRole("link", { name: "Ver ejecuciones fallidas" }).click());
-  await expect(page).toHaveURL(/resultado=fallida/);
+  await expect(page).toHaveURL(/resultado=failed/);
   const failed = rows(page).first();
   await expect(failed).toContainText("Fallida");
   await ready(page);
