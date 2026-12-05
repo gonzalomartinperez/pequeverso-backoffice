@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { nodeSecrets } from "../../src/features/auth/adapters/node-secrets.ts";
 import {
   type AccessDeps,
+  type Actor,
   type AdmissionDeps,
   admitSignUp,
   decide,
@@ -381,5 +382,184 @@ describe("decide", () => {
     assert.deepEqual(decide(viewer, "manage_access"), { allowed: false, reason: "forbidden" });
     assert.deepEqual(decide(viewer, "read_operations"), { allowed: true, actor: viewer });
     assert.deepEqual(decide(owner, "manage_access"), { allowed: true, actor: owner });
+  });
+});
+
+// Guard clauses, one by one, with a store that fails the test if it is reached when it must not be:
+// a mutant that skips a guard (or flips it) then reaches the store and is caught.
+describe("access guard clauses", () => {
+  const boom = (name: string) => async () => {
+    throw new Error(`${name} must not be reached`);
+  };
+  const now = new Date("2026-12-05T12:00:00Z");
+  const base = (store: Partial<AccessStore>): AccessDeps => ({
+    store: store as AccessStore,
+    secrets: nodeSecrets,
+    clock: { now: () => now },
+    ownerEmail: "owner@example.test",
+  });
+  const owner = { id: "u-o", email: "owner@example.test", role: "owner" as const };
+  const viewer = { id: "u-v", email: "v@example.test", role: "viewer" as const };
+  const member = (id: string, email: string, role: Role): Member => ({
+    id,
+    email,
+    role,
+    createdAt: now,
+    providers: [],
+    activeSessions: 0,
+  });
+
+  it("inspectInvitation never reads the store for a malformed token", async () => {
+    const deps = base({ invitationByDigest: boom("invitationByDigest") });
+    for (const token of [
+      "",
+      "short",
+      "A".repeat(42),
+      "A".repeat(44),
+      `${"A".repeat(42)}!`,
+      " " + "A".repeat(43),
+    ])
+      assert.deepEqual(await inspectInvitation(deps, token), { state: "invalid" });
+    let asked = 0;
+    const open = base({
+      invitationByDigest: async () => {
+        asked++;
+        return null;
+      },
+    });
+    assert.deepEqual(await inspectInvitation(open, "A".repeat(43)), { state: "invalid" });
+    assert.equal(asked, 1);
+  });
+
+  it("inviteMember refuses a viewer before touching the store", async () => {
+    const deps = base({
+      memberByEmail: boom("memberByEmail"),
+      createInvitation: boom("createInvitation"),
+    });
+    assert.deepEqual(await inviteMember(deps, viewer, "x@example.test", "viewer"), {
+      ok: false,
+      reason: "forbidden",
+    });
+  });
+
+  it("inviteMember refuses an existing member without creating an invitation", async () => {
+    const deps = base({
+      memberByEmail: async () => member("u-x", "x@example.test", "viewer"),
+      createInvitation: boom("createInvitation"),
+    });
+    assert.deepEqual(await inviteMember(deps, owner, "x@example.test", "viewer"), {
+      ok: false,
+      reason: "already_member",
+    });
+  });
+
+  it("revokeInvitation refuses a viewer before touching the store and passes an owner through", async () => {
+    assert.equal(
+      await revokeInvitation(base({ revokeInvitation: boom("revokeInvitation") }), viewer, "i-1"),
+      false,
+    );
+    const calls: string[] = [];
+    const deps = base({
+      revokeInvitation: async (id: string, actorId: string) => {
+        calls.push(`${id}:${actorId}`);
+        return true;
+      },
+    });
+    assert.equal(await revokeInvitation(deps, owner, "i-1"), true);
+    assert.deepEqual(calls, ["i-1:u-o"]);
+  });
+
+  it("removeMember checks in order: role, self, existence, store answer", async () => {
+    const members = [
+      owner,
+      member("u-2", "two@example.test", "owner"),
+      member("u-3", "three@example.test", "viewer"),
+    ].map((person) => member(person.id, person.email, person.role));
+    const all = base({ listMembers: boom("listMembers"), removeMember: boom("removeMember") });
+    assert.deepEqual(await removeMember(all, viewer, "u-3"), { ok: false, reason: "forbidden" });
+    assert.deepEqual(await removeMember(all, owner, owner.id), { ok: false, reason: "self" });
+    const listed = base({ listMembers: async () => members, removeMember: boom("removeMember") });
+    assert.deepEqual(await removeMember(listed, owner, "u-missing"), {
+      ok: false,
+      reason: "not_found",
+    });
+    const raced = base({ listMembers: async () => members, removeMember: async () => null });
+    assert.deepEqual(await removeMember(raced, owner, "u-3"), { ok: false, reason: "not_found" });
+    const ok = base({
+      listMembers: async () => members,
+      removeMember: async () => members[2] ?? null,
+    });
+    assert.deepEqual(await removeMember(ok, owner, "u-3"), { ok: true, member: members[2] });
+    const configured = base({
+      listMembers: async () => members,
+      removeMember: boom("removeMember"),
+    });
+    assert.deepEqual(await removeMember(configured, { ...owner, id: "u-2" }, owner.id), {
+      ok: false,
+      reason: "configured_owner",
+    });
+  });
+
+  it("removeMember refuses the last owner and lets a viewer go when one owner is left", async () => {
+    const sole = member("u-sole", "sole@example.test", "owner");
+    const viewerMember = member("u-v2", "v2@example.test", "viewer");
+    const store = {
+      listMembers: async () => [sole, viewerMember],
+      removeMember: async () => viewerMember,
+    };
+    const deps = { ...base(store), ownerEmail: null };
+    const stale: Actor = { id: "ghost", email: "ghost@example.test", role: "owner" };
+    assert.deepEqual(await removeMember(deps, stale, "u-sole"), {
+      ok: false,
+      reason: "last_owner",
+    });
+    assert.deepEqual(await removeMember(deps, stale, "u-v2"), { ok: true, member: viewerMember });
+  });
+});
+
+describe("e-mail normalization boundaries", () => {
+  const label = (length: number) => "a".repeat(length);
+  // 64 + 1 + 63 + 1 + 63 + 1 + 61 = 254 characters.
+  const domain254 = `${label(63)}.${label(63)}.${label(61)}`;
+
+  it("anchors the pattern at both ends", () => {
+    for (const bad of [
+      "<a@b.co",
+      "a@b.co>",
+      "a@b.co/",
+      "a@b.co ",
+      "x y@b.co",
+      "a@b.co,c@d.co",
+      "a@@b.co",
+      "a@b",
+    ])
+      assert.equal(normalizeEmail(bad === "a@b.co " ? `${bad}x` : bad), null, bad);
+    assert.equal(normalizeEmail("a@b.co"), "a@b.co");
+  });
+
+  it("accepts one-character labels and rejects hyphens at the label edges", () => {
+    assert.equal(normalizeEmail("a@b.c"), "a@b.c");
+    assert.equal(normalizeEmail("a@b.c.d"), "a@b.c.d");
+    assert.equal(normalizeEmail("a@b-c.co"), "a@b-c.co");
+    for (const bad of ["a@-b.co", "a@b-.co", "a@b.-c", "a@b.c-", "a@.co", "a@b..co", "a@b.", "a@"])
+      assert.equal(normalizeEmail(bad), null, bad);
+  });
+
+  it("limits labels to 63 and the local part to 64 characters", () => {
+    assert.equal(normalizeEmail(`a@${label(63)}.co`), `a@${label(63)}.co`);
+    assert.equal(normalizeEmail(`a@${label(64)}.co`), null);
+    assert.equal(normalizeEmail(`a@b.${label(64)}`), null);
+    assert.equal(normalizeEmail(`${label(64)}@b.co`), `${label(64)}@b.co`);
+    assert.equal(normalizeEmail(`${label(65)}@b.co`), null);
+  });
+
+  it("accepts 254 characters in total and rejects 255", () => {
+    const at254 = `${label(64)}@${domain254}`;
+    assert.equal(at254.length, 254);
+    assert.equal(normalizeEmail(at254), at254);
+    const at255 = `${label(64)}@${label(63)}.${label(63)}.${label(62)}`;
+    assert.equal(at255.length, 255);
+    assert.equal(normalizeEmail(at255), null);
+    assert.equal(normalizeEmail(`  ${at254.toUpperCase()}  `), at254);
   });
 });

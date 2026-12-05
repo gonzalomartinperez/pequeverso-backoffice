@@ -15,7 +15,8 @@ const ALLOWED: readonly string[] = [
   "1px solid var(--line)",
 ];
 
-const classToken = /^(?:[a-z0-9:/_.[\]%#()-]+|[a-z0-9-]+-\[\S+\]|(?:[a-z][\w-]*|\[\S+\]):\S+)$/;
+const classToken =
+  /^(?:[a-z0-9:/_.[\]%#()-]+|@container|@row:\S+|[a-z0-9-]+-\[\S+\]|(?:[a-z][\w-]*|\[\S+\]):\S+)$/;
 const classUtility =
   /^(?:[\w-]+:\S|\[|(?:bg|border|duration|font|gap|grid|items|justify|p[xytrbl]?|ring|rounded|size|text|tracking|w)-)/;
 

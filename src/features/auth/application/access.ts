@@ -6,7 +6,9 @@ import {
   invitationState,
   isInvitationToken,
   normalizeEmail,
+  type RemovalBlock,
   type Role,
+  removalBlock,
   routeSignUp,
 } from "../domain/access.ts";
 import type { AccessStore, Clock, InvitationConsumer, Member, Secrets } from "./ports.ts";
@@ -125,7 +127,7 @@ export async function revokeInvitation(
 
 export type RemoveResult =
   | { ok: true; member: Member }
-  | { ok: false; reason: "forbidden" | "self" | "configured_owner" | "not_found" };
+  | { ok: false; reason: "forbidden" | "not_found" | RemovalBlock };
 
 /** Revocation: deleting the account deletes its sessions, so access ends on the next request. */
 export async function removeMember(
@@ -138,8 +140,8 @@ export async function removeMember(
   const members = await deps.store.listMembers();
   const target = members.find((member) => member.id === userId);
   if (!target) return { ok: false, reason: "not_found" };
-  if (target.email === normalizeEmail(deps.ownerEmail))
-    return { ok: false, reason: "configured_owner" };
+  const block = removalBlock(target, actor.id, deps.ownerEmail, members);
+  if (block) return { ok: false, reason: block };
   const removed = await deps.store.removeMember(userId, actor.id, deps.clock.now());
   if (!removed) return { ok: false, reason: "not_found" };
   return { ok: true, member: removed };

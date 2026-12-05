@@ -165,6 +165,18 @@ export class PostgresAccessStore implements AccessStore, SessionStore, AuditStor
     return rowCount === 1;
   }
 
+  /**
+   * Locks every owner row in id order (so concurrent removals queue instead of deadlocking) and
+   * returns their ids; the actor must be among them. Removing an owner needs the whole set.
+   */
+  private async lockOwners(client: PoolClient, actorId: string): Promise<string[] | null> {
+    const { rows } = await client.query<{ id: string }>(
+      "SELECT id FROM auth_user WHERE role = 'owner' ORDER BY id FOR UPDATE",
+    );
+    const ids = rows.map((row) => row.id);
+    return ids.includes(actorId) ? ids : null;
+  }
+
   private audit(
     client: PoolClient,
     action: string,
@@ -269,12 +281,15 @@ export class PostgresAccessStore implements AccessStore, SessionStore, AuditStor
 
   async removeMember(userId: string, actorId: string, now: Date): Promise<Member | null> {
     return this.transaction(async (client) => {
-      if (!(await this.lockOwner(client, actorId))) return null;
+      const owners = await this.lockOwners(client, actorId);
+      if (!owners) return null;
       const { rows } = await client.query<MemberRow>(
         `${MEMBER_SELECT} WHERE u.id = $1 GROUP BY u.id`,
         [userId],
       );
       if (!rows[0]) return null;
+      // Last-owner protection decided under the locks: two owners removing each other cannot both win.
+      if (owners.includes(userId) && owners.length <= 1) return null;
       // Sessions and linked accounts reference the user with ON DELETE CASCADE.
       await client.query("DELETE FROM auth_user WHERE id = $1", [userId]);
       await this.audit(client, "member_removed", actorId, userId, now);
