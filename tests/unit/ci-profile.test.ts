@@ -258,7 +258,7 @@ describe("dynamic CI profile", () => {
     }
     const extraJob: ProfileMap = {
       ...profileMap,
-      profiles: { ...profileMap.profiles, extra: { paths: ["x/**"], adds: ["lighthouse"] } },
+      profiles: { ...profileMap.profiles, extra: { paths: ["x/**"], adds: ["ghost-job"] } },
     };
     assert.throws(() => validateCi(ci, extraJob));
   });
