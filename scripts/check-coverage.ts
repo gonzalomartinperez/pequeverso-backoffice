@@ -10,10 +10,10 @@ export type Summary = Record<string, FileSummary>;
 export type Measured = { branchRepo: number; branchAuth: number; linesStore: number };
 export type Ratchet = Measured;
 
-/** Hard floors. `auth` is an interim 80 while the plan target (90) is not met; see AUTH_TARGET. */
-export const FLOORS: Measured = { branchRepo: 80, branchAuth: 80, linesStore: 80 };
-/** Plan target for branch coverage on auth paths (testing.md): reported, not yet enforced. */
+/** Plan target for branch coverage on auth paths (testing.md); met on develop since M5, so enforced. */
 export const AUTH_TARGET = 90;
+/** Hard floors. `branchAuth` equals the plan target; the ratchet (measured values) sits above all three. */
+export const FLOORS: Measured = { branchRepo: 80, branchAuth: AUTH_TARGET, linesStore: 80 };
 export const STORE_FILE = "src/features/auth/adapters/postgres-access-store.ts";
 
 export const isAuthPath = (file: string): boolean =>
@@ -59,12 +59,12 @@ export function evaluate(
   measured: Measured,
   ratchet: Ratchet,
   base?: Ratchet,
-): { errors: string[]; warnings: string[] } {
+): { errors: string[] } {
   const errors = [
     ...validateRatchet(ratchet, "ratchet"),
     ...(base ? validateRatchet(base, "base ratchet") : []),
   ];
-  if (errors.length) return { errors, warnings: [] };
+  if (errors.length) return { errors };
   for (const key of KEYS) {
     // Fail-closed comparisons: NaN (empty file set, missing store file) fails every check.
     if (!(measured[key] >= FLOORS[key]))
@@ -74,13 +74,7 @@ export function evaluate(
     if (base && !(ratchet[key] >= base[key]))
       errors.push(`ratchet ${key} was lowered from ${base[key]} to ${ratchet[key]}`);
   }
-  const warnings =
-    measured.branchAuth >= AUTH_TARGET
-      ? []
-      : [
-          `branchAuth ${measured.branchAuth}% is below the ${AUTH_TARGET}% plan target (ratchet only)`,
-        ];
-  return { errors, warnings };
+  return { errors };
 }
 
 const git = (args: string[]): string =>
@@ -148,8 +142,7 @@ if (import.meta.main) {
     console.log(
       `Coverage: branches repo ${measured.branchRepo}%, branches auth ${measured.branchAuth}%, lines store ${measured.linesStore}%`,
     );
-    const { errors, warnings } = evaluate(measured, ratchet, base);
-    for (const w of warnings) console.warn(`Coverage gate (target): ${w}`);
+    const { errors } = evaluate(measured, ratchet, base);
     for (const e of errors) console.error(`Coverage gate: ${e}`);
     if (errors.length) process.exitCode = 1;
   } catch (error) {
