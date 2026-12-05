@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { cn } from "#shared/lib/cn.ts";
 import { hasModifier, nextIndex } from "./roving.ts";
 
@@ -23,6 +23,9 @@ export function Tabs({
   defaultId?: string;
 }) {
   const base = useId();
+  // Observable hydration signal: handlers are attached once this is "true" (tests wait on it).
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const [chosen, setActive] = useState(defaultId ?? items[0]?.id);
   // An id that is not (or no longer) in `items` falls back to the first tab, so one tab is always reachable.
   const active = items.some((item) => item.id === chosen) ? chosen : items[0]?.id;
@@ -34,7 +37,7 @@ export function Tabs({
     refs.current[index]?.focus();
   };
   return (
-    <div data-slot="tabs">
+    <div data-slot="tabs" data-ready={ready}>
       <div role="tablist" aria-label={label} className="flex gap-1 border-b border-sys-line">
         {items.map((item, index) => {
           const selected = item.id === active;

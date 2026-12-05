@@ -43,3 +43,6 @@ pull request.
 The kit `Dialog` gained an optional `initialFocus` prop (a control that takes focus on open, used by
 the command palette's search field), so the `kit.lock.json` hash of `src/shared/kit/` changed.
 No upstream kit pull request is needed for it.
+
+The kit `Tabs` root now carries `data-ready` (set in an effect once its handlers are attached) so browser
+tests can wait on hydration; its `kit.lock.json` hash changed. Re-export with `sync-kit.ts --export`.
