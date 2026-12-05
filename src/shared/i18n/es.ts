@@ -84,6 +84,70 @@ export const es = {
     noProviders: "No hay proveedores de identidad configurados en este entorno.",
     continueWith: (provider: string) => `Continuar con ${provider}`,
   },
+  consumo: {
+    keyBefore: "Te quedan",
+    keyAfter: "antes del corte de seguridad",
+    keyMonth: (month: string) => `(presupuesto de ${month})`,
+    cutReached: "Se alcanzó el corte de seguridad de este mes.",
+    syntheticBadge: "Datos de prueba",
+    rule: {
+      title: "La regla",
+      description:
+        "Cuánto del límite mensual está comprometido. Las marcas están en porcentaje del límite.",
+      label: (pct: string, parts: string) => `Comprometido ${pct} del límite mensual. ${parts}`,
+      part: (label: string, amount: string) => `${label}: ${amount}`,
+      zeroLimit: "El límite mensual informado es cero: no se calcula un porcentaje.",
+      unavailable: (unavailable: string) =>
+        `${unavailable}: la API no informó el límite o el gasto del mes.`,
+      over: "El gasto comprometido supera el límite: la barra se muestra llena.",
+      cutoffBeyondLimit: "El corte de seguridad informado no es menor que el límite.",
+      tickLabel: (pct: string) => `${pct} %`,
+      cutTick: (pct: string) => `Corte de seguridad (${pct} %)`,
+      limitTick: "Límite (100 %)",
+      ticksLegend: "Marcas",
+    },
+    ledger: {
+      title: "El libro",
+      caption:
+        "Importes calculados con el uso informado y las tarifas versionadas, no la factura del proveedor.",
+      concept: "Concepto",
+      month: (month: string) => `Mes (${month})`,
+      day: (day: string) => `Día (UTC ${day})`,
+      settled: "Con uso informado",
+      estimated: "Estimado",
+      pending: "Pendiente",
+      limit: "Límite",
+      cutoff: "Corte de seguridad",
+      remaining: "Restante",
+      notReported: "No informado por la API",
+      unavailable: (unavailable: string) =>
+        `${unavailable}: el libro necesita el presupuesto del mes y la API no lo informó.`,
+    },
+    windows: {
+      title: "Ventanas de medición",
+      description:
+        "Lo que midió la API en cada ventana. Una cifra ausente se muestra como no disponible, no como cero.",
+      tabs: "Ventana de medición",
+      tab: (hours: number) =>
+        hours === 24 ? "24 h" : hours % 24 === 0 ? `${hours / 24} días` : `${hours} h`,
+      outcomes: "Cómo terminaron",
+      failures: "Fallos por código",
+      share: (count: string, pct: string) => `${count} (${pct})`,
+      p50p95: (p50: string, p95: string) => `p50 ${p50} · p95 ${p95}`,
+      tokens: "Tokens",
+      latency: "Tiempos",
+      tokenInput: "Entrada",
+      tokenCached: "En caché",
+      tokenOutput: "Salida",
+      tokenReasoning: "Razonamiento",
+    },
+    projection: {
+      sentence: (amount: string) =>
+        `Al ritmo de los últimos 7 días llegarías a unos ${amount} este mes.`,
+      estimate: "Estimación",
+      note: "Supone que los días que faltan gastan lo mismo que el promedio reciente. No es una factura ni un compromiso.",
+    },
+  },
   common: {
     siteTitle: "Backoffice · Asistente Pequeverso",
     siteDescription: "Operaciones privadas del asistente de Pequeverso.",
@@ -431,29 +495,15 @@ export const es = {
     budget: {
       confirmed: "Con uso informado",
       estimated: "Estimado",
-      title: "Presupuesto",
       pending: "Pendiente",
       limit: "Límite",
-      description:
-        "Importes calculados con el uso informado y las tarifas versionadas, no la factura del proveedor. Las reservas de uso desconocido y en curso se conservan.",
-      committed: "Comprometido del límite mensual",
-      meterLabel: "Uso del presupuesto mensual",
-      spendLabel: "Gasto del mes y del día",
-      spendCaption: "Gasto del asistente por estado, en dólares",
-      concept: "Concepto",
-      month: "Mes",
       ratesAndStatuses: "Tarifas y estados del gasto",
       statusDescription:
         "Con uso informado (confirmado en el ledger): costo estimado desde los tokens reportados. Estimado: uso desconocido; se conserva la reserva de peor caso. Pendiente: reservas de ejecuciones en curso. Ninguno es un importe reconciliado con la factura.",
       notInvoice: "No es la factura del proveedor:",
       billingPanel: "contrástala con el panel de facturación de OpenAI.",
-      thisMonth: "este mes",
       noReading: (unavailable: string) =>
         `${unavailable}: la API no informó el estado del presupuesto.`,
-      monthTitle: (month: string) => `Presupuesto de ${month}`,
-      dayLabel: (day: string) => `Día (${day})`,
-      cutoff: (cutoff: string, remaining: string) =>
-        `Corte de seguridad mensual: ${cutoff}. Restante antes del corte: ${remaining}.`,
       rates: (
         revision: string,
         model: string,
