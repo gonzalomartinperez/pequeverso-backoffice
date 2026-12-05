@@ -488,10 +488,13 @@ jobs:
           if [ "$PR_ENGINES" = "true" ]; then npm run test:browser:pr; else npm run test:browser; fi
         env:
           TEST_DATABASE_URL: postgres://backoffice:ci-only@127.0.0.1:5432/backoffice_test
+      - name: Component kit interactions (next dev serves the dev-only /__kit; no database)
+        run: |
+          if [ "$PR_ENGINES" = "true" ]; then npm run test:kit; else npx playwright test --config playwright.kit.config.ts; fi
       - name: Report flaky tests (passed only on retry)
         if: always()
         run: |
-          flaky=$(jq -r '.stats.flaky // 0' playwright-json/results.json 2>/dev/null || echo 0)
+          flaky=$(jq -s 'map(.stats.flaky // 0) | add // 0' playwright-json/results.json playwright-json/kit-results.json 2>/dev/null || echo 0)
           if [ "$flaky" != "0" ]; then
             echo "::warning title=Flaky browser tests::$flaky test(s) passed only on retry (policy: fix or quarantine within 7 days)"
           fi

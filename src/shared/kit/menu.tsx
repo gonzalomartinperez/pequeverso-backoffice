@@ -31,6 +31,12 @@ export function Menu({
         type="button"
         popoverTarget={id}
         aria-haspopup="menu"
+        onKeyDown={(event) => {
+          // WAI-ARIA menu button: ArrowDown opens the menu (Enter and Space open it natively).
+          if (event.key !== "ArrowDown" || hasModifier(event)) return;
+          event.preventDefault();
+          if (!popover.current?.matches(":popover-open")) popover.current?.showPopover();
+        }}
         className="inline-flex min-h-[var(--sys-density-control)] items-center gap-2 rounded-control border border-sys-line-control bg-sys-surface px-3 text-compact font-semibold text-sys-fg hover:bg-sys-surface-hover pointer-coarse:min-h-11"
       >
         {trigger}
