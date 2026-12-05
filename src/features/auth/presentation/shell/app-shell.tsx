@@ -9,17 +9,20 @@ import { cn } from "#shared/lib/cn.ts";
 import type { Preferences } from "#shared/lib/preferences.ts";
 import { BrandMark } from "#shared/ui/brand-mark.tsx";
 import { Breadcrumbs } from "./breadcrumbs.tsx";
+import { CommandPalette, PaletteTrigger } from "./command-palette.tsx";
 import type { Choose } from "./preference-client.ts";
+import { ShortcutsHelp } from "./shortcuts-help.tsx";
 import { SidebarNav } from "./sidebar-nav.tsx";
 import { useSetPreference } from "./use-preference.tsx";
+import { useShellActions } from "./use-shell-actions.tsx";
 import { UserMenu } from "./user-menu.tsx";
 
 /**
  * Page frame of /panel (design playbook section 4): sticky status strip (32 px), sidebar (232 px,
  * 56 px rail) on desktop, an overlay drawer on tablet and phone, a 48 px topbar (56 px on phones)
  * and `main#contenido`. The strip and the sidebar footer arrive as slots rendered on the server.
- * `palette` is the mount point for the command palette and the g-shortcuts (design playbook
- * section 11): PR 2 of M5.2 fills it, nothing renders there yet.
+ * The command palette, its topbar trigger and the global shortcuts (design playbook section 11)
+ * live here because they drive the shell state (rail, drawer, theme, density, refresh).
  */
 export function AppShell({
   owner,
@@ -27,7 +30,6 @@ export function AppShell({
   preferences,
   strip,
   footer,
-  palette,
   children,
 }: {
   owner: boolean;
@@ -35,7 +37,6 @@ export function AppShell({
   preferences: Preferences;
   strip: ReactNode;
   footer: ReactNode;
-  palette?: ReactNode;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -46,6 +47,7 @@ export function AppShell({
     density: preferences.density,
   });
   const [drawer, setDrawer] = useState(false);
+  const [keys, setKeys] = useState(preferences.keys);
   const { set, failed } = useSetPreference();
   // biome-ignore lint/correctness/useExhaustiveDependencies: the drawer closes whenever the route changes
   useEffect(() => setDrawer(false), [pathname]);
@@ -68,6 +70,28 @@ export function AppShell({
       },
     });
   };
+  const chooseKeys = (value: Preferences["keys"]) => {
+    const before = keys;
+    setKeys(value);
+    set("keys", value, { onFail: () => setKeys(before) });
+  };
+  const {
+    paletteOpen,
+    setPaletteOpen,
+    helpOpen,
+    setHelpOpen,
+    announcement,
+    commands,
+    run,
+    trigger,
+  } = useShellActions({
+    owner,
+    singleKeys: keys === "on",
+    choices,
+    choose,
+    toggleRail,
+    openDrawer: () => setDrawer(true),
+  });
   const brand = (
     <span className="flex min-w-0 items-center gap-2.5">
       <BrandMark size={32} />
@@ -109,7 +133,7 @@ export function AppShell({
           </div>
         </div>
         <div className="min-w-0 flex-1">
-          <header className="shell-gutter sticky top-(--shell-strip) z-10 flex min-h-(--shell-topbar) items-center gap-3 border-b border-sys-line bg-sys-surface">
+          <header className="shell-gutter sticky top-(--shell-strip) z-10 flex min-h-(--shell-topbar) flex-wrap items-center gap-x-3 gap-y-1 border-b border-sys-line bg-sys-surface">
             <IconButton
               variant="ghost"
               label={es.shell.openMenu}
@@ -118,22 +142,24 @@ export function AppShell({
             >
               <MenuIcon aria-hidden="true" />
             </IconButton>
-            <span className="min-w-0 sm:hidden">{brand}</span>
+            {/* basis-0: the brand yields first; at extreme text zoom the controls wrap to a second row. */}
+            <span className="min-w-0 flex-1 basis-0 sm:hidden">{brand}</span>
             <div className="hidden min-w-0 sm:block">
               <Breadcrumbs pathname={pathname} />
             </div>
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ml-auto flex shrink-0 items-center gap-2">
               {failed ? (
                 <span role="alert" className="text-label text-sys-critical-fg">
                   {es.shell.preferenceFailed}
                 </span>
               ) : null}
-              {palette}
+              <PaletteTrigger onOpen={() => setPaletteOpen(true)} triggerRef={trigger} />
               <UserMenu
                 email={email}
                 owner={owner}
-                preferences={choices}
+                preferences={{ ...choices, keys }}
                 choose={choose}
+                chooseKeys={chooseKeys}
                 onAccount={() => router.push("/panel/cuenta")}
               />
             </div>
@@ -147,6 +173,24 @@ export function AppShell({
           </main>
         </div>
       </div>
+      {/* Not role="status": the page keeps one named status region per view (specs address it). */}
+      <p aria-live="polite" aria-atomic="true" className="sr-only">
+        {announcement}
+      </p>
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        commands={commands}
+        onRun={run}
+        triggerRef={trigger}
+      />
+      <ShortcutsHelp
+        open={helpOpen}
+        onClose={() => setHelpOpen(false)}
+        owner={owner}
+        singleKeys={keys === "on"}
+        onSingleKeys={(on) => chooseKeys(on ? "on" : "off")}
+      />
       <Dialog
         open={drawer}
         onClose={() => setDrawer(false)}

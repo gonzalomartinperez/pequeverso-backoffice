@@ -36,3 +36,9 @@ structure tokens only, not component markup.
 When the sibling reaches M5, decide whether to adopt `structure.tokens.json` and the checker.
 Until then this repository treats the kit as canonical for itself and does not depend on a sibling
 pull request.
+
+## Update (M5.2 PR 2)
+
+The kit `Dialog` gained an optional `initialFocus` prop (a control that takes focus on open, used by
+the command palette's search field), so the `kit.lock.json` hash of `src/shared/kit/` changed.
+No upstream kit pull request is needed for it.
