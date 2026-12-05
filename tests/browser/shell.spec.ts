@@ -144,9 +144,11 @@ test("status strip: synthetic data use the warning tone and stay at the top", as
   const strip = page.getByTestId("status-strip");
   await expect(strip).toHaveAttribute("data-kind", "synthetic");
   await expect(strip).toContainText("Datos sintéticos, no son telemetría de producción");
-  expect((await strip.boundingBox())?.height).toBe(32);
+  await expect(strip).toBeVisible();
+  // 2 rem at the default root size.
+  await expect.poll(async () => (await strip.boundingBox())?.height).toBe(32);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  expect((await strip.boundingBox())?.y).toBe(0);
+  await expect.poll(async () => (await strip.boundingBox())?.y).toBe(0);
 });
 
 test("status strip: the synthetic warning is never cut on a phone", async ({ page }) => {
@@ -160,7 +162,8 @@ test("status strip: the synthetic warning is never cut on a phone", async ({ pag
     "title",
     "Datos sintéticos, no son telemetría de producción",
   );
-  expect((await strip.boundingBox())?.height).toBe(32);
+  await expect(strip).toBeVisible();
+  await expect.poll(async () => (await strip.boundingBox())?.height).toBe(32);
   const cut = await strip.evaluate((node) => node.scrollWidth > node.clientWidth);
   expect(cut).toBe(false);
 });
@@ -249,7 +252,8 @@ test("phone: 56 px header with menu button, brand and user menu", async ({ page 
   await page.setViewportSize({ width: 390, height: 800 });
   await openPanel(page);
   const header = page.getByRole("banner");
-  expect((await header.boundingBox())?.height).toBe(56);
+  await expect(header).toBeVisible();
+  await expect.poll(async () => (await header.boundingBox())?.height).toBe(56);
   await expect(page.getByRole("button", { name: "Abrir menú" })).toBeVisible();
   await expect(page.getByRole("button", { name: TRIGGER })).toBeVisible();
   expect(
