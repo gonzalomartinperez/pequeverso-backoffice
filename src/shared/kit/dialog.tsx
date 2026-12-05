@@ -15,6 +15,7 @@ export function Dialog({
   title,
   closeLabel,
   side,
+  className,
   children,
 }: {
   open: boolean;
@@ -22,6 +23,8 @@ export function Dialog({
   title: string;
   closeLabel: string;
   side?: "right" | "bottom";
+  /** Merged last: a sheet that needs another width passes a max-w class. */
+  className?: string;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -66,6 +69,7 @@ export function Dialog({
           "m-0 ml-auto h-dvh max-h-none w-full max-w-md rounded-none motion-safe:open:animate-[kit-slide-in_200ms_ease-out]",
         side === "bottom" && "m-0 mt-auto max-h-[85dvh] w-full max-w-none rounded-t-card",
         !side && "m-auto w-full max-w-lg rounded-card",
+        className,
       )}
     >
       <div className="flex items-start justify-between gap-4 p-5 pb-0">

@@ -1,6 +1,6 @@
 // Deterministic stand-in for the API's private ops endpoint (tests and local previews only).
 // Serves contracts/ops/summary.fixture.json — explicitly SYNTHETIC data — behind the same bearer
-// check as the API. Variants for tests: GET /__variant?name=single|missing|invalid|down.
+// check as the API. Variants for tests: GET /__variant?name=single|missing|invalid|down|runs-rich.
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
@@ -39,6 +39,39 @@ function payload(): unknown {
       ...fixture,
       daily: daily.slice(-1),
       windows: (fixture.windows as unknown[]).slice(0, 1),
+    };
+  }
+  if (variant === "runs-rich") {
+    // Synthetic extras for the Ejecuciones tests: a slow run, a repeated code, an unknown code and
+    // a run without a first-text measurement.
+    const extra = (id: string, minute: number, over: Record<string, unknown>) => ({
+      id,
+      started_at: `2026-10-05T12:${String(minute).padStart(2, "0")}:00Z`,
+      outcome: "completed",
+      code: null,
+      model_call: true,
+      replaced: false,
+      language: "es",
+      first_delta_ms: 2000,
+      total_ms: 6000,
+      ...over,
+    });
+    return {
+      ...fixture,
+      recent: [
+        extra("a1b2c3d4e5f60718", 10, { total_ms: 14200, first_delta_ms: 5200 }),
+        extra("a1b2c3d4e5f60719", 8, { first_delta_ms: null }),
+        extra("a1b2c3d4e5f6071a", 6, {
+          outcome: "refused",
+          code: "budget_exhausted",
+          model_call: false,
+          first_delta_ms: null,
+          total_ms: 0,
+        }),
+        extra("a1b2c3d4e5f6071b", 4, { outcome: "failed", code: "new_unmapped_code" }),
+        extra("a1b2c3d4e5f6071c", 2, { outcome: "failed", code: "provider_unavailable" }),
+        ...(fixture.recent as unknown[]),
+      ],
     };
   }
   if (variant === "missing")
