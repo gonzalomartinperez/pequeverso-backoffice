@@ -88,6 +88,7 @@ export function Daily({ report, view }: { report: Report; view: View }) {
             rows={rows}
             integer
             format={f.count}
+            gapLabel={es.analytics.daily.gap}
             twin={{
               caption: es.analytics.daily.caption(series.label),
               headLabel: es.analytics.daily.head,
@@ -181,9 +182,7 @@ export function Grid({ report }: { report: Report }) {
       <div className="flex flex-col gap-3">
         {grid.kind === "select" ? <p>{es.analytics.selectGrid}</p> : null}
         {grid.kind === "empty" ? <p>{es.analytics.gridEmpty}</p> : null}
-        {grid.kind === "withheld-only" ? (
-          <p>{es.analytics.gridWithheldOnly(f.count(grid.withheld))}</p>
-        ) : null}
+        {grid.kind === "withheld-only" ? <p>{es.analytics.gridWithheldOnly}</p> : null}
         {grid.kind === "cells" ? (
           <>
             <Heatmap
@@ -198,17 +197,15 @@ export function Grid({ report }: { report: Report }) {
                 valueLabel: es.analytics.pointerClicks,
               }}
             />
-            {grid.withheld > 0 ? (
-              <p className="text-small text-copy">
-                {es.analytics.gridWithheldNote(f.count(grid.withheld))}
-              </p>
+            {grid.withheld ? (
+              <p className="text-small text-copy">{es.analytics.gridWithheldNote}</p>
             ) : null}
           </>
         ) : null}
         <p className="text-small text-copy">
           {es.analytics.gridCounts(
             f.count(report.grid.visible_clicks),
-            f.count(report.grid.withheld_clicks),
+            es.analytics.withheldPerCell,
             f.count(report.grid.unselected_clicks),
           )}
         </p>

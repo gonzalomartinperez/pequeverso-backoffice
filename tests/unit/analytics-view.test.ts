@@ -217,7 +217,7 @@ test("gridView never turns withheld clicks into cells", () => {
   assert.equal(cells.kind, "cells");
   if (cells.kind === "cells") {
     assert.deepEqual(cells.cells, [{ x: 2, y: 4, state: "value", value: 3 }]);
-    assert.equal(cells.withheld, 1);
+    assert.equal(cells.withheld, true);
   }
   assert.equal(gridView(report(empty)).kind, "empty");
   const withheld = gridView(
@@ -228,5 +228,5 @@ test("gridView never turns withheld clicks into cells", () => {
       grid: { ...empty.grid, withheld_clicks: 2 },
     }),
   );
-  assert.deepEqual(withheld, { kind: "withheld-only", withheld: 2 });
+  assert.deepEqual(withheld, { kind: "withheld-only" });
 });

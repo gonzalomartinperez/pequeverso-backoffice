@@ -137,8 +137,8 @@ export function countryRows(report: Report): CountryRow[] {
 export type GridView =
   | { kind: "select" }
   | { kind: "empty" }
-  | { kind: "withheld-only"; withheld: number }
-  | { kind: "cells"; cells: HeatCell[]; withheld: number };
+  | { kind: "withheld-only" }
+  | { kind: "cells"; cells: HeatCell[]; withheld: boolean };
 
 /**
  * The 8x8 pointer grid. The contract names only cells of at least 3 clicks; the rest are a single
@@ -156,9 +156,7 @@ export function gridView(report: Report): GridView {
         state: "value",
         value: cell.count,
       })),
-      withheld: grid.withheld_clicks,
+      withheld: grid.withheld_clicks > 0,
     };
-  return grid.withheld_clicks > 0
-    ? { kind: "withheld-only", withheld: grid.withheld_clicks }
-    : { kind: "empty" };
+  return grid.withheld_clicks > 0 ? { kind: "withheld-only" } : { kind: "empty" };
 }

@@ -78,7 +78,7 @@ export function FilterBar({ view }: { view: View }) {
             view,
             "section_id",
             ["all", ...sectionsOf(selection.route)] as Selection["section_id"][],
-            (value) => (value === "all" ? t.allSections : value),
+            (value) => (value === "all" ? t.allSections : (es.analytics.sections[value] ?? value)),
           )}
         />
         <FilterChips

@@ -24,7 +24,12 @@ const ALL =
 const liveReportPath =
   "/panel/analitica?period=day&offset=0&route=%2F&section_id=hero&viewport_bucket=all&locale=es";
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, testInfo) => {
+  // Against a leased real API the mock variants do not exist: only the live test applies.
+  test.skip(
+    Boolean(process.env.LIVE_OPS_URL) && !testInfo.title.startsWith("real fixture"),
+    "Mock variants need the mock ops server.",
+  );
   await prepare(page);
 });
 
@@ -105,11 +110,11 @@ test("the daily chart hatches the days without a row and its twin says so @mobil
   const chart = page.getByTestId("chart-daily");
   await expect(chart.locator(".chart-bar")).toHaveCount(5);
   await expect(chart.locator("svg.chart-plot .chart-gap-edge")).toHaveCount(2);
-  await expect(chart.getByText("Sin dato", { exact: true })).toBeVisible();
+  await expect(chart.getByText("Sin eventos recibidos", { exact: true }).first()).toBeVisible();
   await chart.getByText("Ver como tabla", { exact: true }).click();
   const rows = chart.getByRole("table").locator("tbody tr");
   await expect(rows).toHaveCount(7);
-  await expect(rows.filter({ hasText: "No disponible" })).toHaveCount(2);
+  await expect(rows.filter({ hasText: "Sin eventos recibidos" })).toHaveCount(2);
   // Choosing another measure is a link: the chart title and the twin follow it.
   await page
     .getByRole("navigation", { name: "Medida" })
@@ -127,8 +132,9 @@ test("the grid numbers only published cells and never draws withheld ones as val
   await expect(grid.locator("figure.chart-frame")).toBeVisible();
   await expect(grid.locator(".chart-heat-text")).toHaveCount(2);
   await expect(grid.getByText("Reservado: valor no publicado")).toBeVisible();
-  await expect(grid).toContainText("Además hay 2 clics reservados");
-  await expect(grid).toContainText("Clics visibles: 29 · Reservados: 2");
+  await expect(grid).toContainText("menos de 3 por celda: no se muestran ni se cuentan aquí");
+  await expect(grid).toContainText("Clics visibles: 29 · Reservados: menos de 3 por celda");
+  await expect(grid).not.toContainText("Reservados: 2");
   await grid.getByText("Ver como tabla", { exact: true }).click();
   await expect(grid.getByRole("table").locator("tbody tr")).toHaveCount(2);
 });
@@ -137,7 +143,7 @@ test("a grid with only withheld clicks shows words, not cells @mobile", async ({
   await analyticsVariant("withheld");
   await open(page);
   const grid = page.getByRole("region", { name: "Cuadrícula agregada de clics" });
-  await expect(grid).toContainText("ninguna celda llega a 3");
+  await expect(grid).toContainText("Hay clics, pero ninguna celda llega a 3");
   await expect(grid.locator("figure")).toHaveCount(0);
   await expect(grid.locator(".chart-heat-text")).toHaveCount(0);
 });
@@ -225,7 +231,7 @@ test("choosing a page resets a section it does not have @mobile", async ({ page 
       url.searchParams.get("section_id") === "all",
   );
   await expect(
-    page.getByRole("navigation", { name: "Sección" }).getByRole("link", { name: "metodo" }),
+    page.getByRole("navigation", { name: "Sección" }).getByRole("link", { name: "Método" }),
   ).toBeVisible();
 });
 

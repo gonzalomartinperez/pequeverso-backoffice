@@ -427,7 +427,8 @@ export const es = {
     daily: {
       title: "Por día",
       description:
-        "Días UTC del intervalo. Un día sin fila en el informe se dibuja rayado: no es cero.",
+        "Días UTC del intervalo. El informe solo trae filas de días con eventos: un día rayado no tuvo eventos recibidos y no se dibuja como cero.",
+      gap: "Sin eventos recibidos",
       measure: "Medida",
       chart: (measure: string) => `${measure} por día`,
       caption: (measure: string) => `${measure} por día UTC; sin estimaciones de personas.`,
@@ -453,14 +454,22 @@ export const es = {
       "8 × 8 celdas de la sección; solo se publican celdas con al menos 3 clics. Una celda sin número puede no tener clics o estar reservada; nunca se dibuja como cero.",
     selectGrid: "Elige una página y una sección concretas para ver la cuadrícula.",
     gridEmpty: "No se recibieron clics en esta sección durante el intervalo.",
-    gridWithheldOnly: (count: string) =>
-      `Hay ${count} clics, pero ninguna celda llega a 3: todos están reservados y no se muestran.`,
-    gridWithheldNote: (count: string) =>
-      `Además hay ${count} clics reservados (celdas con menos de 3). El informe no dice en qué celdas están.`,
+    gridWithheldOnly: "Hay clics, pero ninguna celda llega a 3: no se muestran.",
+    gridWithheldNote:
+      "Hay más clics en celdas con menos de 3 por celda: no se muestran ni se cuentan aquí. El informe no dice en qué celdas están.",
+    withheldPerCell: "menos de 3 por celda",
     gridCaption: "Solo celdas publicadas; coordenadas enteras de 0 a 7.",
     gridCell: "Celda (columna, fila)",
     gridCounts: (visible: string, withheld: string, unselected: string) =>
       `Clics visibles: ${visible} · Reservados: ${withheld} · Sin cuadrícula seleccionada: ${unselected}.`,
+    sections: {
+      hero: "Portada",
+      leer: "Leer",
+      bebe: "Bebé",
+      preguntas: "Preguntas",
+      incluye: "Qué incluye",
+      metodo: "Método",
+    } as Record<string, string>,
   },
   shell: {
     primaryNav: "Principal",
