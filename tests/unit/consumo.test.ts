@@ -38,8 +38,8 @@ function budgetOf(draft: OpsSummary) {
 
 describe("key line", () => {
   it("states the remaining amount before the safety cutoff and agrees with the Resumen tile", () => {
-    const line = keyLine(summary);
-    assert.deepEqual(line, { state: "ok", amount: "US$ 8,56" });
+    const line = keyLine(summary, now);
+    assert.deepEqual(line, { state: "ok", amount: "US$ 8,56", month: null });
     assert.equal(keyLineText(line), "Te quedan US$ 8,56 antes del corte de seguridad");
     assert.equal(kpis(summary).find((k) => k.id === "budget")?.value, "US$ 8,56");
   });
@@ -50,6 +50,7 @@ describe("key line", () => {
         withSummary((d) => {
           d.budget = null;
         }),
+        now,
       ),
       { state: "unavailable" },
     );
@@ -58,15 +59,32 @@ describe("key line", () => {
         withSummary((d) => {
           budgetOf(d).remainingMonth = null;
         }),
+        now,
       ),
       { state: "unavailable" },
     );
     const spent = withSummary((d) => {
       budgetOf(d).remainingMonth = "0.000000";
     });
-    assert.deepEqual(keyLine(spent), { state: "exhausted" });
-    assert.match(keyLineText(keyLine(spent)), /corte de seguridad/);
+    assert.deepEqual(keyLine(spent, now), { state: "exhausted", month: null });
+    assert.match(keyLineText(keyLine(spent, now)), /corte de seguridad/);
     assert.match(keyLineText({ state: "unavailable" }), /No disponible/);
+  });
+});
+
+describe("key line month", () => {
+  it("names the budget month when it is not the current UTC month", () => {
+    const later = new Date("2026-11-02T10:00:00Z");
+    const line = keyLine(summary, later);
+    assert.deepEqual(line, { state: "ok", amount: "US$ 8,56", month: "2026-10" });
+    assert.equal(
+      keyLineText(line),
+      "Te quedan US$ 8,56 antes del corte de seguridad (presupuesto de 2026-10)",
+    );
+    const spent = withSummary((d) => {
+      budgetOf(d).remainingMonth = "-1";
+    });
+    assert.match(keyLineText(keyLine(spent, later)), /\(presupuesto de 2026-10\)$/);
   });
 });
 
@@ -216,7 +234,7 @@ describe("el libro", () => {
   it("reconciles with the Resumen tile and keeps unknown amounts as not available", () => {
     const remaining = ledgerRows(summary).find((r) => r.id === "remaining")?.cells[0];
     assert.equal(remaining, kpis(summary).find((k) => k.id === "budget")?.value);
-    const line = keyLine(summary);
+    const line = keyLine(summary, now);
     assert.equal(line.state === "ok" && line.amount, remaining);
     const partial = ledgerRows(
       withSummary((d) => {
@@ -302,5 +320,68 @@ describe("window facts", () => {
     assert.match(bars[0]?.label ?? "", /^budget_exhausted · /);
     assert.match(bars[0]?.text ?? "", /^2 \(50 %\)$/);
     assert.deepEqual(failureBars({}), []);
+  });
+});
+
+describe("la regla beyond the limit", () => {
+  it("names every positive part and warns when the cutoff is not below the limit", () => {
+    const over = withSummary((d) => {
+      const spend = budgetOf(d).monthSpend;
+      spend.confirmed = "12.00";
+      spend.estimated = "0.50";
+      spend.pending = "1.00";
+    });
+    const r = rule(over);
+    assert.ok(r.state === "ok");
+    if (r.state !== "ok") return;
+    // Geometry stops at the limit; words do not.
+    assert.deepEqual(
+      r.segments.map((s) => s.kind),
+      ["settled"],
+    );
+    assert.deepEqual(
+      r.parts.map((p) => p.kind),
+      ["settled", "estimated", "pending"],
+    );
+    assert.match(r.label, /Estimado: US\$ 0,5000, Pendiente: US\$ 1,00/);
+    assert.equal(r.cutoffBeyondLimit, false);
+    const flat = withSummary((d) => {
+      budgetOf(d).monthlyCutoff = "10.00";
+    });
+    const f2 = rule(flat);
+    assert.ok(f2.state === "ok" && f2.cutoffBeyondLimit);
+  });
+
+  it("moves a crowded tick label below the bar and keeps every legend entry", () => {
+    const r = rule(summary);
+    assert.ok(r.state === "ok");
+    if (r.state !== "ok") return;
+    // 80, 90 and 100 are closer than the label gap: the cutoff label drops to the second row.
+    assert.deepEqual(
+      r.ticks.map((t) => [t.pct, t.row]),
+      [
+        [50, 0],
+        [80, 0],
+        [90, 1],
+        [100, 0],
+      ],
+    );
+    assert.equal(r.ticks.length, 4);
+    const crowded = withSummary((d) => {
+      budgetOf(d).monthlyCutoff = "9.50";
+    });
+    const c = rule(crowded);
+    assert.ok(c.state === "ok");
+    if (c.state !== "ok") return;
+    // 95 fits on row 0 after 80, so the limit label (100) is the one that drops below.
+    assert.deepEqual(c.ticks.map((t) => [t.pct, t.row]).slice(2), [
+      [95, 0],
+      [100, 1],
+    ]);
+    const both = withSummary((d) => {
+      budgetOf(d).monthlyCutoff = "8.50";
+    });
+    const b = rule(both);
+    assert.ok(b.state === "ok" && b.ticks.find((t) => t.pct === 85)?.row === 1);
   });
 });

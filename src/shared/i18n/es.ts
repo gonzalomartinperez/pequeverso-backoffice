@@ -87,6 +87,7 @@ export const es = {
   consumo: {
     keyBefore: "Te quedan",
     keyAfter: "antes del corte de seguridad",
+    keyMonth: (month: string) => `(presupuesto de ${month})`,
     cutReached: "Se alcanzó el corte de seguridad de este mes.",
     syntheticBadge: "Datos de prueba",
     rule: {
@@ -99,6 +100,7 @@ export const es = {
       unavailable: (unavailable: string) =>
         `${unavailable}: la API no informó el límite o el gasto del mes.`,
       over: "El gasto comprometido supera el límite: la barra se muestra llena.",
+      cutoffBeyondLimit: "El corte de seguridad informado no es menor que el límite.",
       tickLabel: (pct: string) => `${pct} %`,
       cutTick: (pct: string) => `Corte de seguridad (${pct} %)`,
       limitTick: "Límite (100 %)",
@@ -133,6 +135,7 @@ export const es = {
       share: (count: string, pct: string) => `${count} (${pct})`,
       p50p95: (p50: string, p95: string) => `p50 ${p50} · p95 ${p95}`,
       tokens: "Tokens",
+      latency: "Tiempos",
       tokenInput: "Entrada",
       tokenCached: "En caché",
       tokenOutput: "Salida",

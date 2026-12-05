@@ -29,7 +29,12 @@ function Facts({ facts }: { facts: WindowFacts }) {
           <p className="mt-1 text-compact">{es.operations.runs.noFailures}</p>
         )}
       </section>
-      <LedgerList items={facts.latency} />
+      <section aria-labelledby={`w${facts.hours}-latency`} className="min-w-0">
+        <h3 id={`w${facts.hours}-latency`} className="text-label text-sys-fg-secondary">
+          {es.consumo.windows.latency}
+        </h3>
+        <LedgerList items={facts.latency} className="mt-1" />
+      </section>
       <section aria-labelledby={`w${facts.hours}-tokens`} className="min-w-0">
         <h3 id={`w${facts.hours}-tokens`} className="text-label text-sys-fg-secondary">
           {es.consumo.windows.tokens}
