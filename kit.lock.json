@@ -1,10 +1,10 @@
 {
   "version": 1,
-  "kitHash": "d276628e3a459f9b91ccd16cea465a2de8cd1c91c36c7a0934599f0c45541cdf",
+  "kitHash": "55b4f97f2cf00c0cef623a9d83f31ac0454d5c8e1dc6291cbf7e16a019bfb9ae",
   "files": [
     {
       "path": "src/shared/kit/button.tsx",
-      "sha256": "e6eb42786e746954719707b0afc59e8be7937f00d06699396a065e0e4d05aed6"
+      "sha256": "67cb844b9afd898421fd3ddae0923a29e883dd71ddd2073e0781a7c91639e1f7"
     },
     {
       "path": "src/shared/kit/dialog.tsx",
@@ -24,7 +24,7 @@
     },
     {
       "path": "src/shared/kit/menu.tsx",
-      "sha256": "a645b448870bd1fbbbaf4726b5f639625ece7dc83dac787e4d9320305030e6b5"
+      "sha256": "667304b70ffe6131408fde5a5cf3b4d261e53931c66bdba5c27bb0bd43577d88"
     },
     {
       "path": "src/shared/kit/roving.ts",

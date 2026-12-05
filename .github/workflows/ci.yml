@@ -488,6 +488,9 @@ jobs:
           if [ "$PR_ENGINES" = "true" ]; then npm run test:browser:pr; else npm run test:browser; fi
         env:
           TEST_DATABASE_URL: postgres://backoffice:ci-only@127.0.0.1:5432/backoffice_test
+      - name: Component kit interactions (next dev serves the dev-only /__kit; no database)
+        run: |
+          if [ "$PR_ENGINES" = "true" ]; then npm run test:kit; else npx playwright test --config playwright.kit.config.ts; fi
       - name: Report flaky tests (passed only on retry)
         if: always()
         run: |

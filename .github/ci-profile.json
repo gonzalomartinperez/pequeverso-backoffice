@@ -43,6 +43,7 @@
         "postcss.config.json",
         "playwright.config.ts",
         "playwright.visual.config.ts",
+        "playwright.kit.config.ts",
         ".nvmrc",
         ".env.example",
         ".gitignore",

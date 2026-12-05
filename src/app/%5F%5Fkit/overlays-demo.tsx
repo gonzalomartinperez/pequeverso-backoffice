@@ -14,6 +14,9 @@ const copy = es.kit.overlayLabels;
 /** Client-only demo of the interactive overlays; the page itself stays a server component. */
 export function OverlaysDemo() {
   const [dialog, setDialog] = useState<"dialog" | "sheet" | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saves, setSaves] = useState(0);
+  const [added, setAdded] = useState(0);
   const [toasts, setToasts] = useState<ToastItem[]>([
     { id: "1", tone: "ok", message: copy.toasts.ok },
     { id: "2", tone: "critical", message: copy.toasts.critical },
@@ -52,6 +55,35 @@ export function OverlaysDemo() {
         <KitButton onClick={() => setDialog("dialog")}>{copy.openDialog}</KitButton>
         <KitButton variant="secondary" onClick={() => setDialog("sheet")}>
           {copy.openSheet}
+        </KitButton>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <KitButton
+          loading={saving}
+          onClick={() => {
+            setSaves((count) => count + 1);
+            setSaving(true);
+          }}
+        >
+          {copy.saveDemo}
+        </KitButton>
+        <KitButton variant="secondary" onClick={() => setSaving(false)}>
+          {copy.saveFinish}
+        </KitButton>
+        <p className="text-sys-fg-secondary">
+          {copy.saveCount}: <output data-testid="save-count">{saves}</output>
+        </p>
+        <KitButton
+          variant="secondary"
+          onClick={() => {
+            setAdded((count) => count + 1);
+            setToasts((list) => [
+              ...list,
+              { id: `added-${added}`, tone: "info", message: copy.addedToast },
+            ]);
+          }}
+        >
+          {copy.addToast}
         </KitButton>
       </div>
       <Dialog

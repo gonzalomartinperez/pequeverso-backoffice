@@ -1,3 +1,5 @@
+"use client";
+
 import { cva, type VariantProps } from "class-variance-authority";
 import { Loader2 } from "lucide-react";
 import type { ComponentProps } from "react";
@@ -6,7 +8,7 @@ import { cn } from "#shared/lib/cn.ts";
 /**
  * Kit button (design playbook section 6). Heights follow the density tokens (`md`) and grow to
  * 44 px on coarse pointers. `loading` keeps the width (the label stays in layout, hidden) and sets
- * `aria-busy`; the control stays focusable but ignores activation while busy.
+ * `aria-busy`; the control stays focusable but ignores activation (no onClick, no submit) while busy.
  */
 export const buttonStyles = cva(
   "relative inline-flex shrink-0 items-center justify-center gap-2 rounded-control border font-semibold whitespace-nowrap select-none transition-[background-color,border-color,color] duration-150 pointer-coarse:min-h-11 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
@@ -51,7 +53,15 @@ export function KitButton({
       aria-busy={loading || undefined}
       aria-disabled={loading || undefined}
       onClick={onClick}
-      onClickCapture={loading ? (event) => event.preventDefault() : undefined}
+      onClickCapture={
+        loading
+          ? (event) => {
+              // preventDefault alone would still run onClick; busy means no activation at all.
+              event.preventDefault();
+              event.stopPropagation();
+            }
+          : undefined
+      }
       className={cn(buttonStyles({ variant, size }), className)}
       {...props}
     >

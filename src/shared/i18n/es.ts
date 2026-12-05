@@ -27,6 +27,11 @@ export const es = {
       tooltipText: "Copia el identificador",
       tooltipTrigger: "Copiar",
       dismiss: "Descartar aviso",
+      addToast: "Mostrar aviso",
+      addedToast: "Aviso agregado.",
+      saveDemo: "Guardar cambios",
+      saveCount: "Activaciones",
+      saveFinish: "Terminar",
       toasts: {
         ok: "Cambios guardados.",
         critical: "No se pudo guardar. Intenta de nuevo.",

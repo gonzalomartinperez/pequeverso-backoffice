@@ -45,6 +45,13 @@ do not persist credentials.
 
 ## Coverage and local verification
 
+The kit interaction suite (`tests/kit`, `playwright.kit.config.ts`) runs as a step of the `browser`
+job. `/__kit` exists only outside production builds, so it serves the page with `next dev` on port
+3243 (placeholder environment, no PostgreSQL, no ops data) and checks dialog and sheet focus,
+menu, tooltip, toast live region, switch, loading button, tabs, reduced motion and axe in both
+themes. Pull requests run `npm run test:kit` (chromium and webkit); push and manual runs add
+firefox. `next dev` rewrites `AGENTS.md` and `next-env.d.ts`; revert them after a local run.
+
 The browser configuration has a `setup` project (signs the owner in through the fake IdP, invites
 and admits a viewer, and stores both sessions under the gitignored `tests/browser/.auth/`) and the
 engine projects chromium, firefox, webkit, mobile-webkit (iPhone 15) and mobile-chromium (Pixel 7),

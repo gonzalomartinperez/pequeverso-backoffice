@@ -23,6 +23,7 @@
     "test:property:nightly": "FC_NUM_RUNS=1000 FC_FUZZ_RUNS=5000 node --test tests/unit/properties.test.ts tests/unit/validator-fuzz.test.ts",
     "test:browser": "playwright test",
     "test:visual": "scripts/visual.sh",
+    "test:kit": "playwright test --config playwright.kit.config.ts --project=chromium --project=webkit",
     "test:browser:pr": "playwright test --project=chromium --project=mobile-webkit",
     "security:check": "node scripts/check-public-files.ts",
     "docs:check": "node scripts/check-docs.ts",
