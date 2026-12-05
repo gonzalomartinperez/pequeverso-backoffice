@@ -47,16 +47,19 @@ horizontal bars.
 | `/panel/accesos` (no chart) first-load JS gz | 187,809 B | 186,144 B |
 
 The M3.2 lazy chunk was never part of a route's first-load list, so the route numbers move by
-about 2 to 3 KB only (the shared client chunk and a lighter page module); the saving is the
-111 KB gz chunk no longer downloaded and parsed after hydration on Resumen and Consumo. Every
-route, including those without charts, is still above the 170 KB budget because of the shell and
-framework chunks, which M5.7 does not touch (warn mode).
+about 2 to 3 KB only; the saving is the 111 KB gz chunk no longer downloaded and parsed after
+hydration on Resumen and Consumo. The `/panel/*` routes stay above the 170 KB budget (181 to
+187 KB gz) because of the shell and framework chunks, which M5.7 does not touch (warn mode);
+`/`, `/_not-found` and `/ingresar` are below it. The mobile TBT and performance acceptance
+(at most 200 ms, at least 0.90) has not been measured locally and is pending the CI Lighthouse job.
 
 ## Confirmation
 
 - `tests/unit/charts.test.ts`: geometry, ticks (property), heat steps (property) and that `package.json`
   and the lockfile contain no `recharts`.
 - `tests/browser/charts.spec.ts`: every chart has a described table twin, axe in light and dark at
-  1440 and 390, forced-colours hatch and glyph, no label overlap.
+  1440 and 390, tick and value labels on their gridlines and bar tops, no label overlap (including
+  a 45-day dataset), and the hatched gap and the series pattern and glyph under emulated forced
+  colours (Chromium emulation, not a real Windows High Contrast check).
 - `node scripts/check-bundle.ts`: Recharts chunk reported as none; route budgets in
   `quality/ratchets/bundle.json`.

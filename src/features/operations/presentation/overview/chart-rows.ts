@@ -41,6 +41,15 @@ export function withGaps(rows: readonly DailyRow[], max = MAX_DAYS): DailyRow[] 
   return out;
 }
 
+/** The readings of the last `days` calendar days ending at the latest reading (not the last rows). */
+export function lastDays(rows: readonly DailyRow[], days: number): DailyRow[] {
+  const sorted = rows.toSorted((a, b) => a.day.localeCompare(b.day));
+  const last = sorted.at(-1);
+  if (!last) return [];
+  const from = Date.parse(`${last.day}T00:00:00Z`) - (days - 1) * DAY_MS;
+  return sorted.filter((row) => Date.parse(`${row.day}T00:00:00Z`) >= from);
+}
+
 /** Outcome series: status colours, each with its own pattern and the StatusPill glyph. */
 export const RUN_SERIES: ChartSeries[] = [
   {

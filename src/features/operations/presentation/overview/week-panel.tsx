@@ -2,12 +2,13 @@ import { es } from "#shared/i18n/es.ts";
 import { KitCard } from "#shared/kit/kit-card.tsx";
 import { type DailyRow, hasTrend } from "../../domain/summary.ts";
 import { RunsChart, RunsTable } from "../daily-charts.tsx";
+import { lastDays } from "./chart-rows.ts";
 
 const DAYS = 7;
 
 /** The last seven days of runs: owned SVG column chart with its table twin. */
 export function WeekPanel({ daily }: { daily: DailyRow[] }) {
-  const rows = daily.slice(-DAYS);
+  const rows = lastDays(daily, DAYS);
   return (
     <KitCard surface="paper" className="min-w-0" data-testid="week">
       <h2 className="text-card-title">{es.resumen.week.title}</h2>

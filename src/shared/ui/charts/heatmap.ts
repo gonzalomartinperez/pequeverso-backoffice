@@ -23,3 +23,15 @@ export function heatLegend(max: number): { step: HeatStep; from: number; to: num
 export function heatMax(cells: readonly HeatCell[]): number {
   return Math.max(0, ...cells.filter((c) => c.state === "value").map((c) => c.value));
 }
+
+const decimal = new Intl.NumberFormat("es", { maximumFractionDigits: 1 });
+
+/**
+ * Text drawn inside a cell and its font size (viewBox units): the size shrinks with the digit
+ * count and values above 999 turn compact ("1,2 k"); the table twin keeps the exact number.
+ */
+export function heatLabel(value: number): { text: string; size: number } {
+  if (value > 999) return { text: `${decimal.format(Math.round(value / 100) / 10)} k`, size: 2.4 };
+  const digits = String(Math.trunc(value)).length;
+  return { text: String(Math.trunc(value)), size: digits <= 2 ? 3.6 : 3 };
+}

@@ -475,12 +475,14 @@
   container-type: inline-size;
 }
 
-.chart-xlabel[data-skip] {
+.chart-xlabel[data-skip],
+.chart-vlabel[data-skip] {
   display: none;
 }
 
 @container (max-width: 30rem) {
-  .chart-xlabel[data-minor] {
+  .chart-xlabel[data-minor],
+  .chart-vlabel[data-minor] {
     display: none;
   }
 }
@@ -513,6 +515,10 @@
 
   .chart-glyph {
     stroke: Canvas;
+  }
+
+  .chart-halo {
+    stroke: CanvasText;
   }
 
   .chart-axis,

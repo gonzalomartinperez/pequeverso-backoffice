@@ -23,7 +23,7 @@ src/
       domain/summary.ts     ops summary model and pure derivations (money, percentages, freshness)
       application/ports.ts  OpsSource port
       adapters/             HTTP client (server to server) and runtime validation
-      presentation/         dashboard (server component), Recharts daily charts (client), formatting
+      presentation/         dashboard (server component), owned SVG charts (server components), formatting
   shared/ui                 owned primitives on the design tokens
 migrations/                 committed SQL (Better Auth core + invitations/audit)
 infra/docker/app/           application Dockerfile and deny-by-default context filter

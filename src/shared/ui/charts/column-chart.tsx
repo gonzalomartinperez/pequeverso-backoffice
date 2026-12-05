@@ -5,6 +5,8 @@ import {
   buildColumns,
   type ChartRow,
   type ChartSeries,
+  GLYPH_SCALE,
+  GLYPH_SIZE,
   type Layout,
   labelStride,
   type Marker,
@@ -108,7 +110,7 @@ export function ColumnChart(props: ColumnChartProps) {
           {model.ticks.map((tick) => (
             <span
               key={tick.value}
-              className="absolute right-0 translate-y-1/2 leading-none"
+              className="chart-tick absolute right-0 translate-y-1/2 leading-none"
               style={{ bottom: `${tick.pct}%` }}
             >
               {(props.tick ?? format)(tick.value)}
@@ -168,12 +170,15 @@ export function ColumnChart(props: ColumnChartProps) {
                       rx="1.5"
                       strokeWidth="1.5"
                       fill={`url(#${id}-fill-${bar.series.key})`}
+                      data-col={col.row.key}
                       className="chart-bar stroke-sys-surface-raised"
                     />
                     {bar.glyph ? (
                       <GlyphMark
                         glyph={bar.series.glyph}
-                        x={bar.x + bar.width / 2 - 6}
+                        tone={bar.series.tone}
+                        scale={GLYPH_SCALE}
+                        x={bar.x + bar.width / 2 - GLYPH_SIZE / 2}
                         y={bar.y + 2}
                       />
                     ) : null}
@@ -199,26 +204,29 @@ export function ColumnChart(props: ColumnChartProps) {
                   <span
                     key={col.row.key}
                     {...thin(index)}
-                    className="chart-xlabel absolute -translate-x-1/2 text-caption tabular-nums text-sys-fg"
+                    aria-hidden="true"
+                    data-value-col={col.row.key}
+                    className="chart-vlabel absolute -translate-x-1/2 text-caption tabular-nums text-sys-fg"
                     style={{ left: `${col.center}%`, bottom: `calc(${col.topPct}% + 0.125rem)` }}
                   >
-                    {format(col.total)}
+                    {col.partial ? es.charts.atLeast(format(col.total)) : format(col.total)}
                   </span>
                 ),
               )
             : null}
-          <div aria-hidden="true" className="relative mt-1 h-4 text-caption text-sys-fg-muted">
-            {model.columns.map((col, index) => (
-              <span
-                key={col.row.key}
-                {...thin(index)}
-                className="chart-xlabel absolute -translate-x-1/2 whitespace-nowrap"
-                style={{ left: `${col.center}%` }}
-              >
-                {col.row.label}
-              </span>
-            ))}
-          </div>
+        </div>
+        <div />
+        <div aria-hidden="true" className="relative mt-1 h-4 text-caption text-sys-fg-muted">
+          {model.columns.map((col, index) => (
+            <span
+              key={col.row.key}
+              {...thin(index)}
+              className="chart-xlabel absolute -translate-x-1/2 whitespace-nowrap"
+              style={{ left: `${col.center}%` }}
+            >
+              {col.row.label}
+            </span>
+          ))}
         </div>
       </div>
       <ChartTable

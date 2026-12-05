@@ -39,7 +39,7 @@ export function ChartTable({
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={row.head}>
+                <tr key={row.key}>
                   <th scope="row" className={`${td} text-left font-extrabold`}>
                     {row.head}
                   </th>

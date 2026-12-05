@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import fc from "fast-check";
 import {
@@ -9,7 +9,13 @@ import {
   labelStride,
   PLOT,
 } from "../../src/shared/ui/charts/columns.ts";
-import { HEAT_STEPS, heatLegend, heatMax, heatStep } from "../../src/shared/ui/charts/heatmap.ts";
+import {
+  HEAT_STEPS,
+  heatLabel,
+  heatLegend,
+  heatMax,
+  heatStep,
+} from "../../src/shared/ui/charts/heatmap.ts";
 import { niceTicks, scale } from "../../src/shared/ui/charts/scale.ts";
 import { twinRows } from "../../src/shared/ui/charts/twin.ts";
 
@@ -26,6 +32,8 @@ describe("tick generation", () => {
     assert.deepEqual(niceTicks(0), { top: 1, ticks: [0, 0.25, 0.5, 0.75, 1] });
     assert.deepEqual(niceTicks(3, 4, true), { top: 3, ticks: [0, 1, 2, 3] });
     assert.deepEqual(niceTicks(Number.NaN, 4, true).ticks, [0, 1]);
+    assert.ok(niceTicks(1e9, 1e9).ticks.length <= 61);
+    assert.deepEqual(niceTicks(-5, 0).ticks.at(0), 0);
   });
 
   it("covers the maximum with ascending ticks from zero (property)", () => {
@@ -127,23 +135,52 @@ describe("column model", () => {
   it("thins x labels as columns grow", () => {
     assert.deepEqual(
       [4, 7, 16, 17, 45].map((n) => labelStride(n).narrow),
-      [1, 2, 4, 8, 8],
+      [1, 2, 4, 6, 10],
     );
     assert.deepEqual(
-      [7, 16, 17, 32, 45].map((n) => labelStride(n).wide),
-      [1, 1, 2, 4, 4],
+      [7, 16, 17, 24, 45].map((n) => labelStride(n).wide),
+      [1, 1, 2, 3, 3],
     );
+  });
+
+  it("treats non-finite and negative values as not available, never zero", () => {
+    const [column] = buildColumns({ series, rows: [row("d1", [Number.NaN, -3])] }).columns;
+    assert.equal(column?.missing, true);
+    assert.equal(column?.bars.length, 0);
+    const model = buildColumns({
+      series,
+      rows: [row("d1", [Number.POSITIVE_INFINITY, 5])],
+      marker: { value: Number.NaN, label: "x" },
+    });
+    assert.equal(model.marker, null);
+    assert.equal(model.columns[0]?.total, 5);
+  });
+
+  it("flags a stack with a missing series as a partial (lower-bound) total", () => {
+    const [partial, whole] = buildColumns({
+      series,
+      rows: [row("d1", [4, null]), row("d2", [4, 1])],
+    }).columns;
+    assert.equal(partial?.partial, true);
+    assert.equal(whole?.partial, false);
   });
 
   it("writes the table twin with the same values and 'No disponible' for gaps", () => {
     assert.deepEqual(
       twinRows([row("d1", [3, null])], (v) => `#${v}`, "No disponible"),
-      [{ head: "d1", cells: ["#3", "No disponible"] }],
+      [{ key: "d1", head: "d1", cells: ["#3", "No disponible"] }],
     );
   });
 });
 
 describe("heatmap model", () => {
+  it("shrinks cell text with the digits and compacts above 999", () => {
+    assert.deepEqual(heatLabel(7), { text: "7", size: 3.6 });
+    assert.deepEqual(heatLabel(412), { text: "412", size: 3 });
+    assert.deepEqual(heatLabel(1234), { text: "1,2 k", size: 2.4 });
+    assert.deepEqual(heatLabel(12_000), { text: "12 k", size: 2.4 });
+  });
+
   it("uses five steps and never maps a positive value to nothing", () => {
     assert.equal(HEAT_STEPS, 5);
     assert.deepEqual(
@@ -176,6 +213,17 @@ describe("heatmap model", () => {
       ]),
       4,
     );
+  });
+});
+
+describe("server-only charts", () => {
+  it("has no client component under src/shared/ui/charts", () => {
+    for (const name of readdirSync("src/shared/ui/charts"))
+      assert.equal(
+        /^\s*["']use client["']/m.test(readFileSync(`src/shared/ui/charts/${name}`, "utf8")),
+        false,
+        name,
+      );
   });
 });
 

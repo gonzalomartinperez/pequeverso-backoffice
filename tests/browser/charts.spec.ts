@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { axe, OWNER_STATE, prepare } from "./support.ts";
+import { axe, OWNER_STATE, prepare, variant } from "./support.ts";
 
 // M5.7 owned SVG charts: every chart has its data twin, survives axe in both themes and forced colours.
 test.use({ storageState: OWNER_STATE });
@@ -83,10 +83,22 @@ test("hatch and glyphs survive forced colours @mobile", async ({ page }) => {
   await expect(legend).toHaveCount(4);
 });
 
-for (const width of [320, 390])
-  test(`visible x labels never overlap at ${width} px @mobile`, async ({ page }) => {
+async function openVariant(page: Page, name: string, path = "/panel/consumo") {
+  await variant(name);
+  await open(page, path);
+}
+
+for (const [name, width, most] of [
+  ["full", 320, 4],
+  ["full", 390, 4],
+  ["long", 320, 5],
+  ["long", 1440, 15],
+] as const)
+  test(`visible x labels never overlap with the ${name} data at ${width} px @mobile`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width, height: 900 });
-    await open(page, "/panel/consumo");
+    await openVariant(page, name);
     const labels = page.getByTestId("chart-runs").locator(".chart-xlabel:visible");
     await expect(labels.first()).toBeVisible();
     await expect
@@ -94,7 +106,93 @@ for (const width of [320, 390])
         const boxes = await labels.evaluateAll((nodes) =>
           nodes.map((node) => node.getBoundingClientRect()).map((r) => [r.left, r.right]),
         );
-        return boxes.every((box, i) => i === 0 || (box[0] ?? 0) >= (boxes[i - 1]?.[1] ?? 0));
+        const apart = boxes.every((box, i) => i === 0 || (box[0] ?? 0) >= (boxes[i - 1]?.[1] ?? 0));
+        return apart && boxes.length <= most;
       })
       .toBe(true);
   });
+
+for (const width of [1440, 390])
+  test(`tick and value labels sit on their gridlines and bar tops at ${width} px @mobile`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, "/panel");
+    const figure = page.getByTestId("chart-runs");
+    await expect(figure.locator(".chart-bar").first()).toBeVisible();
+    await expect
+      .poll(async () => {
+        const result = await figure.evaluate((node) => {
+          const lines = [...node.querySelectorAll("svg line.chart-grid, svg line.chart-axis")];
+          const ticks = [...node.querySelectorAll(".chart-tick")];
+          const centre = (el: Element) => {
+            const r = el.getBoundingClientRect();
+            return r.top + r.height / 2;
+          };
+          const tops = (key: string | null) =>
+            [...node.querySelectorAll(`.chart-bar[data-col="${key}"]`)].map(
+              (bar) => bar.getBoundingClientRect().top,
+            );
+          return {
+            pairs: ticks.length === lines.length && ticks.length > 1,
+            tick: Math.max(
+              ...ticks.map((tick, i) => Math.abs(centre(tick) - centre(lines[i] as Element))),
+            ),
+            value: Math.max(
+              ...[...node.querySelectorAll("[data-value-col]")]
+                .filter((label) => label.getBoundingClientRect().height > 0)
+                .map((label) =>
+                  Math.abs(
+                    label.getBoundingClientRect().bottom -
+                      Math.min(...tops(label.getAttribute("data-value-col"))),
+                  ),
+                ),
+            ),
+          };
+        });
+        return result.pairs && result.tick <= 2 && result.value <= 4;
+      })
+      .toBe(true);
+  });
+
+test("a day the API did not report is a hatched gap, in the chart and in the twin @mobile", async ({
+  page,
+}) => {
+  await openVariant(page, "gaps");
+  const runs = page.getByTestId("chart-runs");
+  await expect(runs.locator(".chart-gap-edge").first()).toBeVisible();
+  await expect(runs.getByText("Sin dato", { exact: false }).first()).toBeVisible();
+  await runs.getByText("Ver como tabla", { exact: true }).click();
+  const rows = runs.getByRole("table").locator("tbody tr");
+  await expect(rows).toHaveCount(7);
+  await expect(rows.filter({ hasText: "No disponible" })).toHaveCount(1);
+  // No bar exists for the missing day: nothing is drawn as zero.
+  await expect(runs.locator(".chart-bar")).not.toHaveCount(0);
+  const cost = page.getByTestId("chart-cost");
+  await cost.getByText("Ver como tabla", { exact: true }).click();
+  await expect(
+    cost.getByRole("table").locator("tbody tr").filter({ hasText: "No disponible" }),
+  ).toHaveCount(2);
+});
+
+test("the hatched gap and its legend key survive forced colours @mobile", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await openVariant(page, "gaps");
+  const runs = page.getByTestId("chart-runs");
+  await expect(runs.locator(".chart-gap-edge").first()).toBeVisible();
+  await expect(runs.locator(".chart-key")).toHaveCount(5);
+  const gap = await runs
+    .locator("pattern .chart-gap")
+    .first()
+    .evaluate((n) => getComputedStyle(n).fill);
+  const bar = await runs
+    .locator("pattern .chart-fill")
+    .first()
+    .evaluate((n) => getComputedStyle(n).fill);
+  const edge = await runs
+    .locator(".chart-gap-edge")
+    .first()
+    .evaluate((n) => getComputedStyle(n).stroke);
+  expect(gap).toBe(edge);
+  expect(gap).not.toBe(bar);
+});

@@ -1,7 +1,14 @@
 import { es } from "#shared/i18n/es.ts";
 import * as f from "#shared/lib/format.ts";
 import { ChartTable } from "./chart-table.tsx";
-import { type HeatCell, type HeatStep, heatLegend, heatMax, heatStep } from "./heatmap.ts";
+import {
+  type HeatCell,
+  type HeatStep,
+  heatLabel,
+  heatLegend,
+  heatMax,
+  heatStep,
+} from "./heatmap.ts";
 import { GapPattern, LINE } from "./marks.tsx";
 
 const STEP_FILL: Record<HeatStep, string> = {
@@ -105,11 +112,11 @@ export function Heatmap({
                   y={box.y + box.height / 2}
                   textAnchor="middle"
                   dominantBaseline="central"
-                  fontSize="3.6"
+                  fontSize={heatLabel(cell.value).size}
                   strokeWidth="0.9"
                   className="chart-heat-text fill-sys-fg stroke-sys-surface-raised [paint-order:stroke]"
                 >
-                  {f.count(cell.value)}
+                  {heatLabel(cell.value).text}
                 </text>
               ) : null}
             </g>
@@ -138,6 +145,7 @@ export function Heatmap({
         headLabel={twin.headLabel}
         columns={[twin.valueLabel]}
         rows={cells.map((c) => ({
+          key: `${c.x}:${c.y}`,
           head: `${c.x}, ${c.y}`,
           cells: [c.state === "withheld" ? es.charts.heatWithheld : f.count(c.value)],
         }))}

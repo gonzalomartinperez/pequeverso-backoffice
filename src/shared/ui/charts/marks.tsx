@@ -9,6 +9,13 @@ const TONE: Record<Tone, string> = {
   warn: "fill-sys-warn",
   viz1: "fill-sys-viz-1",
 };
+const STROKE: Record<Tone, string> = {
+  ok: "stroke-sys-ok",
+  critical: "stroke-sys-critical",
+  unknown: "stroke-sys-unknown",
+  warn: "stroke-sys-warn",
+  viz1: "stroke-sys-viz-1",
+};
 const GLYPH_PATH: Record<Glyph, string> = {
   check: "M2 6.5 L5 9.5 L10 3",
   cross: "M2.5 2.5 L9.5 9.5 M9.5 2.5 L2.5 9.5",
@@ -24,24 +31,39 @@ export const LINE = {
 const INK = cn("chart-ink", "fill-sys-surface-raised");
 
 /** The pattern that carries a series' second channel. Forced colours keep shape, not hue. */
-export function SeriesPattern({ id, tone, pattern }: { id: string; tone: Tone; pattern: Pattern }) {
+export function SeriesPattern({
+  id,
+  tone,
+  pattern,
+  unit = 8,
+}: {
+  id: string;
+  tone: Tone;
+  pattern: Pattern;
+  /** Pattern period in viewBox units: the plot scales down on phones, so it uses a larger one. */
+  unit?: number;
+}) {
+  const bar = unit * 0.4;
+  const mid = (unit - bar) / 2;
   return (
     <pattern
       id={id}
-      width="8"
-      height="8"
+      width={unit}
+      height={unit}
       patternUnits="userSpaceOnUse"
       patternTransform={pattern === "diagonal" ? "rotate(45)" : undefined}
     >
-      <rect width="8" height="8" className={`chart-fill ${TONE[tone]}`} />
-      {pattern === "diagonal" ? <rect width="3" height="8" className={INK} /> : null}
+      <rect width={unit} height={unit} className={`chart-fill ${TONE[tone]}`} />
+      {pattern === "diagonal" ? <rect width={bar} height={unit} className={INK} /> : null}
       {pattern === "cross" ? (
         <>
-          <rect y="2.5" width="8" height="3" className={INK} />
-          <rect x="2.5" width="3" height="8" className={INK} />
+          <rect y={mid} width={unit} height={bar} className={INK} />
+          <rect x={mid} width={bar} height={unit} className={INK} />
         </>
       ) : null}
-      {pattern === "dots" ? <circle cx="4" cy="4" r="1.7" className={INK} /> : null}
+      {pattern === "dots" ? (
+        <circle cx={unit / 2} cy={unit / 2} r={unit * 0.22} className={INK} />
+      ) : null}
     </pattern>
   );
 }
@@ -61,17 +83,31 @@ export function GapPattern({ id }: { id: string }) {
   );
 }
 
-export function GlyphMark({ glyph, x, y }: { glyph: Glyph; x: number; y: number }) {
+/** The glyph sits on a wider stroke in the series colour, so pattern stripes never touch it. */
+export function GlyphMark({
+  glyph,
+  tone,
+  x,
+  y,
+  scale = 1,
+}: {
+  glyph: Glyph;
+  tone: Tone;
+  x: number;
+  y: number;
+  scale?: number;
+}) {
+  const common = {
+    d: GLYPH_PATH[glyph],
+    fill: "none",
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+  } as const;
   return (
-    <path
-      d={GLYPH_PATH[glyph]}
-      transform={`translate(${x} ${y})`}
-      fill="none"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="chart-glyph stroke-sys-surface-raised"
-    />
+    <g transform={`translate(${x} ${y}) scale(${scale})`}>
+      <path {...common} strokeWidth="4.4" className={`chart-halo ${STROKE[tone]}`} />
+      <path {...common} strokeWidth="1.8" className="chart-glyph stroke-sys-surface-raised" />
+    </g>
   );
 }
 
@@ -93,7 +129,7 @@ export function Swatch({
         <SeriesPattern id={id} tone={tone} pattern={pattern} />
       </defs>
       <rect width="12" height="12" rx="2" fill={`url(#${id})`} />
-      <GlyphMark glyph={glyph} x={0} y={0} />
+      <GlyphMark glyph={glyph} tone={tone} x={0} y={0} />
     </svg>
   );
 }

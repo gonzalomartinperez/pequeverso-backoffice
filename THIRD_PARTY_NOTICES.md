@@ -37,7 +37,7 @@ Neither family declares a Reserved Font Name. Files are byte-identical to the st
 
 Runtime and development dependencies keep their own licences (see `package-lock.json`); notably
 `lucide-react` (ISC), `class-variance-authority` (Apache-2.0), `clsx` and `tailwind-merge` (MIT),
-Next.js and React (MIT), `better-auth` (MIT), `pg` (MIT), `recharts` (MIT) and
+Next.js and React (MIT), `better-auth` (MIT), `pg` (MIT) and
 `@axe-core/playwright` (MPL-2.0, development only).
 
 The optional server-only telemetry uses `@opentelemetry/api` 1.9.1,

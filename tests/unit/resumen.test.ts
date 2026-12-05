@@ -13,6 +13,7 @@ import {
 } from "../../src/features/operations/presentation/overview/answer.ts";
 import {
   costChartRows,
+  lastDays,
   MAX_DAYS,
   runChartRows,
   withGaps,
@@ -391,6 +392,16 @@ describe("chart rows", () => {
     );
     assert.deepEqual(rows[1]?.values, [null, null, null, null]);
     assert.deepEqual(rows[2]?.values, [null, null, null, null]);
+  });
+
+  it("takes the last seven calendar days ending at the last reading, not seven rows", () => {
+    // days 01, 02, 11, 13, 14 of the month: the window is 08..14
+    const rows = [day(0), day(1), day(10), day(12), day(13)];
+    assert.deepEqual(
+      lastDays(rows, 7).map((row) => row.day),
+      ["2026-10-11", "2026-10-13", "2026-10-14"],
+    );
+    assert.deepEqual(lastDays([], 7), []);
   });
 
   it("orders the days and keeps only the latest 45", () => {

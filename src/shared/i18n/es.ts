@@ -212,6 +212,7 @@ export const es = {
   charts: {
     asTable: "Ver como tabla",
     gapLegend: "Sin dato",
+    atLeast: (value: string) => `≥ ${value}`,
     summary: (days: number, peak: string | null, missing: number) =>
       `${days} ${days === 1 ? "día" : "días"}.${peak ? ` Máximo: ${peak}.` : ""}${
         missing > 0 ? ` ${missing} sin dato (rayado, no es cero).` : ""
@@ -699,7 +700,7 @@ export const es = {
     week: {
       title: "Últimos 7 días",
       description:
-        "Ejecuciones completadas y fallidas por día UTC. Un día ausente no cuenta como cero.",
+        "Ejecuciones completadas, fallidas, canceladas e interrumpidas por día UTC. Un día ausente no cuenta como cero.",
       none: "Todavía no hay días con registros.",
     },
     outcomes: {
