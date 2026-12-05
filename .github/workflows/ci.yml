@@ -434,13 +434,20 @@ jobs:
     # The production build from the build job + real PostgreSQL + the real Better Auth callback
     # against the local fake identity provider + SYNTHETIC ops data. It does not prove Google or
     # GitHub OAuth.
-    name: Browser tests
+    # Sharded three ways (audit task 12; was 13 min in one job): Playwright --shard splits whole spec
+    # files (fullyParallel is off) and runs the `setup` project in every shard. Every shard has its own
+    # runner, PostgreSQL and stack. The kit suite runs in shard 3 and the changed-spec repeat in shard 1.
+    name: Browser tests (${{ matrix.shard }}/3)
     needs: [classify, build]
     if: contains(fromJSON(needs.classify.outputs.jobs), 'browser')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     env:
       # Pull requests run chromium + mobile-webkit (npm run test:browser:pr) and install only those
       # engines; push, merge queue and manual runs (the nightly stand-in until M7) run every project.
@@ -493,16 +500,18 @@ jobs:
         run: |
           read -ra engines <<< "$BROWSER_ENGINES"
           npx playwright install-deps "${engines[@]}"
-      - name: Backoffice suite (pull request - chromium and mobile-webkit; otherwise all engines)
+      - name: Backoffice suite, shard ${{ matrix.shard }}/3 (pull request - chromium and mobile-webkit; otherwise all engines)
         run: |
-          if [ "$PR_ENGINES" = "true" ]; then npm run test:browser:pr; else npm run test:browser; fi
+          if [ "$PR_ENGINES" = "true" ]; then npm run test:browser:pr -- "--shard=$SHARD/3"; else npm run test:browser -- "--shard=$SHARD/3"; fi
         env:
+          SHARD: ${{ matrix.shard }}
           TEST_DATABASE_URL: postgres://backoffice:ci-only@127.0.0.1:5432/backoffice_test
-      - name: Component kit interactions (next dev serves the dev-only /__kit; no database)
+      - name: Component kit interactions (shard 3; next dev serves the dev-only /__kit; no database)
+        if: matrix.shard == 3
         run: |
           if [ "$PR_ENGINES" = "true" ]; then npm run test:kit; else npx playwright test --config playwright.kit.config.ts; fi
-      - name: Repeat the changed browser specs 3 times without retries (pull requests)
-        if: github.event_name == 'pull_request'
+      - name: Repeat the changed browser specs 3 times without retries (pull requests, shard 1)
+        if: github.event_name == 'pull_request' && matrix.shard == 1
         env:
           TEST_DATABASE_URL: postgres://backoffice:ci-only@127.0.0.1:5432/backoffice_test
         run: |
@@ -521,7 +530,7 @@ jobs:
       - name: Report flaky tests (first attempt failed, retry passed)
         if: always()
         run: |
-          flaky=$(jq -s 'map(.stats.flaky // 0) | add // 0' playwright-json/results.json playwright-json/kit-results.json 2>/dev/null || echo 0)
+          flaky=$(jq -s 'map(.stats.flaky // 0) | add // 0' playwright-json/*.json 2>/dev/null || echo 0)
           if [ "$flaky" != "0" ]; then
             echo "::error title=Flaky browser tests::$flaky test(s) passed only on retry; PW_FAIL_ON_FLAKY=1 fails the job (fix the test, do not retry it away)"
           fi
@@ -529,7 +538,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-results
+          name: playwright-results-${{ matrix.shard }}
           path: playwright-json/*.json
           retention-days: 30
           if-no-files-found: warn

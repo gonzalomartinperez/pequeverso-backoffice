@@ -64,6 +64,12 @@ job on every pull request and push. The JSON reports keep every attempt and are 
 `quality/ratchets/flake.json`). Pull requests also repeat each changed `tests/browser/*.spec.ts`
 (at most six) three times with `--retries=0`. `backoffice.spec.ts` was split by area with every test
 kept (70 listed IDs before the split, the same 70 after, plus the new setup and viewer tests).
+The Browser job is sharded three ways (`--shard=N/3`, whole spec files, `setup` runs in every
+shard; the kit suite runs in shard 3, the changed-spec repeat in shard 1); it took 13 minutes in one
+job. CI wall-clock is tracked in `quality/ratchets/ci-duration.json` (p50 and p95 over the last 30
+green pull-request runs, measured on 2026-12-05 before the sharding: 6.6 and 17.2 minutes, warn
+mode); the profile budgets (p50 6, p95 12 minutes for code changes) are the targets and the p95
+target is not met yet. Lower the ratchet once 30 runs after the change exist.
 Fake-provider tests do not verify real provider credentials.
 
 Run `nvm use` and `npm ci`, then:

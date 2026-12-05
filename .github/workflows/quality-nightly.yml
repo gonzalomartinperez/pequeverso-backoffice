@@ -60,10 +60,11 @@ jobs:
               echo "::warning title=scorecard::no $2 artifact from $1 on develop; that axis stays a named gap"
             fi
           }
+          gh run list --workflow ci.yml --event pull_request --status success --limit 30 --json startedAt,updatedAt > artifacts/ci-runs.json || echo "::warning title=scorecard::could not list CI runs; ci-duration stays a named gap"
           fetch ci.yml coverage coverage
           fetch ci.yml bundle-report bundle
           fetch ci.yml lighthouse-summary lighthouse
-          fetch ci.yml playwright-results playwright
+          fetch ci.yml 'playwright-results-*' playwright
           fetch mutation-nightly.yml 'mutation-report-*' mutation
       # A missing artifact leaves the reading out and the axis partial; it is never read as zero.
       - name: Write scorecard.json (fails on a ratchet regression)
@@ -78,6 +79,7 @@ jobs:
           pick --bundle bundle bundle-report.json
           pick --lighthouse lighthouse lighthouse-summary.json
           pick --mutation mutation mutation.json
+          if [ -s artifacts/ci-runs.json ]; then args+=(--ci-runs artifacts/ci-runs.json); fi
           flake=$(find artifacts/playwright -name '*results.json' -type f 2>/dev/null | paste -sd, -)
           if [ -n "$flake" ]; then args+=(--flake "$flake"); fi
           if [ -n "${BASE_REF}" ]; then args+=(--base "origin/${BASE_REF}"); fi
