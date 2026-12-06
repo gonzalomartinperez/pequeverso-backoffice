@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import {
   type Budgets,
+  evaluate,
   extractRun,
   findMisses,
   median,
@@ -57,6 +58,25 @@ describe("lighthouse summary", () => {
     assert.match(renderMarkdown({ dashboard_mobile: summary }, misses, "13.6.0"), /\| 0\.7 \|/);
   });
 
+  it("enforces a documented replacement for an unmet budget and reports the unmet target", () => {
+    const budgets = JSON.parse(readFileSync("quality/ratchets/lighthouse.json", "utf8"))
+      .budgets as Budgets;
+    const slow = (lcp: number) => {
+      const r = report(0.95, 100);
+      r.audits["largest-contentful-paint"].numericValue = lcp;
+      return summarize([extractRun(r)]);
+    };
+    const unmet = { dashboard_mobile: { lcpMs: 2500 } };
+    const ok = evaluate("dashboard_mobile", slow(2316), budgets, unmet);
+    assert.deepEqual(ok.misses, []);
+    assert.match(ok.unmet.join(), /documented unmet target, enforced at 2500/);
+    const bad = evaluate("dashboard_mobile", slow(2600), budgets, unmet);
+    assert.match(bad.misses.join(), /LCP ms 2600 is above 2500/);
+    // Without a documented replacement the same value is a plain miss; other scenarios are unaffected.
+    assert.equal(evaluate("dashboard_mobile", slow(2316), budgets).misses.length, 1);
+    assert.equal(evaluate("signin_mobile", slow(2316), budgets, unmet).misses.length, 1);
+  });
+
   it("keeps the committed ratchet files parseable with the expected shape", () => {
     const lighthouse = JSON.parse(readFileSync("quality/ratchets/lighthouse.json", "utf8"));
     for (const name of [
@@ -70,10 +90,13 @@ describe("lighthouse summary", () => {
       assert.equal(typeof row.tbtMs, "number", name);
       assert.ok(name in lighthouse.auditReference.values, name);
     }
-    assert.match(lighthouse.baselineSource, /^CI run /);
+    assert.match(lighthouse.baselineSource, /^CI runs? /);
+    assert.equal(lighthouse.mode, "enforce");
+    assert.equal(lighthouse.warnSince, undefined);
     assert.equal(typeof lighthouse.budgets.tbtMs, "number");
     const bundle = JSON.parse(readFileSync("quality/ratchets/bundle.json", "utf8"));
     assert.equal(typeof bundle.baseline.rechartsGzBytes, "number");
     assert.equal(typeof bundle.baseline.routes["/panel"], "number");
+    assert.equal(bundle.mode, "enforce");
   });
 });
