@@ -466,3 +466,68 @@ test("a mutation report is read as higher-is-better; an absent baselined file is
   assert.throws(() => withMutation({}), /no files object/);
   assert.throws(() => withMutation({ files: {} }), /no countable mutants/);
 });
+
+const lhResults = (median: Record<string, number>) => ({
+  complete: true,
+  results: { dashboard_mobile: { median } },
+});
+const lhFile = (extra: Record<string, unknown> = {}) => ({
+  mode: "enforce",
+  budgets: { performance: 0.9, tbtMs: 200, lcpMs: 2000 },
+  baseline: { dashboard_mobile: { performance: 1, tbtMs: 38, lcpMs: 1800 } },
+  ...extra,
+});
+const lhCard = (file: Record<string, unknown>, median: Record<string, number>) =>
+  buildScorecard(
+    { ratchets: { ...ratchets, lighthouse: file }, local, lighthouse: lhResults(median) },
+    meta,
+  );
+const d6 = (c: ReturnType<typeof buildScorecard>) =>
+  (
+    c.axes as Record<
+      string,
+      { status: string; metrics: { id: string; status: string; reason?: string }[] }
+    >
+  ).D6;
+
+test("Lighthouse is gated on the budget, so run-to-run noise against the baseline is not a failure", () => {
+  const noisy = lhCard(lhFile(), { performance: 0.95, tbtMs: 60, lcpMs: 1900 });
+  assert.equal(noisy.summary.regressions, 0);
+  assert.equal(d6(noisy)?.metrics.find((m) => m.id.endsWith("tbtMs"))?.status, "pass");
+  const over = lhCard(lhFile(), { performance: 0.95, tbtMs: 60, lcpMs: 2100 });
+  assert.equal(over.summary.regressions, 1);
+});
+
+test("a declared owner-gated exemption is a loud named gap, an undeclared miss still fails", () => {
+  const file = lhFile({ unmetBudgets: { dashboard_mobile: { lcpMs: 2500 } } });
+  const declared = lhCard(file, { performance: 0.95, tbtMs: 60, lcpMs: 2316 });
+  assert.equal(declared.summary.regressions, 0);
+  const gap = d6(declared)?.metrics.find(
+    (m) => m.id === "lighthouse.dashboard_mobile.lcpMs.target",
+  );
+  assert.equal(gap?.status, "gap");
+  assert.match(gap?.reason ?? "", /UNMET rubric target.*2316.*2000.*2500/);
+  assert.equal(d6(declared)?.status, "partial");
+  // Beyond the declared replacement is a regression; within the budget there is no gap at all.
+  assert.equal(lhCard(file, { performance: 0.95, tbtMs: 60, lcpMs: 2600 }).summary.regressions, 1);
+  const fine = lhCard(file, { performance: 0.95, tbtMs: 60, lcpMs: 1900 });
+  assert.equal(
+    d6(fine)?.metrics.some((m) => m.id.endsWith(".target")),
+    false,
+  );
+  // A bundle route over the budget but declared in budgetUnmet reads as a gap, not a pass or fail.
+  const bundle = {
+    mode: "enforce",
+    budgets: { routeFirstLoadGzBytes: 100 },
+    budgetUnmet: { routes: ["/panel"] },
+    baseline: { routes: { "/panel": 150 }, fontsBytes: 10, rechartsGzBytes: 50 },
+  };
+  const b = buildScorecard(
+    { ratchets: { ...ratchets, bundle }, local, bundle: bundleArtifact(150) },
+    meta,
+  );
+  assert.equal(b.summary.regressions, 0);
+  assert.ok(
+    d6(b)?.metrics.some((m) => m.id === "bundle.route./panel.target" && m.status === "gap"),
+  );
+});

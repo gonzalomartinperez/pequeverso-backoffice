@@ -193,7 +193,40 @@ function bundleReadings(artifact: Json, ratchet: Json | undefined): Reading[] {
   return out;
 }
 
-function lighthouseReadings(artifact: Json, ratchet: Json | undefined): Reading[] {
+/** Routes declared in budgetUnmet that really are over the budget: loud named gaps, not passes. */
+function bundleExemptionGaps(artifact: Json, ratchet: Json | undefined): Gap[] {
+  const listed = isObject(ratchet?.budgetUnmet) ? ratchet.budgetUnmet.routes : undefined;
+  const budget = num(isObject(ratchet?.budgets) ? ratchet.budgets.routeFirstLoadGzBytes : null);
+  if (!Array.isArray(listed) || budget === null || !Array.isArray(artifact.routes)) return [];
+  const sizes = new Map<string, unknown>(
+    (artifact.routes as Json[]).map((r) => [String(r.route), r.gzBytes]),
+  );
+  return listed.flatMap((route) => {
+    const size = num(sizes.get(String(route)));
+    return size !== null && size > budget
+      ? [
+          g(
+            "D6",
+            `bundle.route.${String(route)}.target`,
+            `UNMET rubric target (owner-gated exemption): ${size} B gz against the ${budget} B budget, gated at its baseline`,
+            "M5.7",
+          ),
+        ]
+      : [];
+  });
+}
+
+/**
+ * Lighthouse medians are gated against the budget of lighthouse.json (the same limit the CI job
+ * enforces), not against the recorded baseline: medians move a few percent between identical runs,
+ * and the baseline is kept for the loosening guard. A budget the scenario is declared to miss
+ * (`unmetBudgets`, owner-gated) is gated at its declared replacement and ALSO reported as a named
+ * gap carrying the measured value and the unmet rubric target, so the exemption stays visible.
+ */
+function lighthouseReadings(
+  artifact: Json,
+  ratchet: Json | undefined,
+): { readings: Reading[]; gaps: Gap[] } {
   const scenarios = ratchet?.baseline;
   if (!isObject(scenarios) || Object.keys(scenarios).length === 0)
     throw new Error(
@@ -201,24 +234,37 @@ function lighthouseReadings(artifact: Json, ratchet: Json | undefined): Reading[
     );
   if (artifact.complete !== true || !isObject(artifact.results))
     throw new Error("lighthouse artifact is incomplete or has no results");
+  const budgets = isObject(ratchet?.budgets) ? ratchet.budgets : {};
+  const unmet = isObject(ratchet?.unmetBudgets) ? ratchet.unmetBudgets : {};
   const out: Reading[] = [];
+  const gaps: Gap[] = [];
   for (const [name, baseline] of Object.entries(scenarios)) {
     const entry = (artifact.results as Json)[name];
     const median = isObject(entry) && isObject(entry.median) ? entry.median : null;
     if (!median || !isObject(baseline)) throw new Error(`lighthouse artifact lacks ${name}`);
-    for (const [key, max] of Object.entries(baseline))
-      out.push(
-        reading(
-          "D6",
-          `lighthouse.${name}.${key}`,
-          median[key],
-          need(max, `${name}.${key}`),
-          lighthouseBetter(key),
-          ratchet,
-        ),
-      );
+    const exempt = isObject(unmet[name]) ? (unmet[name] as Json) : {};
+    for (const [key, recorded] of Object.entries(baseline)) {
+      const better = lighthouseBetter(key);
+      const budget = num(budgets[key]);
+      const replacement = num(exempt[key]);
+      const limitValue = replacement ?? budget ?? need(recorded, `${name}.${key}`);
+      const value = need(median[key], `lighthouse.${name}.${key}`);
+      out.push(reading("D6", `lighthouse.${name}.${key}`, value, limitValue, better, ratchet));
+      if (replacement !== undefined && budget !== null) {
+        const missed = better === "lower" ? value > budget : value < budget;
+        if (missed)
+          gaps.push(
+            g(
+              "D6",
+              `lighthouse.${name}.${key}.target`,
+              `UNMET rubric target (owner-gated exemption): measured ${value} against the ${budget} budget, gated at ${replacement}`,
+              "M5.7",
+            ),
+          );
+      }
+    }
   }
-  return out;
+  return { readings: out, gaps };
 }
 
 function mutationReadings(
@@ -287,10 +333,15 @@ export function readings(input: Inputs): { readings: Reading[]; gaps: Gap[] } {
       );
   } else gaps.push(pending("D3", "coverage", "M2.1"));
 
-  if (input.bundle) out.push(...bundleReadings(input.bundle, ratchets.bundle));
-  else gaps.push(pending("D6", "bundle", "M2.8"));
-  if (input.lighthouse) out.push(...lighthouseReadings(input.lighthouse, ratchets.lighthouse));
-  else gaps.push(pending("D6", "lighthouse", "M2.8"));
+  if (input.bundle) {
+    out.push(...bundleReadings(input.bundle, ratchets.bundle));
+    gaps.push(...bundleExemptionGaps(input.bundle, ratchets.bundle));
+  } else gaps.push(pending("D6", "bundle", "M2.8"));
+  if (input.lighthouse) {
+    const l = lighthouseReadings(input.lighthouse, ratchets.lighthouse);
+    out.push(...l.readings);
+    gaps.push(...l.gaps);
+  } else gaps.push(pending("D6", "lighthouse", "M2.8"));
   if (input.mutation) {
     const m = mutationReadings(input.mutation, ratchets.mutation);
     out.push(...m.readings);
