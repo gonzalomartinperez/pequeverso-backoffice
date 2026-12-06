@@ -97,14 +97,13 @@ merge-queue runs only the floors and the ratchet run (no base needed); on pull r
 dependency-free scripts then gate the result ([decision](decisions/0009-coverage-c8-merged.md)):
 
 - `scripts/check-coverage.ts`: branch floor 80% whole repo; branch coverage of
-  `src/features/auth/**` and `src/server/auth.ts` has the plan target 90% (reported) and an interim
-  80% floor until the measured gap closes; 80% line coverage of the IAM store file; and the raise-only ratchet
+  `src/features/auth/**` and `src/server/auth.ts` has a 90% floor (the plan target, met since M5); 80% line coverage of the IAM store file; and the raise-only ratchet
   `quality/ratchets/coverage.json` (measured values rounded down; a PR may raise it, never lower
   it: the script compares it with the base revision). Every ratchet key must be a finite number in
   [0, 100]; a missing key, a non-number, an empty file set or an unresolvable base ref fails closed.
   The base is the merge commit's first parent (CI checks out the PR merge ref), else the merge base.
-- `scripts/diff-coverage.ts`: changed executable lines under `src/**` need 90% coverage on auth
-  paths and 80% elsewhere (lcov plus `git diff -U0`). A changed `src/**/*.ts` file missing from lcov
+- `scripts/diff-coverage.ts`: changed executable lines under `src/**` need 90% coverage everywhere,
+  and the branches on changed auth lines (BRDA records) need 90% too (lcov plus `git diff -U0`). A BRDA record is attributed to the line where its branch starts, so a changed line that only continues a multi-line condition is not counted; a changed auth `.ts` file with no BRDA records at all fails the gate instead of passing on 0/0. A changed `src/**/*.ts` file missing from lcov
   fails unless it is type-only; changed `.tsx` lines are unmeasured and their count is printed.
 
 Both gates read only standard lcov and the istanbul `coverage-summary.json` (no c8-specific
