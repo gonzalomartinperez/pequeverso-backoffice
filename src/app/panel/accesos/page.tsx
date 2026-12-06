@@ -36,7 +36,7 @@ export default async function AccessPage() {
     <div className="flex flex-col gap-5">
       <header className="flex flex-col gap-1">
         <h1 className="text-heading">{es.access.title}</h1>
-        <p className="text-small text-muted">{es.access.description}</p>
+        <p className="text-small text-sys-fg-muted">{es.access.description}</p>
       </header>
       <AccessCard id="members" title={es.access.members} hint={es.access.membersHint}>
         <ul aria-label={es.access.memberList} className="@container divide-y divide-sys-line">

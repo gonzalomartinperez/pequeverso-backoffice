@@ -4,7 +4,7 @@ import { es } from "#shared/i18n/es.ts";
 import { profile, type Selection } from "../domain/report.ts";
 
 const inputClass =
-  "min-h-11 rounded-md border border-line bg-surface px-3 text-body text-ink focus-visible:outline-2 focus-visible:outline-ring";
+  "min-h-11 rounded-card border border-sys-line bg-sys-canvas px-3 text-body text-sys-fg focus-visible:outline-2 focus-visible:outline-sys-ring";
 export function AnalyticsFilters({ selection }: { selection: Selection }) {
   const [route, setRoute] = useState(selection.route);
   const [section, setSection] = useState(selection.section_id);
@@ -75,7 +75,7 @@ export function AnalyticsFilters({ selection }: { selection: Selection }) {
       <input type="hidden" name="locale" value="es" />
       <button
         type="submit"
-        className="min-h-11 rounded-pill bg-action px-5 font-bold text-on-action focus-visible:outline-2 focus-visible:outline-ring"
+        className="min-h-11 rounded-pill bg-sys-accent px-5 font-bold text-sys-fg-on-accent focus-visible:outline-2 focus-visible:outline-sys-ring"
       >
         {es.analytics.filters.submit}
       </button>

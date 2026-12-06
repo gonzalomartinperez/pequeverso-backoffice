@@ -41,21 +41,24 @@ export function AnalyticsReport({
   return (
     <div className="grid min-w-0 gap-6">
       <header>
-        <h1 className="text-heading text-ink">
+        <h1 className="text-heading text-sys-fg">
           {es.analytics.title}
           {titleSuffix(report)}
         </h1>
-        <p className="mt-2 text-body text-copy">
+        <p className="mt-2 text-body text-sys-fg-secondary">
           {dataLead(report)}
           {es.analytics.reportScope}
         </p>
       </header>
       <Section id="analytics-filters" title={es.analytics.filtersTitle}>
         <AnalyticsFilters key={Object.values(selection).join("|")} selection={selection} />
-        <p className="mt-3 text-small text-muted">{es.analytics.filtersDescription}</p>
+        <p className="mt-3 text-small text-sys-fg-muted">{es.analytics.filtersDescription}</p>
       </Section>
       {!report ? (
-        <p role="status" className="rounded-md border border-line bg-surface-raised p-5 text-copy">
+        <p
+          role="status"
+          className="rounded-card border border-sys-line bg-sys-surface-raised p-5 text-sys-fg-secondary"
+        >
           {reading.status === "available" ? "" : messages[reading.status]}
         </p>
       ) : (
@@ -88,7 +91,7 @@ function ReportBody({ report }: { report: Report }) {
             },
           ]}
         />
-        <p className="mt-4 text-small text-muted">
+        <p className="mt-4 text-small text-sys-fg-muted">
           {es.analytics.observedEvents(
             report.first_observed_at ?? es.analytics.noRecords,
             report.last_observed_at ?? es.analytics.noRecords,
@@ -193,7 +196,7 @@ function ReportBody({ report }: { report: Report }) {
             }}
           />
         )}
-        <p className="mt-4 text-small text-copy">
+        <p className="mt-4 text-small text-sys-fg-secondary">
           {es.analytics.gridCounts(
             number(report.grid.visible_clicks),
             number(report.grid.withheld_clicks),

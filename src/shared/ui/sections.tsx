@@ -19,7 +19,7 @@ export function Section({
     <section
       aria-labelledby={`${id}-title`}
       className={cn(
-        "min-w-0 rounded-lg border border-line bg-surface-raised p-5 shadow-sm sm:p-6",
+        "min-w-0 rounded-card border border-sys-line bg-sys-surface-raised p-5 shadow-sys-1 sm:p-6",
         className,
       )}
     >
@@ -27,7 +27,7 @@ export function Section({
       <h2 id={`${id}-title`} tabIndex={-1} className="text-title focus-visible:outline-none">
         {title}
       </h2>
-      {description ? <p className="mt-1 text-small text-muted">{description}</p> : null}
+      {description ? <p className="mt-1 text-small text-sys-fg-muted">{description}</p> : null}
       <div className="mt-4">{children}</div>
     </section>
   );
@@ -39,11 +39,11 @@ export function Facts({ items }: { items: { term: string; value: ReactNode; hint
     <dl className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-3 [overflow-wrap:anywhere] sm:grid-cols-2">
       {items.map((item) => (
         <div key={item.term} className="min-w-0">
-          <dt className="text-tiny font-extrabold uppercase tracking-[0.06em] text-muted">
+          <dt className="text-tiny font-extrabold uppercase tracking-[0.06em] text-sys-fg-muted">
             {item.term}
           </dt>
-          <dd className="mt-0.5 text-body text-ink [overflow-wrap:anywhere]">{item.value}</dd>
-          {item.hint ? <dd className="text-tiny text-muted">{item.hint}</dd> : null}
+          <dd className="mt-0.5 text-body text-sys-fg [overflow-wrap:anywhere]">{item.value}</dd>
+          {item.hint ? <dd className="text-tiny text-sys-fg-muted">{item.hint}</dd> : null}
         </div>
       ))}
     </dl>
@@ -62,7 +62,7 @@ export function TableRegion({ label, children }: { label: string; children: Reac
       aria-label={label}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: a horizontally scrollable region must be keyboard-scrollable (WCAG 2.1.1, axe scrollable-region-focusable)
       tabIndex={0}
-      className="scroll-cue relative overflow-x-auto rounded-md border border-line"
+      className="scroll-cue relative overflow-x-auto rounded-card border border-sys-line"
     >
       {children}
     </section>
@@ -70,5 +70,5 @@ export function TableRegion({ label, children }: { label: string; children: Reac
 }
 
 export const th =
-  "bg-surface-sunken px-3 py-2 text-left text-tiny font-extrabold uppercase tracking-[0.06em] text-copy";
-export const td = "border-t border-line px-3 py-2 text-small text-ink tabular-nums";
+  "bg-sys-surface-inset px-3 py-2 text-left text-tiny font-extrabold uppercase tracking-[0.06em] text-sys-fg-secondary";
+export const td = "border-t border-sys-line px-3 py-2 text-small text-sys-fg tabular-nums";

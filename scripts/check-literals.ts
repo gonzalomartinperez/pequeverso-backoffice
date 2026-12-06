@@ -1,6 +1,6 @@
 // No colour, spacing or font literals in application code: values come from the tokens
 // (src/shared/tokens). Flags colour literals (hex, oklch, rgb, hsl) and Tailwind arbitrary pixel or
-// rem values in src/**/*.{ts,tsx}. The allow-list is shrink-only and every entry carries a reason.
+// rem values in src/**/*.{ts,tsx,css} (the generated token files are the only place they live). The allow-list is shrink-only and every entry carries a reason.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -18,11 +18,6 @@ export const ALLOWED: { file: string; literal: string; reason: string }[] = [
     file: "src/app/layout.tsx",
     literal: "#fffaf2",
     reason: "Next.js viewport themeColor needs a literal; equals the light canvas token",
-  },
-  {
-    file: "src/shared/ui/button.tsx",
-    literal: "-[18px]",
-    reason: "icon glyph size inside the round icon button; becomes a kit size in M5.1b",
   },
   {
     file: "src/shared/ui/sections.tsx",
@@ -47,7 +42,7 @@ export function findLiterals(file: string, source: string): string[] {
 function main(): number {
   const files = execFileSync("git", ["ls-files", "src"], { cwd: root, encoding: "utf8" })
     .split("\n")
-    .filter((f) => /\.(ts|tsx)$/.test(f) && !f.startsWith("src/shared/tokens/"));
+    .filter((f) => /\.(ts|tsx|css)$/.test(f) && !f.startsWith("src/shared/tokens/"));
   const hits = files.flatMap((f) => findLiterals(f, readFileSync(path.join(root, f), "utf8")));
   for (const hit of hits) console.error(hit);
   console.log(hits.length === 0 ? "no literals" : `${hits.length} literal(s)`);
