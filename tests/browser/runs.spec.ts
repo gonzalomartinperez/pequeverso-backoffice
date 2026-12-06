@@ -262,6 +262,8 @@ for (const scheme of ["light", "dark"] as const)
     }
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(LIST);
+    // The table registers its key handler on hydration: Enter before that opens nothing.
+    await ready(page);
     await rows(page).first().focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog")).toBeVisible();
