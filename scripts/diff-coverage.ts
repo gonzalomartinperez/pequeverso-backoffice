@@ -114,7 +114,7 @@ export function evaluateDiff(
   lcov: Map<string, Map<number, number>>,
   changed: Map<string, Set<number>>,
   typeOnly: (file: string) => boolean = () => false,
-  branches: Map<string, Map<number, BranchCount>> = new Map(),
+  branches?: Map<string, Map<number, BranchCount>>,
 ): { results: DiffResult[]; errors: string[]; unmeasuredTsxLines: number } {
   const tally = {
     auth: { covered: 0, total: 0 },
@@ -139,7 +139,13 @@ export function evaluateDiff(
     }
     const auth = isAuthPath(file);
     const group = auth ? tally.auth : tally.rest;
-    const branchLines = branches.get(file);
+    const branchLines = branches?.get(file);
+    // Fail closed: branch data was supplied but this changed auth file has none, so a 0/0 branch
+    // tally would pass vacuously (a report without BRDA records, or a stale or mismatched file).
+    if (branches && auth && (!branchLines || branchLines.size === 0))
+      errors.push(
+        `${file} changed but has no branch (BRDA) records in lcov (authBranch unmeasured)`,
+      );
     for (const n of lines) {
       const hits = executable.get(n);
       if (hits !== undefined) {

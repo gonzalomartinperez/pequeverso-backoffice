@@ -103,7 +103,7 @@ dependency-free scripts then gate the result ([decision](decisions/0009-coverage
   [0, 100]; a missing key, a non-number, an empty file set or an unresolvable base ref fails closed.
   The base is the merge commit's first parent (CI checks out the PR merge ref), else the merge base.
 - `scripts/diff-coverage.ts`: changed executable lines under `src/**` need 90% coverage everywhere,
-  and the branches on changed auth lines (BRDA records) need 90% too (lcov plus `git diff -U0`). A changed `src/**/*.ts` file missing from lcov
+  and the branches on changed auth lines (BRDA records) need 90% too (lcov plus `git diff -U0`). A BRDA record is attributed to the line where its branch starts, so a changed line that only continues a multi-line condition is not counted; a changed auth `.ts` file with no BRDA records at all fails the gate instead of passing on 0/0. A changed `src/**/*.ts` file missing from lcov
   fails unless it is type-only; changed `.tsx` lines are unmeasured and their count is printed.
 
 Both gates read only standard lcov and the istanbul `coverage-summary.json` (no c8-specific

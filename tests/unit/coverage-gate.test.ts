@@ -437,6 +437,40 @@ describe("diff coverage (synthetic fixtures)", () => {
     assert.deepEqual(ok.errors, []);
   });
 
+  it("fails closed when a changed auth file has no branch records, and at the exact 89/90 branch boundary", () => {
+    const report = (taken: number) =>
+      [
+        "SF:src/server/auth.ts",
+        "DA:1,1",
+        ...Array.from({ length: 100 }, (_, i) => `BRDA:1,0,${i},${i < taken ? 1 : 0}`),
+        "end_of_record",
+      ].join("\n");
+    const changed = new Map([["src/server/auth.ts", new Set([1])]]);
+    const run = (taken: number) => {
+      const text = report(taken);
+      return evaluateDiff(parseLcov(text), changed, () => false, parseLcovBranches(text));
+    };
+    assert.match(run(89).errors.join("\n"), /authBranch 89\.0%.*below 90%/);
+    assert.deepEqual(run(90).errors, []);
+    // Branch data supplied, but none for the changed auth file: error, never a vacuous pass.
+    const noBranches = "SF:src/server/auth.ts\nDA:1,1\nend_of_record";
+    const missing = evaluateDiff(
+      parseLcov(noBranches),
+      changed,
+      () => false,
+      parseLcovBranches(noBranches),
+    );
+    assert.match(missing.errors.join("\n"), /no branch \(BRDA\) records/);
+    // Non-auth files are not subject to the branch rule.
+    const rest = evaluateDiff(
+      parseLcov("SF:src/shared/lib/a.ts\nDA:1,1\nend_of_record"),
+      new Map([["src/shared/lib/a.ts", new Set([1])]]),
+      () => false,
+      new Map(),
+    );
+    assert.deepEqual(rest.errors, []);
+  });
+
   it("accepts absolute SF paths from other lcov producers", () => {
     const abs = parseLcov("SF:/repo/src/a.ts\nDA:1,1\nend_of_record", "/repo/");
     assert.equal(abs.has("src/a.ts"), true);
