@@ -2,16 +2,13 @@ import { AccessCard } from "#features/auth/presentation/access/access-card.tsx";
 import { PreferenceControls } from "#features/auth/presentation/account/preference-controls.tsx";
 import { SignOutEverywhere } from "#features/auth/presentation/account/sign-out-everywhere.tsx";
 import { LinkProviderButton } from "#features/auth/presentation/account-controls.tsx";
-import { accessDeps, currentUserName, enabledProviders, requireActor } from "#server/auth.ts";
+import { accessDeps, enabledProviders, requireActor } from "#server/auth.ts";
 import { es } from "#shared/i18n/es.ts";
 import { revokeOtherSessionsAction } from "../accesos/actions.ts";
 
 export default async function AccountPage() {
   const actor = await requireActor("read_operations");
-  const [member, name] = await Promise.all([
-    accessDeps().store.memberByEmail(actor.email),
-    currentUserName(),
-  ]);
+  const member = await accessDeps().store.memberByEmail(actor.email);
   const linked = new Set(member?.providers ?? []);
   // Explicit linking is offered to owners only (Better Auth's /link-social is also refused
   // server-side for anyone else).
@@ -19,7 +16,7 @@ export default async function AccountPage() {
     actor.role === "owner" ? enabledProviders().filter((provider) => !linked.has(provider.id)) : [];
   const profile = es.account.profile;
   const facts = [
-    [profile.name, name ?? profile.none],
+    [profile.name, actor.name ?? profile.none],
     [profile.email, actor.email],
     [profile.role, actor.role === "owner" ? es.common.owner : es.common.viewer],
     [profile.providers, [...linked].join(", ") || es.account.noIdentities],

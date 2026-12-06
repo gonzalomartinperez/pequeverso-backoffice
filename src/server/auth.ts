@@ -2,7 +2,6 @@ import "server-only";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Pool } from "pg";
-import { cache } from "react";
 import {
   type Auth,
   createAuth,
@@ -17,7 +16,6 @@ import { PostgresAccessStore } from "../features/auth/adapters/postgres-access-s
 import { type AccessDeps, type Actor, resolveActor } from "../features/auth/application/access.ts";
 import type { AccountDeps } from "../features/auth/application/account.ts";
 import { type Action, can } from "../features/auth/domain/access.ts";
-import { cleanDisplayName } from "../features/auth/domain/profile.ts";
 import { config } from "./env.ts";
 import { log } from "./log.ts";
 import { currentRequestId } from "./request-context.ts";
@@ -92,34 +90,25 @@ export async function currentSessionId(): Promise<string> {
   return session?.session.id ?? "";
 }
 
-/**
- * One session read per request for the guard and the profile: `cache` shares the result inside a
- * render, so a page that needs the actor and the name does not look the session up twice.
- */
-const readSession = cache(async () => {
-  // Read the request first: during `next build` this marks the route dynamic before any
-  // database connection is attempted.
-  const requestHeaders = await headers();
-  return auth().api.getSession({ headers: requestHeaders, query: { disableCookieCache: true } });
-});
-
-/** The display name Better Auth holds for the signed-in person, cleaned for display, or null. */
-export async function currentUserName(): Promise<string | null> {
-  return cleanDisplayName((await readSession())?.user.name);
-}
-
 function databasePool(): Pool {
   return compose().pool;
 }
 
 /** The signed-in operator with a role read from the database on this request, or null. */
 export async function currentActor(): Promise<Actor | null> {
-  const session = await readSession();
+  // Read the request first: during `next build` this marks the route dynamic before any
+  // database connection is attempted.
+  const requestHeaders = await headers();
+  const session = await auth().api.getSession({
+    headers: requestHeaders,
+    query: { disableCookieCache: true },
+  });
   if (!session) return null;
   return resolveActor(accessDeps(), {
     userId: session.user.id,
     email: session.user.email,
     emailVerified: session.user.emailVerified === true,
+    name: session.user.name,
   });
 }
 

@@ -26,6 +26,10 @@ async function open(page: Page) {
 const radio = (page: Page, group: string, name: string) =>
   page.getByRole("group", { name: group }).getByRole("radio", { name });
 
+// The radio is visually hidden inside its pill: a person clicks the pill (the label), as here.
+const pick = (page: Page, group: string, name: string) =>
+  page.getByRole("group", { name: group }).locator("label").filter({ hasText: name }).click();
+
 for (const scheme of ["light", "dark"] as const)
   for (const width of [1440, 390] as const)
     test(`cuenta and its confirm dialog have no axe violations, ${scheme} ${width}`, async ({
@@ -61,14 +65,14 @@ test("preferences apply at once, persist in cookies and agree with the user menu
   await open(page);
   const dark = radio(page, "Tema", "Oscuro");
   await expect(dark).toBeEnabled();
-  await dark.check({ force: true });
+  await pick(page, "Tema", "Oscuro");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect
     .poll(async () => (await page.context().cookies()).find((c) => c.name === "pv_theme")?.value)
     .toBe("dark");
-  await radio(page, "Densidad", "Compacta").check({ force: true });
+  await pick(page, "Densidad", "Compacta");
   await expect(page.locator("html")).toHaveAttribute("data-density", "compact");
-  await radio(page, "Atajos de una tecla", "Desactivados").check({ force: true });
+  await pick(page, "Atajos de una tecla", "Desactivados");
   await expect
     .poll(async () => (await page.context().cookies()).find((c) => c.name === "pv_keys")?.value)
     .toBe("off");
@@ -88,7 +92,7 @@ test("a failed save rolls the choice back", async ({ page }) => {
   await open(page);
   await expect(radio(page, "Tema", "Claro")).toBeEnabled();
   await page.route("**/panel/preferences", (route) => route.fulfill({ status: 500 }));
-  await radio(page, "Tema", "Oscuro").check({ force: true });
+  await pick(page, "Tema", "Oscuro");
   await expect(page.getByText("No se pudo guardar la preferencia.")).toBeVisible();
   await expect(radio(page, "Tema", "Oscuro")).not.toBeChecked();
 });
