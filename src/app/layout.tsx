@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { preload } from "react-dom";
 import { currentPreferences } from "#server/preferences.ts";
 import { es } from "#shared/i18n/es.ts";
-import { THEME_COLOR } from "#shared/tokens/theme-color.ts";
+import { THEME_COLOR_META } from "#shared/tokens/theme-color.ts";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -18,10 +18,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   // The canvas of each scheme, generated from the tokens (a browser needs a literal here).
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: THEME_COLOR.light },
-    { media: "(prefers-color-scheme: dark)", color: THEME_COLOR.dark },
-  ],
+  themeColor: THEME_COLOR_META,
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {

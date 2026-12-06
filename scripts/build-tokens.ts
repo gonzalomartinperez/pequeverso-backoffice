@@ -163,6 +163,12 @@ export function buildThemeColorTs({ atelier }: Packs): string {
  * Do not edit by hand: run \`npm run tokens:build\`. \`npm run tokens:check\` fails on drift. */
 
 export const THEME_COLOR = { light: "${canvas(sys.light)}", dark: "${canvas(sys.dark)}" } as const;
+
+/** The viewport \`themeColor\` entries, one per colour scheme. */
+export const THEME_COLOR_META = [
+  { media: "(prefers-color-scheme: light)", color: THEME_COLOR.light },
+  { media: "(prefers-color-scheme: dark)", color: THEME_COLOR.dark },
+];
 `;
 }
 
