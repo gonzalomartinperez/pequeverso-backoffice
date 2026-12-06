@@ -1,12 +1,13 @@
-// Diff coverage: changed executable lines must be covered (90% on auth paths, 80% elsewhere).
-// Reads the merged lcov and `git diff -U0 <base>...HEAD`. Node built-ins only.
+// Diff coverage: changed executable lines must be covered (90% everywhere), and the branches on
+// changed auth lines must be covered at 90% too. Reads the merged lcov (DA and BRDA records) and
+// `git diff -U0 <base>...HEAD`. Node built-ins only. The audit raised the non-auth floor from 80.
 // Usage: node scripts/diff-coverage.ts [coverage/lcov.info] [--base origin/develop]
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { isAuthPath, parseCli, resolveBase } from "./check-coverage.ts";
 
-export const DIFF_FLOORS = { auth: 90, rest: 80 } as const;
+export const DIFF_FLOORS = { auth: 90, authBranch: 90, rest: 90 } as const;
 
 /** file -> (line -> hits) for every executable line (DA record). */
 export function parseLcov(text: string, root = ""): Map<string, Map<number, number>> {
@@ -21,6 +22,28 @@ export function parseLcov(text: string, root = ""): Map<string, Map<number, numb
     } else if (line.startsWith("DA:") && current) {
       const [n, hits] = line.slice(3).split(",");
       current.set(Number(n), Number(hits));
+    }
+  }
+  return files;
+}
+
+export type BranchCount = { covered: number; total: number };
+
+/** file -> (line -> branch counts) from the BRDA records (`line,block,branch,taken|-`). */
+export function parseLcovBranches(text: string, root = ""): Map<string, Map<number, BranchCount>> {
+  const files = new Map<string, Map<number, BranchCount>>();
+  let current: Map<number, BranchCount> | undefined;
+  for (const line of text.split("\n")) {
+    if (line.startsWith("SF:")) {
+      current = new Map();
+      const file = line.slice(3).trim();
+      files.set(root && file.startsWith(root) ? file.slice(root.length) : file, current);
+    } else if (line.startsWith("BRDA:") && current) {
+      const [n, , , taken] = line.slice(5).split(",");
+      const entry = current.get(Number(n)) ?? { covered: 0, total: 0 };
+      entry.total++;
+      if (taken !== undefined && taken !== "-" && Number(taken) > 0) entry.covered++;
+      current.set(Number(n), entry);
     }
   }
   return files;
@@ -81,7 +104,7 @@ export function isTypeOnlySource(source: string): boolean {
 }
 
 export type DiffResult = {
-  group: "auth" | "rest";
+  group: "auth" | "authBranch" | "rest";
   covered: number;
   total: number;
   percent: number;
@@ -91,8 +114,13 @@ export function evaluateDiff(
   lcov: Map<string, Map<number, number>>,
   changed: Map<string, Set<number>>,
   typeOnly: (file: string) => boolean = () => false,
+  branches: Map<string, Map<number, BranchCount>> = new Map(),
 ): { results: DiffResult[]; errors: string[]; unmeasuredTsxLines: number } {
-  const tally = { auth: { covered: 0, total: 0 }, rest: { covered: 0, total: 0 } };
+  const tally = {
+    auth: { covered: 0, total: 0 },
+    authBranch: { covered: 0, total: 0 },
+    rest: { covered: 0, total: 0 },
+  };
   const errors: string[] = [];
   let unmeasuredTsxLines = 0;
   for (const [file, lines] of changed) {
@@ -109,15 +137,23 @@ export function evaluateDiff(
       errors.push(`${file} changed but is not in lcov (unmeasured)`);
       continue;
     }
-    const group = isAuthPath(file) ? tally.auth : tally.rest;
+    const auth = isAuthPath(file);
+    const group = auth ? tally.auth : tally.rest;
+    const branchLines = branches.get(file);
     for (const n of lines) {
       const hits = executable.get(n);
-      if (hits === undefined) continue;
-      group.total++;
-      if (hits > 0) group.covered++;
+      if (hits !== undefined) {
+        group.total++;
+        if (hits > 0) group.covered++;
+      }
+      const branch = auth ? branchLines?.get(n) : undefined;
+      if (branch) {
+        tally.authBranch.total += branch.total;
+        tally.authBranch.covered += branch.covered;
+      }
     }
   }
-  const results = (["auth", "rest"] as const).map((group) => {
+  const results = (["auth", "authBranch", "rest"] as const).map((group) => {
     const { covered, total } = tally[group];
     return { group, covered, total, percent: total === 0 ? 100 : (covered / total) * 100 };
   });
@@ -150,14 +186,16 @@ if (import.meta.main) {
       ],
       { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
     );
+    const lcovText = readFileSync(positional ?? "coverage/lcov.info", "utf8");
     const { results, errors, unmeasuredTsxLines } = evaluateDiff(
-      parseLcov(readFileSync(positional ?? "coverage/lcov.info", "utf8"), `${process.cwd()}/`),
+      parseLcov(lcovText, `${process.cwd()}/`),
       parseChangedLines(diff),
       (file) => isTypeOnlySource(readFileSync(file, "utf8")),
+      parseLcovBranches(lcovText, `${process.cwd()}/`),
     );
     for (const r of results)
       console.log(
-        `Diff coverage ${r.group}: ${r.percent.toFixed(1)}% (${r.covered}/${r.total} changed executable lines)`,
+        `Diff coverage ${r.group}: ${r.percent.toFixed(1)}% (${r.covered}/${r.total} changed ${r.group === "authBranch" ? "auth branches" : "executable lines"})`,
       );
     console.log(`Diff coverage: ${unmeasuredTsxLines} changed .tsx lines are not measured`);
     for (const e of errors) console.error(`Diff coverage gate: ${e}`);
