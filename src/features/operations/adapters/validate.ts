@@ -113,7 +113,7 @@ function percentiles(value: unknown, path: string): Percentiles | null {
 }
 
 function failureCounts(value: unknown, path: string): Record<string, number> {
-  const raw = optionalObject(value, path) ?? {};
+  const raw = object(value, path);
   const failures: Record<string, number> = {};
   const entries = Object.entries(raw);
   if (entries.length > 32) fail(path);

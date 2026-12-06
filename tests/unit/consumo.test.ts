@@ -321,6 +321,20 @@ describe("window facts", () => {
     assert.match(bars[0]?.text ?? "", /^2 \(50 %\)$/);
     assert.deepEqual(failureBars({}), []);
   });
+
+  it("words the empty failures panel by failed runs: zero, unknown, one and many without reasons", () => {
+    const facts = (failed: number | null) => {
+      const w = structuredClone(summary.windows[0]);
+      assert.ok(w);
+      w.runs.failed = failed;
+      w.failures = {};
+      return windowFacts(w).failuresEmpty;
+    };
+    assert.equal(facts(0), "Sin fallos registrados en esta ventana.");
+    assert.equal(facts(null), "No hay detalle de fallos disponible para esta ventana.");
+    assert.equal(facts(1), "1 ejecución fallida, sin el motivo desglosado.");
+    assert.equal(facts(4), "4 ejecuciones fallidas, sin el motivo desglosado.");
+  });
 });
 
 describe("la regla beyond the limit", () => {
