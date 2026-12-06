@@ -13,6 +13,7 @@ import {
   parseFlags,
   parseRenames,
   type Run,
+  rebaselined,
   validate,
 } from "../../scripts/scorecard.ts";
 
@@ -23,6 +24,9 @@ const local = {
   "types.errors": 0,
   "lint.suppressions": 5,
   "docs.missingLinks": 0,
+  "tokens.violations": 0,
+  "literals.violations": 0,
+  "kit.drift": 0,
 };
 const meta = { commit: "abc", now: new Date("2026-11-14T00:00:00Z") };
 const card = (input: Partial<Inputs> = {}) => buildScorecard({ ratchets, local, ...input }, meta);
@@ -97,7 +101,7 @@ test("a coverage artifact is compared as higher-is-better and a lower value fail
       lines: { total: 100, covered },
     },
   });
-  assert.equal(card({ coverage: file(95) }).summary.regressions, 0);
+  assert.equal(card({ coverage: file(100) }).summary.regressions, 0);
   const low = card({ coverage: file(50) });
   assert.ok(low.summary.regressions >= 1);
 });
@@ -160,7 +164,7 @@ const lh = (ratchet: unknown, artifact: Record<string, unknown>) =>
 test("lighthouse reads the real summary shape with explicit directions and emits every metric", () => {
   const ok = lh(lhRatchet, lhArtifact({ performance: 0.95, tbtMs: 90, cls: 0 }));
   assert.equal(ok.summary.regressions + ok.summary.warnings, 0);
-  assert.equal(ok.summary.measured, 4 + 3);
+  assert.equal(ok.summary.measured, 7 + 3);
   assert.equal(
     lh(lhRatchet, lhArtifact({ performance: 0.8, tbtMs: 90, cls: 0 })).summary.warnings,
     1,
@@ -189,7 +193,7 @@ test("the committed lighthouse and bundle ratchets match the artifact shapes", (
     artifact.recharts.gzBytes = base.rechartsGzBytes;
     const result = card({ bundle: artifact });
     assert.equal(result.summary.warnings + result.summary.regressions, 0);
-    assert.equal(result.summary.measured, 4 + Object.keys(b.routes).length + 2);
+    assert.equal(result.summary.measured, 7 + Object.keys(b.routes).length + 2);
   }
   if (l)
     assert.equal(
@@ -213,8 +217,14 @@ test("ratchet files with a missing or non-numeric limit throw instead of passing
 });
 
 test("a crashed, killed or contradictory command is an error, never zero", () => {
-  const ok = { status: 0, out: "0 violations\n0 missing" };
-  const runner = (tsc: Run) => (args: string[]) => (args[0]?.includes("tsc") ? tsc : ok);
+  const quiet = (args: string[]): Run => {
+    const script = args[0] ?? "";
+    if (script.includes("check-tokens")) return { status: 0, out: "token contract ok" };
+    if (script.includes("check-literals")) return { status: 0, out: "no literals" };
+    if (script.includes("sync-kit")) return { status: 0, out: "" };
+    return { status: 0, out: "0 violations\n0 missing" };
+  };
+  const runner = (tsc: Run) => (args: string[]) => (args[0]?.includes("tsc") ? tsc : quiet(args));
   assert.equal(measureLocal(".", runner({ status: 0, out: "" }))["types.errors"], 0);
   assert.equal(
     measureLocal(".", runner({ status: 2, out: "x.ts: error TS1005: y" }))["types.errors"],
@@ -380,4 +390,79 @@ test("every file in quality/ratchets parses to an object with sane leaves", () =
     assert.ok(typeof parsed === "object" && parsed !== null && !Array.isArray(parsed), file);
     walk(parsed, file);
   }
+});
+
+test("a bundle or Lighthouse baseline may only rise through a documented CI re-baseline", () => {
+  const base = { mode: "warn", baseline: { routes: { "/panel": 100 } } };
+  const raised = { mode: "enforce", baseline: { routes: { "/panel": 120 } } };
+  assert.equal(loosening("bundle", base, raised).length, 1);
+  const documented = { ...raised, rebaseline: { ciRun: "1", reason: "CI value" } };
+  assert.deepEqual(loosening("bundle", base, documented), []);
+  // The same run id twice, a missing reason or a mode downgrade is not a new re-baseline.
+  assert.equal(rebaselined({ rebaseline: { ciRun: "1" } }, documented), false);
+  assert.equal(rebaselined(base, { rebaseline: { ciRun: "2", reason: "" } }), false);
+  assert.equal(
+    loosening("bundle", { ...base, mode: "enforce" }, { ...documented, mode: "warn" }).length,
+    1,
+  );
+  // An enforced file has no warn window to extend.
+  const window = { mode: "warn", warnSince: "2026-11-14", enforceAfterDays: 14, baseline: {} };
+  assert.equal(loosening("lighthouse", window, { mode: "enforce", baseline: {} }).length, 0);
+  assert.equal(loosening("lighthouse", window, { mode: "warn", baseline: {} }).length, 2);
+});
+
+test("an axis with a named gap is never an unqualified pass", () => {
+  const store = `${process.cwd()}/src/features/auth/adapters/postgres-access-store.ts`;
+  const full = { branches: { total: 100, covered: 100 }, lines: { total: 100, covered: 100 } };
+  const result = card({ coverage: { total: {}, [store]: full } });
+  const axes = result.axes as Record<string, { status: string; metrics: { status: string }[] }>;
+  // D8 has measured readings only; D3 mixes passing readings with named gaps.
+  assert.equal(axes.D8?.status, "pass");
+  const d3 = axes.D3;
+  assert.ok(d3?.metrics.some((m) => m.status === "gap"));
+  assert.ok(d3?.metrics.some((m) => m.status !== "gap"));
+  assert.equal(d3?.status, "partial");
+  assert.equal(axes.O1?.status, "gap");
+  for (const axis of Object.values(axes))
+    if (axis.status === "pass") assert.ok(axis.metrics.every((m) => m.status !== "gap"));
+  assert.deepEqual(validate(schema, result), []);
+});
+
+const mutationReport = (killed: number, survived: number, file = "src/a.ts") => ({
+  files: {
+    [file]: {
+      mutants: [
+        ...Array.from({ length: killed }, () => ({ status: "Killed" })),
+        ...Array.from({ length: survived }, () => ({ status: "Survived" })),
+        { status: "CompileError" },
+      ],
+    },
+  },
+});
+
+test("a mutation report is read as higher-is-better; an absent baselined file is a gap", () => {
+  const withMutation = (report: Record<string, unknown>) =>
+    buildScorecard(
+      {
+        ratchets: {
+          ...ratchets,
+          mutation: {
+            values: [{ key: "score", value: 80 }],
+            files: { "src/a.ts": 80, "src/b.ts": 80 },
+          },
+        },
+        local,
+        mutation: report,
+      },
+      meta,
+    );
+  const good = withMutation(mutationReport(90, 10));
+  const d3 = (good.axes as Record<string, { metrics: { id: string; status: string }[] }>).D3;
+  assert.equal(d3?.metrics.find((m) => m.id === "mutation.score")?.status, "pass");
+  assert.equal(d3?.metrics.find((m) => m.id === "mutation.file.src/a.ts")?.status, "pass");
+  assert.equal(d3?.metrics.find((m) => m.id === "mutation.file.src/b.ts")?.status, "gap");
+  assert.equal(good.summary.regressions, 0);
+  assert.equal(withMutation(mutationReport(70, 30)).summary.regressions, 2);
+  assert.throws(() => withMutation({}), /no files object/);
+  assert.throws(() => withMutation({ files: {} }), /no countable mutants/);
 });
