@@ -46,3 +46,11 @@ No upstream kit pull request is needed for it.
 
 The kit `Tabs` root now carries `data-ready` (set in an effect once its handlers are attached) so browser
 tests can wait on hydration; its `kit.lock.json` hash changed. Re-export with `sync-kit.ts --export`.
+
+## Update (legacy primitives retired)
+
+New kit files for anyone re-exporting with `sync-kit.ts --export`: `Callout` (info, warn, critical on the
+`sys-*` roles), `Badge`, and `button-styles.ts` (the button class recipe in a plain module, so a server
+component can style a link as a button; `button.tsx` is a client module). Already noted above and still
+current: `Dialog` `className` and `initialFocus`, and `Tabs` `data-ready`. The `kit.lock.json` hash changed
+for each. Nothing else is required of the sibling.
