@@ -173,15 +173,17 @@ describe("copy baseline", () => {
   });
 });
 
-it("validates the future Spanish dictionary", async (t) => {
-  const dictionary = new URL("../../src/messages/es.ts", import.meta.url);
-  if (!existsSync(dictionary)) {
-    t.skip("src/messages/es.ts arrives in M4.5");
-    return;
-  }
-  const exports = await import(dictionary.href);
+it("validates the Spanish dictionary", async () => {
+  const dictionary = new URL("../../src/shared/i18n/es.ts", import.meta.url);
+  assert.ok(existsSync(dictionary), "src/shared/i18n/es.ts must exist");
+  const { es } = await import(dictionary.href);
   function validate(value: unknown): void {
-    if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+    if (typeof value === "function") {
+      // Templates: render with placeholder arguments and lint the resulting sentence.
+      const text = value(...Array.from({ length: value.length }, () => "x"));
+      assert.equal(typeof text, "string");
+      validate(text);
+    } else if (typeof value === "object" && value !== null && !Array.isArray(value)) {
       assert.ok(Object.keys(value).length > 0, "dictionary objects must not be empty");
       for (const child of Object.values(value)) validate(child);
     } else {
@@ -190,5 +192,5 @@ it("validates the future Spanish dictionary", async (t) => {
       assert.deepEqual(findVoseo(value as string), []);
     }
   }
-  validate(exports);
+  validate(es);
 });
