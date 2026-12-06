@@ -136,6 +136,10 @@ export const es = {
       failures: "Fallos por código",
       share: (count: string, pct: string) => `${count} (${pct})`,
       p50p95: (p50: string, p95: string) => `p50 ${p50} · p95 ${p95}`,
+      typicalSlow: (typical: string, slow: string) => `${typical} / ${slow}`,
+      technical: "Detalle técnico (percentiles)",
+      technicalFirstText: "Primer texto (TTFT)",
+      technicalFullReply: "Respuesta completa",
       tokens: "Tokens",
       latency: "Tiempos",
       tokenInput: "Entrada",
@@ -597,10 +601,10 @@ export const es = {
       accepted: "Aceptadas",
       refusedBeforeReply: "Rechazadas antes de responder",
       replacedByRules: "Respuestas reemplazadas por reglas",
-      firstTextQuantiles: "Primer texto (p50 / p95)",
+      firstTextQuantiles: "Primer texto (típico / lento)",
       firstTextHint:
         "Desde que la API acepta la pregunta hasta el primer fragmento emitido por la API.",
-      fullReplyQuantiles: "Respuesta completa (p50 / p95)",
+      fullReplyQuantiles: "Respuesta completa (típico / lento)",
       fullReplyHint: "Hasta la respuesta final validada, solo ejecuciones completadas.",
       inputTokens: "Tokens de entrada (en caché)",
       outputTokens: "Tokens de salida (razonamiento)",
@@ -608,6 +612,11 @@ export const es = {
       code: "Código",
       count: "Cantidad",
       noFailures: "Sin fallos registrados en esta ventana.",
+      failuresWithoutReasons: (failed: string, one: boolean) =>
+        one
+          ? `${failed} ejecución fallida, sin el motivo desglosado.`
+          : `${failed} ejecuciones fallidas, sin el motivo desglosado.`,
+      failuresUnknown: "No hay detalle de fallos disponible para esta ventana.",
       outcome: {
         completed: "Completada",
         failed: "Fallida",
@@ -659,27 +668,6 @@ export const es = {
       "Lecturas opcionales del proceso y del servicio; no acreditan disponibilidad del proveedor.",
     readingDates: (since: string, generated: string) =>
       `Métricas registradas desde: ${since}. Resumen generado por la API el ${generated}.`,
-    availability: {
-      title: "¿Puede responder ahora?",
-      description:
-        "Estado declarado por la API en esta lectura, no un historial de uptime ni una comprobación del proveedor.",
-      instantAvailability: "DISPONIBILIDAD PUNTUAL",
-      acceptsQuestions: "Acepta preguntas",
-      refusesQuestions: "No acepta preguntas",
-      declaredStatus: "Estado declarado en esta lectura.",
-      remainingMonthlyBudget: "PRESUPUESTO RESTANTE DEL MES",
-      safetyCutoff:
-        "Hasta el corte de seguridad mensual, con reservas pendientes y estimadas incluidas.",
-      completedResponses: "RESPUESTAS COMPLETADAS · 24 H",
-      completedDescription: "No mide disponibilidad; las omisiones no se convierten en cero.",
-      firstTextP95: "PRIMER TEXTO · P95 · 24 H",
-      firstTextDescription:
-        "Desde la aceptación hasta el primer fragmento emitido por la API; no hasta la respuesta final.",
-      yes: "sí",
-      no: "no",
-      assistantEnabled: (status: string) =>
-        `Asistente habilitado en la API: ${status}. La tienda tiene su propio interruptor y no se lee desde aquí.`,
-    },
     service: {
       title: "Servicio",
       model: "Modelo",
@@ -745,7 +733,7 @@ export const es = {
       failures: "Fallos 24 h",
       failuresShare: (share: string) => `${share} de las aceptadas`,
       noAccepted: "Sin ejecuciones aceptadas",
-      firstText: "Primer texto típico (p50)",
+      firstText: "Primer texto típico",
       firstTextNote: "Desde que la API acepta la pregunta.",
       meaning: "¿Qué significa?",
       meaningP50:
@@ -809,7 +797,7 @@ export const es = {
       code: "Código",
       language: "Idioma",
       slow: (threshold: string) => `Solo las lentas (más de ${threshold})`,
-      slowHint: "Superan el p95 de las ejecuciones completadas en 24 h.",
+      slowHint: "Superan el tiempo que cubre al 95 % de las ejecuciones completadas en 24 h.",
     },
     languages: { es: "Español", en: "Inglés" },
     columns: {
