@@ -6,8 +6,9 @@ import { authClient } from "../auth-client.ts";
 
 /**
  * Ends every other session on the server, then this one, and leaves for the sign-in page. The
- * server action keeps its own role check; a failure at either step leaves the dialog open with
- * the shared failure message.
+ * server action keeps its own role check. If the other sessions are already ended, the person
+ * leaves for the sign-in page even when this session's own sign-out fails: the point was to be
+ * signed out everywhere, and the next request settles this session.
  */
 export function SignOutEverywhere({ endOthers }: { endOthers: () => Promise<{ ok: boolean }> }) {
   const t = es.account.everywhere;
@@ -22,8 +23,7 @@ export function SignOutEverywhere({ endOthers }: { endOthers: () => Promise<{ ok
       action={async () => {
         const result = await endOthers();
         if (!result.ok) return result;
-        const out = await authClient.signOut();
-        if (out.error) return { ok: false };
+        await authClient.signOut().catch(() => null);
         window.location.assign("/ingresar");
         return { ok: true };
       }}
