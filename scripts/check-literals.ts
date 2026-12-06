@@ -15,11 +15,6 @@ const PATTERNS: [string, RegExp][] = [
 /** `file` plus the literal that is tolerated, with the reason it cannot be a token. */
 export const ALLOWED: { file: string; literal: string; reason: string }[] = [
   {
-    file: "src/app/layout.tsx",
-    literal: "#fffaf2",
-    reason: "Next.js viewport themeColor needs a literal; equals the light canvas token",
-  },
-  {
     file: "src/shared/ui/button.tsx",
     literal: "-[18px]",
     reason: "icon glyph size inside the round icon button; becomes a kit size in M5.1b",

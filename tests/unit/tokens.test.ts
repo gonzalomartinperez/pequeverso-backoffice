@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { describe, it } from "node:test";
-import { buildThemeCss, loadPacks } from "../../scripts/build-tokens.ts";
+import { buildThemeColorTs, buildThemeCss, loadPacks } from "../../scripts/build-tokens.ts";
 import { ALLOWED, findLiterals } from "../../scripts/check-literals.ts";
 import { checkTokens, REQUIRED_KEYS, themes } from "../../scripts/check-tokens.ts";
 import { composite, contrast, parseColor, simulate } from "../../scripts/token-color.ts";
@@ -66,12 +66,24 @@ describe("token contract", () => {
   });
 });
 
+describe("theme colour", () => {
+  it("emits each theme's canvas as hex and fails when the committed file is stale", () => {
+    const text = buildThemeColorTs(loadPacks());
+    assert.match(text, /light: "#fffaf2", dark: "#[0-9a-f]{6}"/);
+    assert.ok(
+      checkTokens(loadPacks(), buildThemeCss(loadPacks())).every((e) => !e.includes("theme-color")),
+    );
+  });
+});
+
 describe("literal check", () => {
   it("flags colour and size literals and honours the allow-list (negative fixtures)", () => {
     assert.equal(findLiterals("src/x.tsx", 'const c = "#ff0000";').length, 1);
     assert.equal(findLiterals("src/x.tsx", '<i className="p-[13px]" />').length, 1);
     assert.equal(findLiterals("src/x.tsx", 'color: "var(--ink)"').length, 0);
-    assert.equal(findLiterals("src/app/layout.tsx", 'themeColor: "#fffaf2"').length, 0);
+    // The viewport themeColor literal is generated (src/shared/tokens/theme-color.ts): no exception left.
+    assert.equal(findLiterals("src/app/layout.tsx", 'themeColor: "#fffaf2"').length, 1);
+    assert.ok(!ALLOWED.some((entry) => entry.file === "src/app/layout.tsx"));
     assert.ok(ALLOWED.every((a) => a.reason.length > 10));
   });
 
