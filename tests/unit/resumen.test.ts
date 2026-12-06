@@ -27,6 +27,7 @@ import {
   MAX_REVIEW_ITEMS,
   reviewItems,
 } from "../../src/features/operations/presentation/overview/review.ts";
+import { parseQuery } from "../../src/features/operations/presentation/runs/query.ts";
 
 const raw = JSON.parse(readFileSync("contracts/ops/summary.fixture.json", "utf8"));
 const summary = parseOpsSummary(raw);
@@ -238,7 +239,10 @@ describe("review list", () => {
   it("lists failures with the filtered deep link and the fixture notice", () => {
     const items = reviewItems(summary, NO_TELEMETRY, now);
     const failed = items.find((i) => i.id === "failed");
-    assert.equal(failed?.link?.href, "/panel/ejecuciones?resultado=fallida");
+    assert.equal(failed?.link?.href, "/panel/ejecuciones?resultado=failed");
+    // The Ejecuciones filter must understand the link: an unknown value would silently list every run.
+    const params = Object.fromEntries(new URL(failed?.link?.href ?? "", "http://x").searchParams);
+    assert.equal(parseQuery(params, { codes: [], slowAvailable: false }).resultado, "failed");
     assert.match(failed?.text ?? "", /^2 respuestas fallaron/);
     assert.ok(items.some((i) => i.id === "fixture"));
   });
