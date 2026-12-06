@@ -1,15 +1,15 @@
 {
-  "$comment": "Mutation ratchet (M2.2, ADR 0018), raised 2026-12-05 to CI measurements minus a 0.5 margin (floored to one decimal). Global score and per-file values: nightly full run 47530389121 on develop (919542767, hosted ubuntu-24.04, StrykerJS, tap-runner): 1,813 killed, 0 timeout, 297 survived, 49 no coverage, score 83.97. account.ts and audit.ts: green #185 CI run 47557662401 (59c1771, incremental run): account.ts 93.81, audit.ts 94.62 (audit.ts was not in the nightly report). Score = (killed + timeout) / (all mutants except RuntimeError, CompileError, Ignored), as in scripts/mutation-gate.ts. Values may only go up (scripts/scorecard.ts flags a decrease). Targets still open: permission module 85 (domain/access.ts is 84.31), server/csp.ts 75 (37.50). Two files keep their previous integer floor (analytics validate.ts 78, auth domain access.ts 84) because measured minus 0.5 would be lower and floors never decrease.",
+  "$comment": "Mutation ratchet (M2.2, ADR 0018), raised 2026-12-05 to CI measurements minus a 0.5 margin (floored to one decimal). Global score and per-file values: nightly full run 47530389121 on develop (919542767, hosted ubuntu-24.04, StrykerJS, tap-runner): 1,813 killed, 0 timeout, 297 survived, 49 no coverage, score 83.97. account.ts and audit.ts: green #185 CI run 47557662401 (59c1771, incremental run): account.ts 93.81, audit.ts 94.62 (audit.ts was not in the nightly report). Score = (killed + timeout) / (all mutants except RuntimeError, CompileError, Ignored), as in scripts/mutation-gate.ts. Values may only go up (scripts/scorecard.ts flags a decrease). Re-measured 2026-12-06 from nightly run 47660909256 (develop 0cfc5ea, schedule): 2,490 mutants, 2,349 countable, 2,018 detected, score 85.91 (floor 85.4); auth application access.ts 98.62 (floor 98.1) and auth domain access.ts 96.18 (floor 95.6) rose, so the permission module target of 85 is met. Every other per-file value measured the same as its floor or lower (analytics validate.ts 78.41, so its integer floor 78 is kept because 77.9 would be lower). csp.ts (37.50) and fixture-safety.ts (72.73) are left until the csp and fixture-safety test PRs merge and a nightly measures them. RuntimeError caveat: operations/adapters/validate.ts has 141 RuntimeError mutants of 393 (196 killed, 55 survived, 1 no coverage); Stryker and mutation-gate.ts exclude them, giving 77.78, but counting them gives 49.87. The floor 77.2 is therefore a score over the 252 countable mutants only and says nothing about the 141 that crash on load, which no test can kill or miss; it is the only file with RuntimeError mutants in the report. The gate keeps Stryker semantics (an error is not a test verdict) and this note is the visible caveat.",
   "values": [
     {
       "key": "score",
-      "value": 83.4
+      "value": 85.4
     }
   ],
   "files": {
-    "src/features/auth/application/access.ts": 87.2,
+    "src/features/auth/application/access.ts": 98.1,
     "src/features/auth/application/account.ts": 93.3,
-    "src/features/auth/domain/access.ts": 84,
+    "src/features/auth/domain/access.ts": 95.6,
     "src/features/auth/domain/audit.ts": 94.1,
     "src/features/auth/domain/sessions.ts": 90.8,
     "src/features/analytics/adapters/validate.ts": 78,

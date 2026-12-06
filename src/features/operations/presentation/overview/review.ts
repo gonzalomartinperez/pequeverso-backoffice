@@ -66,7 +66,7 @@ function failedItem(summary: OpsSummary): ReviewItem | null {
     id: "failed",
     tone: "warn",
     text: es.resumen.review.failed(f.count(failed), failed === 1),
-    link: { href: "/panel/ejecuciones?resultado=fallida", label: es.resumen.review.failedLink },
+    link: { href: "/panel/ejecuciones?resultado=failed", label: es.resumen.review.failedLink },
   };
 }
 

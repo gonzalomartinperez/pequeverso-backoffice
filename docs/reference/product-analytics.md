@@ -27,8 +27,14 @@ these classes separately, so changing its configuration does not relabel old fix
 
 Day, ISO Monday week and calendar month selections use UTC half-open intervals and offsets0–2.
 The current interval is partial. Every filter applies uniformly to every aggregate. Route/section
-pairs come from the reviewed Peque profile, not arbitrary paths or Portfolio identifiers. Native
-GET controls submit only on request; changing a page resets its section without a network read.
+pairs come from the reviewed Peque profile, not arbitrary paths or Portfolio identifiers. The
+filters are plain links (period, interval, page, section, viewport; the chart measure is a view
+choice that is never sent to the API), so each choice reloads the report. Choosing a page drops a
+section it does not have. An address with unknown, repeated or incompatible values is not an
+error: each such field quietly falls back to its default. The daily array is sparse (rows only for
+days with events), so a day without a row is drawn as a hatched gap labelled "Sin eventos
+recibidos", never as zero. Withheld grid clicks are never numbered: the page says only "menos de 3
+por celda".
 
 Counts measure received `page_view`, `section_view` and pointer-only `public_click` events.
 Keyboard activations emit no pointer event in this increment; no grid coordinates are invented.
