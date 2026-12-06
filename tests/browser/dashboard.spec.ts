@@ -97,7 +97,7 @@ test("Resumen answers the three questions with labelled synthetic data @mobile",
   const review = page.getByTestId("review");
   await expect(review.getByRole("link", { name: "Ver ejecuciones fallidas" })).toHaveAttribute(
     "href",
-    "/panel/ejecuciones?resultado=fallida",
+    "/panel/ejecuciones?resultado=failed",
   );
   await expect(review).toContainText("Estás viendo datos de prueba");
   // Outcome bar: SVG with a text twin per slice.
