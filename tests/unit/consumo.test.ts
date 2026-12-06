@@ -292,7 +292,8 @@ describe("window facts", () => {
     assert.equal(month?.tab, "30 días");
     assert.equal(day?.outcomes.find((o) => o.term === "Completada")?.value, "52");
     assert.equal(day?.outcomes[0]?.value, "58");
-    assert.equal(day?.latency[0]?.value, "p50 1,8 s · p95 4,2 s");
+    assert.equal(day?.latency[0]?.value, "1,8 s / 4,2 s");
+    assert.equal(day?.latencyTechnical[0]?.value, "p50 1,8 s · p95 4,2 s");
     assert.equal(day?.tokens[2]?.value, tokens(61200));
   });
 
