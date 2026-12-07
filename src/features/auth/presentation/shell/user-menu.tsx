@@ -53,8 +53,15 @@ export function UserMenu({
       label: es.shell.signOut,
       destructive: true,
       onSelect: async () => {
-        const { authClient } = await import("../auth-client.ts");
-        await authClient.signOut();
+        try {
+          const { authClient } = await import("../auth-client.ts");
+          const result = await authClient.signOut();
+          if (result.error) throw new Error(result.error.message);
+        } catch {
+          // The session is still open: say so instead of leaving the menu doing nothing.
+          window.alert(es.shell.signOutFailed);
+          return;
+        }
         window.location.assign("/ingresar");
       },
     },

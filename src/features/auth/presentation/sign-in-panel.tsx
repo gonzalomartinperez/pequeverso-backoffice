@@ -16,7 +16,10 @@ export function SignInPanel({ providers }: { providers: ProviderOption[] }) {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     let live = true;
-    void import("./auth-client.ts").then(() => live && setReady(true));
+    import("./auth-client.ts").then(
+      () => live && setReady(true),
+      () => live && setFailed(true),
+    );
     return () => {
       live = false;
     };
@@ -25,16 +28,19 @@ export function SignInPanel({ providers }: { providers: ProviderOption[] }) {
   async function start(provider: string) {
     setPending(provider);
     setFailed(false);
-    const { authClient } = await import("./auth-client.ts");
-    const result = await authClient.signIn.social({
-      provider,
-      callbackURL: "/panel",
-      errorCallbackURL: "/ingresar",
-    });
-    if (result.error) {
-      setFailed(true);
-      setPending(null);
+    try {
+      const { authClient } = await import("./auth-client.ts");
+      const result = await authClient.signIn.social({
+        provider,
+        callbackURL: "/panel",
+        errorCallbackURL: "/ingresar",
+      });
+      if (!result.error) return;
+    } catch {
+      // fall through to the error state
     }
+    setFailed(true);
+    setPending(null);
   }
 
   if (!providers.length)

@@ -18,9 +18,13 @@ export function LinkProviderButton({ provider, label }: { provider: string; labe
         disabled={state === "pending"}
         onClick={async () => {
           setState("pending");
-          const { authClient } = await import("./auth-client.ts");
-          const result = await authClient.linkSocial({ provider, callbackURL: "/panel/cuenta" });
-          if (result.error) setState("failed");
+          try {
+            const { authClient } = await import("./auth-client.ts");
+            const result = await authClient.linkSocial({ provider, callbackURL: "/panel/cuenta" });
+            if (result.error) setState("failed");
+          } catch {
+            setState("failed");
+          }
         }}
       >
         <Link2 aria-hidden="true" />
