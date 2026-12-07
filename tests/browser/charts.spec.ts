@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { axe, OWNER_STATE, prepare, variant } from "./support.ts";
+import { ANALYTICS_ORIGIN, analyticsReady, axe, OWNER_STATE, prepare, variant } from "./support.ts";
 
 // M5.7 owned SVG charts: every chart has its data twin, survives axe in both themes and forced colours.
 test.use({ storageState: OWNER_STATE });
@@ -8,6 +8,11 @@ const ORIGIN = "http://localhost:3241";
 const PAGES = [
   { path: "/panel", charts: 1 },
   { path: "/panel/consumo", charts: 2 },
+  // Actividad del sitio: the daily columns and the click grid, on the server with reads ON.
+  {
+    path: `${ANALYTICS_ORIGIN}/panel/analitica?period=week&offset=1&route=%2F&section_id=hero&viewport_bucket=all&locale=es&measure=page_views`,
+    charts: 2,
+  },
 ] as const;
 
 test.beforeEach(async ({ page }) => {
@@ -15,6 +20,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function open(page: Page, path: string, theme = "light") {
+  if (path.startsWith(ANALYTICS_ORIGIN)) await analyticsReady();
   await page.context().addCookies([{ name: "pv_theme", value: theme, url: ORIGIN }]);
   await page.goto(path);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -31,10 +37,11 @@ for (const { path, charts } of PAGES)
     await expect(plots).toHaveCount(charts);
     for (const plot of await plots.all()) {
       const ids = (await plot.getAttribute("aria-describedby"))?.split(" ") ?? [];
-      expect(ids).toHaveLength(2);
+      // Every plot names its table last (a column chart also names its summary first).
+      expect(ids.length).toBeGreaterThanOrEqual(1);
       for (const id of ids) await expect(page.locator(`[id="${id}"]`)).toHaveCount(1);
       const table = plot.locator("xpath=ancestor::figure").locator("details table");
-      await expect(table).toHaveAttribute("id", ids[1] ?? "");
+      await expect(table).toHaveAttribute("id", ids.at(-1) ?? "");
       await expect(table.locator("tbody tr")).not.toHaveCount(0);
     }
     // Server-rendered marks: no script lives inside a chart frame.

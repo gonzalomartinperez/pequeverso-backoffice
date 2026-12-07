@@ -128,6 +128,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # the ratchet guard compares with the PR base
       - name: Record checked source identity
         env:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -146,6 +147,11 @@ jobs:
         run: npm audit --audit-level=moderate
       - name: Unused files, exports and dependencies (knip)
         run: npm run knip
+      - name: Ratchet loosening guard (no quality/ratchets value looser than at the PR base)
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/scorecard.ts --check-ratchets "$PR_BASE_SHA"
 
   mutation:
     # Mutation run on changed scoped modules, or the full scope for larger PRs (ADR 0018). Stryker does not break
