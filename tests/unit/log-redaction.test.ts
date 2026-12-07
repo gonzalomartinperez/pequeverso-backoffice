@@ -175,5 +175,79 @@ test("structured logs keep only allow-listed, code-like fields and a valid reque
     reason: "db_down",
     count: 2,
   });
-  assert.deepEqual(second, { event: "invalid_event" });
+  assert.deepEqual(second, { event: "invalid_event", reason: "other" });
+});
+
+// Property-style guarantee: whatever string reaches a log call, a credential-shaped or free-text
+// value never appears in the line, and `reason` is always one of the controlled codes.
+const SECRET_SHAPES = [
+  "ghp_0123456789abcdefghijklmnopqrstuvwxyz",
+  "github_pat_11ABCDEFG0123456789_abcdefghijklmnop",
+  "sk-live-0123456789abcdef0123456789abcdef",
+  "xoxb-1234567890-abcdefghijkl",
+  "AKIAIOSFODNN7EXAMPLE",
+  ["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiIxMjM0NTYifQ", "c2lnbmF0dXJlMTIzNDU2"].join("."),
+  "Bearer-abcdef0123456789",
+];
+
+test("property: a credential-shaped value never reaches a log line through any field", async () => {
+  const { default: fc } = await import("fast-check");
+  const { propertyOptions } = await import("./support/property.ts");
+  const { log } = await import("../../src/server/log.ts");
+  await fc.assert(
+    fc.asyncProperty(
+      fc.constantFrom(...SECRET_SHAPES),
+      fc.constantFrom("reason", "outcome", "operation", "status", "code", "email", "token"),
+      fc.string({ maxLength: 4 }),
+      async (secret, field, suffix) => {
+        const value = secret + suffix.replace(/[^\w-]/g, "");
+        const output = await captured(async () => {
+          log("some_event", { [field]: value }, "req-12345678", "info");
+          log(value, { [field]: value }, value, "info");
+        });
+        assert.ok(!output.includes(secret), `leaked ${secret} via ${field}`);
+      },
+    ),
+    propertyOptions("property"),
+  );
+});
+
+test("property: reason is always a controlled code and free text never survives", async () => {
+  const { default: fc } = await import("fast-check");
+  const { propertyOptions } = await import("./support/property.ts");
+  const { log, LOG_REASONS } = await import("../../src/server/log.ts");
+  await fc.assert(
+    fc.asyncProperty(fc.string(), async (text) => {
+      const output = await captured(async () =>
+        log("evt", { reason: text, outcome: text }, null, "info"),
+      );
+      const line = JSON.parse(output.trim().split("\n")[0] ?? "{}");
+      assert.ok((LOG_REASONS as readonly string[]).includes(line.reason ?? "other"));
+      if (line.outcome !== undefined) assert.match(line.outcome, /^[A-Za-z0-9_.:-]{1,64}$/);
+    }),
+    propertyOptions("property"),
+  );
+});
+
+test("reasonOf maps errors to controlled codes from the name, never the message", async () => {
+  const { reasonOf, LOG_REASONS } = await import("../../src/server/log.ts");
+  const secret = "planted.reason@example.test";
+  const named = (name: string) => Object.assign(new Error(secret), { name });
+  assert.equal(reasonOf(named("TimeoutError")), "timeout");
+  assert.equal(reasonOf(named("AbortError")), "timeout");
+  assert.equal(reasonOf(named("OpsPayloadError")), "invalid_payload");
+  assert.equal(reasonOf(new TypeError(secret)), "network");
+  assert.equal(reasonOf(new Error(secret)), "unexpected");
+  assert.equal(reasonOf("not an error"), "unexpected");
+  for (const error of [named("TimeoutError"), new Error(secret), null])
+    assert.ok((LOG_REASONS as readonly string[]).includes(reasonOf(error)));
+  assert.ok(!JSON.stringify(reasonOf(new Error(secret))).includes(secret));
+});
+
+test("an unknown reason code is recorded as other, not as the caller's string", async () => {
+  const { log } = await import("../../src/server/log.ts");
+  const output = await captured(async () =>
+    log("evt", { reason: "ghp_0123456789abcdefghij" }, null, "info"),
+  );
+  assert.deepEqual(JSON.parse(output.trim()), { event: "evt", reason: "other" });
 });

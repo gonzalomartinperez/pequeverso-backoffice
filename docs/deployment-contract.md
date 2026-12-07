@@ -194,9 +194,13 @@ No observability switch changes OAuth admission, roles or assistant activation.
 ## Request correlation
 
 Every response carries `x-request-id`. A well-formed incoming value (8 to 64 characters from
-`A-Z a-z 0-9 . _ -`) is kept; anything else is replaced with a UUID. The same id is forwarded to
+`A-Z a-z 0-9 . _ -`, starting with a letter or digit, and not shaped like a credential such as a
+`ghp_`, `sk-` or JWT token) is kept; anything else is replaced with a UUID. The id is a
+correlation label, never authentication: the reverse proxy should set or overwrite it. The same id is forwarded to
 the private API calls (`x-request-id` on `/internal/v1/ops/summary` and `/ops/telemetry`), set as
-the `request.id` span attribute and written as `request_id` in structured logs. The reverse
+the `request.id` span attribute and written as `request_id` in structured logs. Structured logs write only allow-listed fields: `reason` is one of a
+controlled list of codes (anything else is recorded as `other`), the other values must be short
+code-like tokens that are not credential-shaped, and an error contributes its name, never its message. The reverse
 proxy may send its own id; it must not strip the response header. Added at M4.7 (expand only).
 
 ## Bounded monitoring and shared-host budgets
