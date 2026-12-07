@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { es } from "#shared/i18n/messages/client.ts";
 import { KitButton } from "#shared/kit/button.tsx";
 import { Callout } from "#shared/kit/callout.tsx";
-import { authClient } from "./auth-client.ts";
 
 export type ProviderOption = { id: string; label: string };
 
@@ -12,13 +11,21 @@ export type ProviderOption = { id: string; label: string };
 export function SignInPanel({ providers }: { providers: ProviderOption[] }) {
   const [pending, setPending] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
-  // Buttons stay disabled until hydrated, so an early click is never silently lost.
+  // Buttons stay disabled until hydrated and the auth client chunk is in, so an early click is never
+  // silently lost. The client loads on demand (see auth-client.ts), not with the shell.
   const [ready, setReady] = useState(false);
-  useEffect(() => setReady(true), []);
+  useEffect(() => {
+    let live = true;
+    void import("./auth-client.ts").then(() => live && setReady(true));
+    return () => {
+      live = false;
+    };
+  }, []);
 
   async function start(provider: string) {
     setPending(provider);
     setFailed(false);
+    const { authClient } = await import("./auth-client.ts");
     const result = await authClient.signIn.social({
       provider,
       callbackURL: "/panel",

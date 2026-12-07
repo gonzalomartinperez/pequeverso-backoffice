@@ -3,7 +3,6 @@ import { Link2 } from "lucide-react";
 import { useState } from "react";
 import { es } from "#shared/i18n/messages/client.ts";
 import { KitButton } from "#shared/kit/button.tsx";
-import { authClient } from "./auth-client.ts";
 
 /**
  * Explicit linking of another provider to the signed-in account. Better Auth only links an
@@ -19,6 +18,7 @@ export function LinkProviderButton({ provider, label }: { provider: string; labe
         disabled={state === "pending"}
         onClick={async () => {
           setState("pending");
+          const { authClient } = await import("./auth-client.ts");
           const result = await authClient.linkSocial({ provider, callbackURL: "/panel/cuenta" });
           if (result.error) setState("failed");
         }}

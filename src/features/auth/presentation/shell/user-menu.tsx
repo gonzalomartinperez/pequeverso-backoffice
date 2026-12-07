@@ -2,7 +2,6 @@
 import { es } from "#shared/i18n/messages/client.ts";
 import { Menu, type MenuItem } from "#shared/kit/menu.tsx";
 import type { Preferences } from "#shared/lib/preferences.ts";
-import { authClient } from "../auth-client.ts";
 import type { Choose } from "./preference-client.ts";
 
 /**
@@ -54,6 +53,7 @@ export function UserMenu({
       label: es.shell.signOut,
       destructive: true,
       onSelect: async () => {
+        const { authClient } = await import("../auth-client.ts");
         await authClient.signOut();
         window.location.assign("/ingresar");
       },
