@@ -2,7 +2,7 @@
 
 import { Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
-import { es } from "#shared/i18n/es.ts";
+import { es } from "#shared/i18n/messages/client.ts";
 
 /** Copies `value` and reports what the clipboard really answered: copied or failed, never assumed. */
 export function CopyButton({ value }: { value: string }) {

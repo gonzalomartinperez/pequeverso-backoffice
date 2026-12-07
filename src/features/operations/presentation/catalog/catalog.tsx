@@ -1,7 +1,7 @@
 import { CircleAlert, TriangleAlert } from "lucide-react";
 import { es } from "#shared/i18n/es.ts";
+import { Badge } from "#shared/kit/badge.tsx";
 import { KitCard } from "#shared/kit/kit-card.tsx";
-import { Badge } from "#shared/ui/badge.tsx";
 import { CopyButton } from "#shared/ui/copy-button.tsx";
 import { LedgerList } from "#shared/ui/ledger.tsx";
 import type { OpsSummary } from "../../domain/summary.ts";
@@ -36,7 +36,7 @@ export function Catalog({ summary, now }: { summary: OpsSummary; now: Date }) {
         data-testid="key-line"
       >
         <Expiry summary={summary} now={now} />
-        {summary.service.synthetic ? <Badge tone="quiet">{es.catalogo.fixtureBadge}</Badge> : null}
+        {summary.service.synthetic ? <Badge>{es.catalogo.fixtureBadge}</Badge> : null}
       </KitCard>
       {found.map((notice) => {
         const Glyph = notice.tone === "danger" ? CircleAlert : TriangleAlert;

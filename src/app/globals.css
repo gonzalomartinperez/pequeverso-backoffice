@@ -1,17 +1,14 @@
 /*
- * Pequeverso assistant design system — the single source of truth for colour, surface, type,
- * spacing, radius, elevation, focus and motion (docs/design-system.md).
+ * Pequeverso backoffice base styles. Colour, spacing, radius, elevation and motion tokens live in
+ * `src/shared/tokens/theme.css` (generated from the token packs; docs/decisions/0019-token-pipeline.md).
  *
  * 1. Fonts     self-hosted variable fonts (public/fonts, SIL OFL 1.1) with metric-matched fallbacks
- * 2. Raw       brand values (`--pv-*`) taken from the storefront design system (pequeverso develop
- *              7ae5987, src/app/globals.css). Components never read these directly.
- * 3. Semantic  roles components use (`--surface`, `--ink`, `--action`, …) for light and dark
- * 4. Theme     `@theme inline` maps roles to Tailwind utilities (bg-surface, text-ink, …)
- * 5. Base      typography, focus, selection and reduced motion
+ * 2. Theme     `@theme inline` fonts, type scale and radii for Tailwind utilities
+ * 3. Base      typography, focus, selection and reduced motion
  *
  * Theme mechanism: `<html data-theme="system|light|dark">`, rendered by the root layout from the
- * theme cookie (`system` follows prefers-color-scheme in CSS, so there is no pre-paint script). The private backoffice has no embedded chat shell.
- * Commerce colour tokens are retained from the storefront and unused by this backoffice.
+ * theme cookie (`system` follows prefers-color-scheme in CSS, so there is no pre-paint script).
+ * Components read `--sys-*` roles only; there are no raw brand values in this file.
  */
 @import "tailwindcss";
 @import "../shared/tokens/theme.css";
@@ -61,190 +58,10 @@
   line-gap-override: 0%;
 }
 
-/* 2. Raw brand values (storefront tokens; contrast notes are the storefront's measurements) */
-:root {
-  --pv-navy: oklch(0.3175 0.1094 256.25); /* #003068 · white on navy 12.9:1 */
-  --pv-navy-deep: oklch(0.2619 0.0887 255.79); /* #00234e */
-  --pv-navy-night: oklch(0.215 0.07 256); /* dark-theme ground, darker than the footer band */
-  --pv-teal: oklch(0.5324 0.0917 190.84); /* #007d79 · icons */
-  --pv-teal-text: oklch(0.4352 0.0749 190.98); /* #005e5b · links, 7.6:1 on white */
-  --pv-coral: oklch(0.5623 0.1722 28.49); /* #c64035 · storefront purchase and price */
-  --pv-coral-hover: oklch(0.4929 0.1566 28.11); /* #a83129 · also backoffice danger text (light) */
-  --pv-coral-soft: oklch(0.72 0.14 30); /* coral text on navy; also danger text (dark) */
-  --pv-gold: oklch(0.8908 0.1645 93.89); /* #ffd840 · accents, never text on light */
-  --pv-turquoise: oklch(0.8521 0.0956 187.2); /* #7fe3d9 · accent on navy only */
-  --pv-cream: oklch(0.9868 0.0118 79.79); /* #fffaf2 */
-  --pv-white: oklch(1 0 0);
-  --pv-ink: oklch(0.2393 0.0581 256.66); /* #0b1f3a · 15.9:1 on cream */
-  --pv-body: oklch(0.4336 0.0403 255.38); /* #425267 · 7.7:1 on cream */
-  --pv-muted: oklch(0.524 0.0374 258.36); /* #5d6b80 · 5.2:1 on cream */
-  --pv-mint: oklch(0.9616 0.0201 189.22); /* #e4f7f5 */
-  --pv-sky: oklch(0.9594 0.02 250.38); /* #e8f3ff */
-  --pv-lemon: oklch(0.965 0.0699 98.77); /* #fff5bf */
-  --pv-rose: oklch(0.9656 0.0176 39.4); /* #fff0eb */
-  --pv-celeste: oklch(0.9425 0.0305 244.5); /* #dcefff */
-  --pv-peach: oklch(0.9483 0.0301 55.6); /* #ffe9dc */
-
-  --pv-font-display: "Fraunces", "Fraunces Fallback", Georgia, serif;
-  --pv-font-sans: "Nunito Sans", "Nunito Sans Fallback", system-ui, "Segoe UI", Roboto, sans-serif;
-}
-
-/* 3. Semantic roles — light (default, matches the storefront) */
-:root,
-[data-theme="light"] {
-  color-scheme: light;
-  --surface: var(--pv-cream); /* page and transcript ground */
-  --surface-raised: var(--pv-white); /* cards, composer */
-  --surface-sunken: var(--pv-sky); /* quiet wells, table headers */
-  --surface-user: var(--pv-navy); /* visitor message bubble */
-  --on-user: var(--pv-white);
-  --ink: var(--pv-ink); /* headings, strong text */
-  --body: var(--pv-body); /* reading text */
-  --muted: var(--pv-muted); /* notes, timestamps */
-  --line: oklch(0.3175 0.1094 256.25 / 14%);
-  --line-strong: oklch(0.3175 0.1094 256.25 / 28%);
-  --action: var(--pv-navy); /* send, primary non-purchase actions */
-  --action-hover: var(--pv-navy-deep);
-  --on-action: var(--pv-white);
-  --purchase: var(--pv-coral); /* purchase CTA and verified price only */
-  --purchase-hover: var(--pv-coral-hover);
-  --on-purchase: var(--pv-white);
-  --price: var(--pv-coral);
-  --link: var(--pv-teal-text);
-  --link-hover: var(--pv-navy);
-  --icon: var(--pv-teal);
-  --chip: var(--pv-mint);
-  --chip-hover: oklch(0.93 0.035 189);
-  --on-chip: var(--pv-navy);
-  --notice: var(--pv-lemon);
-  --on-notice: var(--pv-ink);
-  --danger-surface: var(--pv-rose);
-  --danger: var(--pv-coral-hover);
-  --ring: var(--pv-navy);
-  --veil: oklch(0.9868 0.0118 79.79 / 92%);
-  --caret: var(--pv-teal);
-
-  --shadow-sm:
-    0 1px 2px oklch(0.3175 0.1094 256.25 / 6%), 0 4px 12px oklch(0.3175 0.1094 256.25 / 6%);
-  --shadow-md: 0 12px 32px oklch(0.3175 0.1094 256.25 / 12%);
-  --shadow-purchase: 0 8px 20px oklch(0.5623 0.1722 28.49 / 22%);
-}
-
-/* Dark: the storefront's night-sky bands, extended into a full theme for low-light reading. */
-[data-theme="dark"] {
-  color-scheme: dark;
-  --surface: var(--pv-navy-night);
-  --surface-raised: oklch(0.27 0.075 256);
-  --surface-sunken: oklch(0.24 0.07 256);
-  --surface-user: var(--pv-turquoise);
-  --on-user: var(--pv-ink);
-  --ink: var(--pv-white);
-  --body: oklch(1 0 0 / 86%);
-  --muted: oklch(1 0 0 / 68%);
-  --line: oklch(1 0 0 / 12%);
-  --line-strong: oklch(1 0 0 / 26%);
-  --action: var(--pv-turquoise);
-  --action-hover: oklch(0.9 0.08 187);
-  --on-action: var(--pv-ink);
-  --purchase: var(--pv-coral);
-  --purchase-hover: var(--pv-coral-hover);
-  --on-purchase: var(--pv-white);
-  --price: var(--pv-coral-soft);
-  --link: var(--pv-turquoise);
-  --link-hover: var(--pv-white);
-  --icon: var(--pv-turquoise);
-  --chip: oklch(1 0 0 / 9%);
-  --chip-hover: oklch(1 0 0 / 15%);
-  --on-chip: var(--pv-white);
-  --notice: oklch(0.8908 0.1645 93.89 / 16%);
-  --on-notice: var(--pv-white);
-  --danger-surface: oklch(0.5623 0.1722 28.49 / 18%);
-  --danger: var(--pv-coral-soft);
-  --ring: var(--pv-turquoise);
-  --veil: oklch(0.215 0.07 256 / 92%);
-  --caret: var(--pv-turquoise);
-
-  --shadow-sm: 0 1px 2px oklch(0 0 0 / 30%);
-  --shadow-md: 0 12px 32px oklch(0 0 0 / 40%);
-  --shadow-purchase: 0 8px 20px oklch(0 0 0 / 35%);
-}
-
-/* Theme "system" (the default): the same dark roles when the system prefers dark. */
-@media (prefers-color-scheme: dark) {
-  [data-theme="system"] {
-    color-scheme: dark;
-    --surface: var(--pv-navy-night);
-    --surface-raised: oklch(0.27 0.075 256);
-    --surface-sunken: oklch(0.24 0.07 256);
-    --surface-user: var(--pv-turquoise);
-    --on-user: var(--pv-ink);
-    --ink: var(--pv-white);
-    --body: oklch(1 0 0 / 86%);
-    --muted: oklch(1 0 0 / 68%);
-    --line: oklch(1 0 0 / 12%);
-    --line-strong: oklch(1 0 0 / 26%);
-    --action: var(--pv-turquoise);
-    --action-hover: oklch(0.9 0.08 187);
-    --on-action: var(--pv-ink);
-    --purchase: var(--pv-coral);
-    --purchase-hover: var(--pv-coral-hover);
-    --on-purchase: var(--pv-white);
-    --price: var(--pv-coral-soft);
-    --link: var(--pv-turquoise);
-    --link-hover: var(--pv-white);
-    --icon: var(--pv-turquoise);
-    --chip: oklch(1 0 0 / 9%);
-    --chip-hover: oklch(1 0 0 / 15%);
-    --on-chip: var(--pv-white);
-    --notice: oklch(0.8908 0.1645 93.89 / 16%);
-    --on-notice: var(--pv-white);
-    --danger-surface: oklch(0.5623 0.1722 28.49 / 18%);
-    --danger: var(--pv-coral-soft);
-    --ring: var(--pv-turquoise);
-    --veil: oklch(0.215 0.07 256 / 92%);
-    --caret: var(--pv-turquoise);
-
-    --shadow-sm: 0 1px 2px oklch(0 0 0 / 30%);
-    --shadow-md: 0 12px 32px oklch(0 0 0 / 40%);
-    --shadow-purchase: 0 8px 20px oklch(0 0 0 / 35%);
-  }
-}
-
-/* 4. Tailwind theme: utilities read semantic roles only. */
+/* 2. Tailwind theme: fonts, type scale and radii. Colours come from theme.css (`sys-*`). */
 @theme inline {
-  --color-surface: var(--surface);
-  --color-surface-raised: var(--surface-raised);
-  --color-surface-sunken: var(--surface-sunken);
-  --color-surface-user: var(--surface-user);
-  --color-on-user: var(--on-user);
-  --color-ink: var(--ink);
-  --color-copy: var(--body);
-  --color-muted: var(--muted);
-  --color-line: var(--line);
-  --color-line-strong: var(--line-strong);
-  --color-action: var(--action);
-  --color-action-hover: var(--action-hover);
-  --color-on-action: var(--on-action);
-  --color-purchase: var(--purchase);
-  --color-purchase-hover: var(--purchase-hover);
-  --color-on-purchase: var(--on-purchase);
-  --color-amount: var(--price);
-  --color-link: var(--link);
-  --color-link-hover: var(--link-hover);
-  --color-icon: var(--icon);
-  --color-chip: var(--chip);
-  --color-chip-hover: var(--chip-hover);
-  --color-on-chip: var(--on-chip);
-  --color-notice: var(--notice);
-  --color-on-notice: var(--on-notice);
-  --color-danger-surface: var(--danger-surface);
-  --color-danger: var(--danger);
-  --color-ring: var(--ring);
-  --color-veil: var(--veil);
-  --color-caret: var(--caret);
-
-  --font-display: var(--pv-font-display);
-  --font-sans: var(--pv-font-sans);
+  --font-display: "Fraunces", "Fraunces Fallback", Georgia, serif;
+  --font-sans: "Nunito Sans", "Nunito Sans Fallback", system-ui, "Segoe UI", Roboto, sans-serif;
 
   /* Type scale for compact reading surfaces (panel widths 320–760 px). */
   --text-tiny: 0.8125rem;
@@ -257,72 +74,26 @@
   --text-title--line-height: 1.3;
   --text-heading: 1.375rem;
   --text-heading--line-height: 1.2;
-  --text-display: clamp(1.625rem, 1.3rem + 1.4vw, 2.25rem);
-  --text-display--line-height: 1.1;
-  --text-price: 1.375rem;
-  --text-price--line-height: 1.1;
 
-  --radius-sm: 4px;
-  --radius-chip: 6px;
-  --radius-md: 12px;
-  --radius-lg: 20px;
-  --radius-xl: 28px;
   --radius-pill: 999px;
 
-  --shadow-sm: var(--shadow-sm);
-  --shadow-md: var(--shadow-md);
-  --shadow-purchase: var(--shadow-purchase);
-
-  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --ease-emphasis: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --animate-enter: enter 220ms var(--ease-out) both;
-  --animate-caret: caret 1s steps(2, start) infinite;
-  --animate-pulse-dot: pulse-dot 1.2s var(--ease-out) infinite;
-
-  /* Reading measure for answers; container widths follow the panel, not the viewport. */
-  --container-measure: 42rem;
   /* Rows (members, invitations) stack below 640 px of container width: `@row:` variants. */
   --container-row: 40rem;
-
-  @keyframes enter {
-    from {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-  }
-
-  @keyframes caret {
-    to {
-      visibility: hidden;
-    }
-  }
-
-  @keyframes pulse-dot {
-    0%,
-    100% {
-      opacity: 0.35;
-      transform: scale(0.85);
-    }
-    50% {
-      opacity: 1;
-      transform: scale(1);
-    }
-  }
 }
 
 /* Edge cue for horizontal scroll regions (TableRegion): the "local" covers scroll with the content
    and hide the "scroll" shadows at an edge only when nothing more lies past it. Static, no motion. */
 @utility scroll-cue {
   background:
-    linear-gradient(to right, var(--surface-raised) 30%, transparent) left / 2.5rem 100% no-repeat
-    local,
-    linear-gradient(to left, var(--surface-raised) 30%, transparent) right / 2.5rem 100% no-repeat
-    local,
-    linear-gradient(to right, color-mix(in oklab, var(--ink) 16%, transparent), transparent) left /
-    0.75rem 100% no-repeat scroll,
-    linear-gradient(to left, color-mix(in oklab, var(--ink) 16%, transparent), transparent) right /
-    0.75rem 100% no-repeat scroll;
-  background-color: var(--surface-raised);
+    linear-gradient(to right, var(--sys-surface-raised) 30%, transparent) left / 2.5rem 100%
+    no-repeat local,
+    linear-gradient(to left, var(--sys-surface-raised) 30%, transparent) right / 2.5rem 100%
+    no-repeat local,
+    linear-gradient(to right, color-mix(in oklab, var(--sys-fg) 16%, transparent), transparent) left
+    / 0.75rem 100% no-repeat scroll,
+    linear-gradient(to left, color-mix(in oklab, var(--sys-fg) 16%, transparent), transparent) right
+    / 0.75rem 100% no-repeat scroll;
+  background-color: var(--sys-surface-raised);
 }
 
 /*
@@ -344,7 +115,7 @@
   }
 }
 
-/* 5. Base */
+/* 3. Base */
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
@@ -356,9 +127,9 @@
   }
 
   body {
-    background: var(--surface);
-    color: var(--body);
-    font-family: var(--pv-font-sans);
+    background: var(--sys-canvas);
+    color: var(--sys-fg-secondary);
+    font-family: var(--font-sans);
     font-size: var(--text-body);
     font-weight: 500;
     line-height: 1.6;
@@ -369,8 +140,8 @@
   h1,
   h2,
   h3 {
-    color: var(--ink);
-    font-family: var(--pv-font-display);
+    color: var(--sys-fg);
+    font-family: var(--font-display);
     font-weight: 700;
     letter-spacing: -0.01em;
     text-wrap: balance;
@@ -378,7 +149,7 @@
 
   strong,
   b {
-    color: var(--ink);
+    color: var(--sys-fg);
     font-weight: 800;
   }
 
@@ -388,12 +159,12 @@
   }
 
   ::selection {
-    background: var(--pv-gold);
-    color: var(--pv-ink);
+    background: Highlight;
+    color: HighlightText;
   }
 
   :focus-visible {
-    outline: 3px solid var(--ring);
+    outline: 3px solid var(--sys-ring);
     outline-offset: 2px;
   }
 

@@ -43,10 +43,10 @@ export function Totals({ report }: { report: Report }) {
     >
       <div className="flex flex-col gap-4">
         <Tiles items={tiles(report)} />
-        <p className="text-small text-copy" data-testid="coverage-note">
+        <p className="text-small text-sys-fg-secondary" data-testid="coverage-note">
           {es.analytics.coverage}
         </p>
-        <p className="text-small text-muted">
+        <p className="text-small text-sys-fg-muted">
           {es.analytics.observedEvents(
             report.first_observed_at ?? es.analytics.noRecords,
             report.last_observed_at ?? es.analytics.noRecords,
@@ -78,7 +78,7 @@ export function Daily({ report, view }: { report: Report; view: View }) {
           }))}
         />
         {total(report) === 0 ? (
-          <p className="text-small text-copy">{es.analytics.daily.empty}</p>
+          <p className="text-small text-sys-fg-secondary">{es.analytics.daily.empty}</p>
         ) : (
           <ColumnChart
             id="daily"
@@ -113,7 +113,7 @@ export function Countries({ report }: { report: Report }) {
       }
     >
       {rows.length === 0 ? (
-        <p className="text-small text-copy" data-testid="countries-empty">
+        <p className="text-small text-sys-fg-secondary" data-testid="countries-empty">
           {report.country_collection === "disabled"
             ? es.analytics.countryCollectionOff
             : es.analytics.daily.empty}
@@ -198,11 +198,11 @@ export function Grid({ report }: { report: Report }) {
               }}
             />
             {grid.withheld ? (
-              <p className="text-small text-copy">{es.analytics.gridWithheldNote}</p>
+              <p className="text-small text-sys-fg-secondary">{es.analytics.gridWithheldNote}</p>
             ) : null}
           </>
         ) : null}
-        <p className="text-small text-copy">
+        <p className="text-small text-sys-fg-secondary">
           {es.analytics.gridCounts(
             f.count(report.grid.visible_clicks),
             es.analytics.withheldPerCell,

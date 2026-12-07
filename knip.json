@@ -9,6 +9,8 @@
     "tests/browser/**/*.spec.ts",
     "tests/browser/auth.setup.ts",
     "tests/visual/**/*.spec.ts",
+    "tests/visual/auth.setup.ts",
+    "tests/visual/frozen-clock.ts",
     "tests/kit/**/*.spec.ts",
     "playwright.visual.config.ts",
     "playwright.kit.config.ts"

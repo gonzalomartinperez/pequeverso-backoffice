@@ -98,7 +98,7 @@ function place(src: string, file: string): Place | null {
       rel,
     );
   if (feature) return { feature: feature[1] ?? null, layer: feature[2] as Layer };
-  if (/^shared\/(?:ui|kit|lib|i18n)\//.test(rel)) return { feature: null, layer: "shared" };
+  if (/^shared\/(?:ui|kit|lib|i18n|tokens)\//.test(rel)) return { feature: null, layer: "shared" };
   if (rel.startsWith("server/")) return { feature: null, layer: "server" };
   if (rel.startsWith("app/") || rel === "proxy.ts" || rel === "instrumentation.ts")
     return { feature: null, layer: "app" };

@@ -1,5 +1,5 @@
 import type { Route } from "next";
-import { es } from "#shared/i18n/es.ts";
+import { es } from "#shared/i18n/messages/client.ts";
 import type { Preferences } from "#shared/lib/preferences.ts";
 import { DESTINATIONS, type Destination, destinationsFor } from "./nav-model.ts";
 

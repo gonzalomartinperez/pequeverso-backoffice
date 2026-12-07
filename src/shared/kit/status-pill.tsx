@@ -1,7 +1,7 @@
 import { cva } from "class-variance-authority";
 import { Ban, Check, Minus, Pause, X } from "lucide-react";
 import type { ComponentProps } from "react";
-import { es } from "#shared/i18n/es.ts";
+import { es } from "#shared/i18n/messages/client.ts";
 import { cn } from "#shared/lib/cn.ts";
 
 export const OUTCOMES = ["completed", "failed", "cancelled", "interrupted", "refused"] as const;

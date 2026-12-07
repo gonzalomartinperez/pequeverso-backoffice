@@ -1,6 +1,6 @@
 "use client";
 import { Fragment, useId } from "react";
-import { es } from "#shared/i18n/es.ts";
+import { es } from "#shared/i18n/messages/client.ts";
 import { Dialog } from "#shared/kit/dialog.tsx";
 import { Kbd } from "#shared/kit/kbd.tsx";
 import { Switch } from "#shared/kit/switch.tsx";

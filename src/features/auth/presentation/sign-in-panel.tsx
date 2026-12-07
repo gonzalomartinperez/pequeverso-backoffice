@@ -1,9 +1,9 @@
 "use client";
 import { LogIn } from "lucide-react";
 import { useEffect, useState } from "react";
-import { es } from "#shared/i18n/es.ts";
-import { Button } from "#shared/ui/button.tsx";
-import { Callout } from "#shared/ui/callout.tsx";
+import { es } from "#shared/i18n/messages/client.ts";
+import { KitButton } from "#shared/kit/button.tsx";
+import { Callout } from "#shared/kit/callout.tsx";
 import { authClient } from "./auth-client.ts";
 
 export type ProviderOption = { id: string; label: string };
@@ -32,7 +32,7 @@ export function SignInPanel({ providers }: { providers: ProviderOption[] }) {
 
   if (!providers.length)
     return (
-      <Callout tone="danger" role="alert">
+      <Callout tone="critical" role="alert">
         <p>{es.signIn.noProviders}</p>
       </Callout>
     );
@@ -40,19 +40,19 @@ export function SignInPanel({ providers }: { providers: ProviderOption[] }) {
   return (
     <div className="flex flex-col gap-3" data-ready={ready}>
       {providers.map((provider) => (
-        <Button
+        <KitButton
           key={provider.id}
-          variant="outline"
+          variant="secondary"
           disabled={!ready || pending !== null}
           aria-busy={pending === provider.id}
           onClick={() => void start(provider.id)}
         >
           <LogIn aria-hidden="true" />
           {es.signIn.continueWith(provider.label)}
-        </Button>
+        </KitButton>
       ))}
       {failed ? (
-        <p role="alert" className="text-small text-danger">
+        <p role="alert" className="text-small text-sys-critical-fg">
           {es.signIn.errors.failed}
         </p>
       ) : null}

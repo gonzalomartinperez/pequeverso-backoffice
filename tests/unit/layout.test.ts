@@ -11,6 +11,7 @@ it("discovers the real browser specifications from the canonical directory", () 
       .filter((name) => !name.startsWith("."))
       .sort(),
     [
+      "a11y-breadth.spec.ts",
       "accesos.spec.ts",
       "analytics.spec.ts",
       "auditoria.spec.ts",
@@ -26,6 +27,7 @@ it("discovers the real browser specifications from the canonical directory", () 
       "no-overflow.spec.ts",
       "operations.spec.ts",
       "palette.spec.ts",
+      "route-states.spec.ts",
       "runs.spec.ts",
       "shell.spec.ts",
       "sign-in.spec.ts",
@@ -38,7 +40,15 @@ it("discovers the real browser specifications from the canonical directory", () 
     readdirSync("tests/visual")
       .filter((name) => !name.startsWith("."))
       .sort(),
-    ["sign-in.spec.ts", "sign-in.spec.ts-snapshots"],
+    [
+      "auth.setup.ts",
+      "frozen-clock.ts",
+      "matrix.spec.ts",
+      "matrix.ts",
+      "mode.ts",
+      "sign-in.spec.ts",
+      "sign-in.spec.ts-snapshots",
+    ],
   );
   assert.equal(existsSync("tests/backoffice"), false);
 });
