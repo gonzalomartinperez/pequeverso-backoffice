@@ -29,7 +29,7 @@ adapter boundary. Missing values read "No disponible" and fixture data is labell
 - Accesos manages members and invitations with typed confirmation, a sessions card, an audit trail and an owner-only CSV export. Actividad del sitio is an independently disabled report over bounded aggregates, behind the same IAM guard.
 - Command palette with keyboard shortcuts, light and dark themes, reduced motion respected, and charts drawn as owned SVG with a data-table twin for every chart.
 - A documented design system: generated tokens checked for contrast and colour-vision distance, an owned kit on native elements, and a literal lint ([design system](docs/design-system.md)).
-- Accessibility is tested with axe on every route and state, plus zoom, enlarged text, forced colours and wide screens.
+- Accessibility is tested with axe on the panel routes and their states, plus zoom, enlarged text, forced colours and wide screens.
 - Architecture boundaries enforced by `scripts/check-boundaries.ts` as part of `npm test`; one required CI aggregate (`ci-gate`) over the profiles described in [docs/ci.md](docs/ci.md).
 
 ## Architecture

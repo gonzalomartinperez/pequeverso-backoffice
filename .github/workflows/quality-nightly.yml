@@ -77,9 +77,9 @@ jobs:
           # green ones), and a run counts only when all 3 shard reports are present; a partial set would
           # under-count flakes. The newest of the last 10 completed develop runs with all 3 wins.
           flake_run=""
-          for id in $(gh run list --workflow ci.yml --branch develop --event push --status completed --limit 10 --json databaseId --jq '.[].databaseId'); do
+          for id in $(gh run list --workflow ci.yml --branch develop --event push --status completed --limit 10 --json databaseId,conclusion --jq '.[] | select(.conclusion != "cancelled") | .databaseId'); do
             rm -rf artifacts/playwright
-            if gh run download "$id" --pattern 'playwright-results-*' --dir artifacts/playwright 2>/dev/null \
+            if gh run download "$id" --pattern 'playwright-results-*' --dir artifacts/playwright \
               && [ "$(find artifacts/playwright -mindepth 1 -maxdepth 1 -type d -name 'playwright-results-*' | wc -l)" -eq 3 ]; then
               flake_run="$id"
               break
