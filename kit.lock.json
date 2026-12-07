@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "kitHash": "0654a9ba88ed0f1b63f6a32e7040d61146e9bdc8ec249685e4fac3e8eac9531a",
+  "kitHash": "15a8d2374b18840d826b5c8f4d702ba8a9af03715ab37ed1a5f14bcaf2791700",
   "files": [
     {
       "path": "src/shared/kit/badge.tsx",
@@ -48,7 +48,7 @@
     },
     {
       "path": "src/shared/kit/status-pill.tsx",
-      "sha256": "ea32be95b9cdfb30fd9dd896e65f26725047664b40b1cc97403f939b1de19ed2"
+      "sha256": "1a0ed5a0cb1400dfa9983cdad9f13012bde9ce3073c3807d80675f776db83eeb"
     },
     {
       "path": "src/shared/kit/switch.tsx",

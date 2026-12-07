@@ -3,8 +3,8 @@
   "source": "CI run 47558976986 (develop 5b55c6c, includes #185), job Production build, step Bundle size; identical bytes in PR run 47557662401. Re-baselined from the 2026-12-05 local measurement (develop 5b068a2) UPWARD for every route (about +0.7 KB on /panel routes, /ingresar +11.8 KB since 2026-11-14) because the local numbers were not CI numbers and the code has grown; the values may only go down from here. /_global-error, /_not-found and / are unchanged.",
   "mode": "enforce",
   "rebaseline": {
-    "ciRun": "47574387925",
-    "reason": "M5.6 only: /panel/analitica 182795 -> 183512 B (CI Production build of PR 201). The page copy grew the Spanish dictionary (+473 B gz), which client components ship whole on every /panel route; the other routes stay inside the 512 B tolerance. Earlier note: re-recorded from the CI Production build of develop 5b55c6c (the previous values were a local measurement from 5b068a2); routes grew since, and /panel/accesos/auditoria is new. The 170 KB rubric budget is unchanged and unmet (see budgetUnmet)."
+    "ciRun": "47903579770",
+    "reason": "New route /panel/[...rest] (catch-all not-found state added by the route-states work) recorded at its CI-measured 178093 B gz from the Production build of bulk/20261207-1 (PR 217). It shares the /panel shell and is identical to /panel (178093), so this is a new route, not growth of an existing one; no existing baseline is raised. Still over the 174080 budget like the other panel routes (budgetUnmet). M5.6 only: /panel/analitica 182795 -> 183512 B (CI Production build of PR 201). The page copy grew the Spanish dictionary (+473 B gz), which client components ship whole on every /panel route; the other routes stay inside the 512 B tolerance. Earlier note: re-recorded from the CI Production build of develop 5b55c6c (the previous values were a local measurement from 5b068a2); routes grew since, and /panel/accesos/auditoria is new. The 170 KB rubric budget is unchanged and unmet (see budgetUnmet)."
   },
   "regressionToleranceBytes": 512,
   "budgets": {
@@ -22,7 +22,8 @@
       "/panel/consumo",
       "/panel/cuenta",
       "/panel/ejecuciones",
-      "/panel/ejecuciones/[id]"
+      "/panel/ejecuciones/[id]",
+      "/panel/[...rest]"
     ]
   },
   "baseline": {
@@ -39,7 +40,8 @@
       "/panel/catalogo": 184099,
       "/panel/consumo": 182992,
       "/panel/ejecuciones/[id]": 187830,
-      "/panel/ejecuciones": 185614
+      "/panel/ejecuciones": 185614,
+      "/panel/[...rest]": 178093
     },
     "fontsBytes": 67696,
     "rechartsGzBytes": 0,
