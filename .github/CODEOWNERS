@@ -8,6 +8,7 @@
 /.github/workflows/       @gonzalomartinperez
 /.github/dependabot.yml   @gonzalomartinperez
 /standards.lock           @gonzalomartinperez
+/quality/ratchets/        @gonzalomartinperez
 
 # Agent harness
 /AGENTS.md                @gonzalomartinperez

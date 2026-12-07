@@ -22,7 +22,11 @@ import {
   withheld,
   withheldBelow,
 } from "../../src/features/operations/domain/metric.ts";
-import type { OpsSummary } from "../../src/features/operations/domain/summary.ts";
+import type {
+  DailyRow,
+  OpsSummary,
+  RunWindow,
+} from "../../src/features/operations/domain/summary.ts";
 import { propertyOptions } from "./support/property.ts";
 
 test("metric constructors distinguish reported zero, stale values and absent values", () => {
@@ -74,13 +78,23 @@ test("withheldBelow keeps zero and suppresses positive counts below the threshol
     assert.deepEqual(withheldBelow(bad), error());
 });
 
-const summary = parseOpsSummary(
-  JSON.parse(readFileSync("contracts/ops/summary.fixture.json", "utf8")),
-);
-const [firstWindow, secondWindow] = summary.windows;
-const [firstDay] = summary.daily;
-const budget = summary.budget;
-assert.ok(firstWindow && secondWindow && firstDay && budget);
+// The fixture is parsed without throwing at load: a validator that rejects it must fail a test
+// (a verdict mutation testing counts) instead of crashing the whole file before any test runs.
+let parsed: OpsSummary | Error;
+try {
+  parsed = parseOpsSummary(JSON.parse(readFileSync("contracts/ops/summary.fixture.json", "utf8")));
+} catch (cause) {
+  parsed = cause instanceof Error ? cause : new Error(String(cause));
+}
+const summary = parsed instanceof Error ? ({} as OpsSummary) : parsed;
+const [firstWindow, secondWindow] = (summary.windows ?? []) as unknown as [RunWindow, RunWindow];
+const [firstDay] = (summary.daily ?? []) as unknown as [DailyRow];
+const budget = summary.budget as NonNullable<OpsSummary["budget"]>;
+
+test("the ops summary fixture passes the validator", () => {
+  if (parsed instanceof Error) throw parsed;
+  assert.ok(firstWindow && secondWindow && firstDay && budget);
+});
 
 const noRuns = { completed: 0, failed: 0, cancelled: 0, interrupted: 0, refused: 2 };
 const now = summary.generatedAt;
