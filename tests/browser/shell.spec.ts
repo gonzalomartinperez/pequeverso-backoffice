@@ -307,3 +307,17 @@ test("layout shift on /panel stays under 0.05", async ({ page, browserName }) =>
   );
   expect(value).toBeLessThan(0.05);
 });
+
+test("a failed sign-out keeps the session, the menu open and says so inline and to screen readers", async ({
+  page,
+}) => {
+  await page.route("**/api/auth/sign-out", (route) => route.abort());
+  await openPanel(page);
+  await page.getByRole("button", { name: TRIGGER }).click();
+  await page.getByRole("menuitem", { name: "Salir" }).click();
+  await expect(page.getByTestId("sign-out-error")).toHaveText(/No se pudo cerrar la sesión/);
+  await expect(page.getByRole("menu")).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Salir" })).toBeFocused();
+  await expect(page.locator("p[aria-live=polite]")).toHaveText(/No se pudo cerrar la sesión/);
+  expect(new URL(page.url()).pathname).toBe("/panel");
+});

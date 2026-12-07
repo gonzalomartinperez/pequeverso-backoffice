@@ -10,6 +10,8 @@ export type MenuItem = {
   id: string;
   label: string;
   onSelect: () => void;
+  /** The menu stays open after the item runs (an action that can fail and reports inside it). */
+  keepOpen?: boolean;
   destructive?: boolean;
   checked?: boolean;
   /** Consecutive items with the same group are wrapped in a labelled `role="group"`. */
@@ -95,7 +97,7 @@ export function Menu({
                 item={item}
                 onPick={() => {
                   item.onSelect();
-                  popover.current?.hidePopover();
+                  if (!item.keepOpen) popover.current?.hidePopover();
                 }}
                 onTab={() => popover.current?.hidePopover()}
                 onArrow={(key) => nextIndex(key, index, items.length, "vertical")}

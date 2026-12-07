@@ -81,6 +81,7 @@ export function AppShell({
     helpOpen,
     setHelpOpen,
     announcement,
+    announce,
     commands,
     run,
     trigger,
@@ -161,6 +162,7 @@ export function AppShell({
                 choose={choose}
                 chooseKeys={chooseKeys}
                 onAccount={() => router.push("/panel/cuenta")}
+                onNotice={announce}
               />
             </div>
           </header>
