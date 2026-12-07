@@ -20,7 +20,7 @@ export function ChartTable({
   rows: TwinRow[];
 }) {
   return (
-    <details className="mt-3" data-testid="chart-twin">
+    <details className="chart-twin mt-3" data-testid="chart-twin">
       <summary className="min-h-6 cursor-pointer text-compact text-sys-fg-link underline underline-offset-4 focus-visible:outline-3 focus-visible:outline-sys-ring">
         {es.charts.asTable}
       </summary>

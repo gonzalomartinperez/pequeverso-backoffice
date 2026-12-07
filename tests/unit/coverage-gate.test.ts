@@ -19,6 +19,7 @@ import {
   isTypeOnlySource,
   parseChangedLines,
   parseLcov,
+  parseLcovBranches,
 } from "../../scripts/diff-coverage.ts";
 
 const script = (name: string) => path.resolve("scripts", name);
@@ -372,19 +373,102 @@ describe("diff coverage (synthetic fixtures)", () => {
   it("passes when changed lines are covered and ignores non-executable lines", () => {
     const changed = new Map([
       ["src/server/auth.ts", new Set([1, 3, 99])],
-      ["src/shared/lib/format.ts", new Set([1, 2, 3, 4, 5])],
+      ["src/shared/lib/format.ts", new Set([1, 2, 3, 4])],
     ]);
     const { errors, results } = evaluateDiff(lcov, changed);
     assert.deepEqual(errors, []);
     assert.equal(results.find((r) => r.group === "auth")?.total, 2);
   });
 
-  it("fails an uncovered auth change at 90% and the rest at 80% (negative fixture)", () => {
+  it("fails an uncovered auth change at 90% and the rest at 90% (negative fixture)", () => {
     const authOnly = evaluateDiff(lcov, new Map([["src/server/auth.ts", new Set([1, 2, 3])]]));
     assert.equal(authOnly.errors.length, 1);
     assert.match(authOnly.errors[0] ?? "", /auth 66\.7%/);
     const rest = evaluateDiff(lcov, new Map([["src/shared/lib/format.ts", new Set([4, 5])]]));
     assert.match(rest.errors[0] ?? "", /rest 50\.0%/);
+  });
+
+  it("fails an 89 percent diff outside auth and passes 90 (boundary)", () => {
+    const lines = (covered: number) =>
+      parseLcov(
+        [
+          "SF:src/shared/lib/format.ts",
+          ...Array.from({ length: 100 }, (_, i) => `DA:${i + 1},${i < covered ? 1 : 0}`),
+          "end_of_record",
+        ].join("\n"),
+      );
+    const all = new Map([
+      ["src/shared/lib/format.ts", new Set(Array.from({ length: 100 }, (_, i) => i + 1))],
+    ]);
+    assert.match(evaluateDiff(lines(89), all).errors[0] ?? "", /rest 89\.0%.*below 90%/);
+    assert.deepEqual(evaluateDiff(lines(90), all).errors, []);
+  });
+
+  it("measures the branches on changed auth lines at 90 percent", () => {
+    const text = [
+      "SF:src/server/auth.ts",
+      "DA:1,1",
+      "DA:2,1",
+      ...Array.from({ length: 10 }, (_, i) => `BRDA:1,0,${i},${i < 8 ? 1 : "-"}`),
+      "BRDA:2,0,0,3",
+      "end_of_record",
+      "SF:src/shared/lib/format.ts",
+      "DA:1,1",
+      "BRDA:1,0,0,0",
+      "end_of_record",
+    ].join("\n");
+    const branches = parseLcovBranches(text);
+    assert.deepEqual(branches.get("src/server/auth.ts")?.get(1), { covered: 8, total: 10 });
+    const changed = new Map([
+      ["src/server/auth.ts", new Set([1, 2])],
+      ["src/shared/lib/format.ts", new Set([1])],
+    ]);
+    const { results, errors } = evaluateDiff(parseLcov(text), changed, () => false, branches);
+    const branch = results.find((r) => r.group === "authBranch");
+    // 9 of 11 auth branches; the non-auth branch is not counted.
+    assert.deepEqual([branch?.covered, branch?.total], [9, 11]);
+    assert.match(errors.join("\n"), /authBranch 81\.8%/);
+    const ok = evaluateDiff(
+      parseLcov(text),
+      new Map([["src/server/auth.ts", new Set([2])]]),
+      () => false,
+      branches,
+    );
+    assert.deepEqual(ok.errors, []);
+  });
+
+  it("fails closed when a changed auth file has no branch records, and at the exact 89/90 branch boundary", () => {
+    const report = (taken: number) =>
+      [
+        "SF:src/server/auth.ts",
+        "DA:1,1",
+        ...Array.from({ length: 100 }, (_, i) => `BRDA:1,0,${i},${i < taken ? 1 : 0}`),
+        "end_of_record",
+      ].join("\n");
+    const changed = new Map([["src/server/auth.ts", new Set([1])]]);
+    const run = (taken: number) => {
+      const text = report(taken);
+      return evaluateDiff(parseLcov(text), changed, () => false, parseLcovBranches(text));
+    };
+    assert.match(run(89).errors.join("\n"), /authBranch 89\.0%.*below 90%/);
+    assert.deepEqual(run(90).errors, []);
+    // Branch data supplied, but none for the changed auth file: error, never a vacuous pass.
+    const noBranches = "SF:src/server/auth.ts\nDA:1,1\nend_of_record";
+    const missing = evaluateDiff(
+      parseLcov(noBranches),
+      changed,
+      () => false,
+      parseLcovBranches(noBranches),
+    );
+    assert.match(missing.errors.join("\n"), /no branch \(BRDA\) records/);
+    // Non-auth files are not subject to the branch rule.
+    const rest = evaluateDiff(
+      parseLcov("SF:src/shared/lib/a.ts\nDA:1,1\nend_of_record"),
+      new Map([["src/shared/lib/a.ts", new Set([1])]]),
+      () => false,
+      new Map(),
+    );
+    assert.deepEqual(rest.errors, []);
   });
 
   it("accepts absolute SF paths from other lcov producers", () => {
