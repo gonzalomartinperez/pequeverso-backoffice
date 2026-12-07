@@ -1,5 +1,6 @@
 // Deterministic stack for the backoffice browser suite (ports owned by this suite):
 //   3241  the production build (`next start`) with BACKOFFICE_ENVIRONMENT=test
+//   3242  the same build with PRODUCT_ANALYTICS_READ_ENABLED=true (the default stays OFF on 3241)
 //   8237  mock ops API serving the SYNTHETIC fixture (scripts/mock-ops.ts)
 //   8238  fake OAuth identity provider (scripts/fake-idp.ts), test only
 // Needs TEST_DATABASE_URL (a disposable PostgreSQL server); a fresh database is created per run.
@@ -37,25 +38,29 @@ const children = [
     stdio: "inherit",
     env: { ...childEnv, FAKE_IDP_PORT: "8238" },
   }),
-  spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--port", "3241"], {
-    stdio: "inherit",
-    env: {
-      ...childEnv,
-      BACKOFFICE_ENVIRONMENT: "test",
-      BACKOFFICE_ORIGIN: "http://localhost:3241",
-      BETTER_AUTH_SECRET: "e2e-secret-not-for-production-000000000000",
-      DATABASE_URL: database.runtimeUrl,
-      OWNER_EMAIL: "owner@example.test",
-      AUTH_TEST_ISSUER: "http://127.0.0.1:8238",
-      // Every test signs in from 127.0.0.1; Better Auth allows 3 sign-in starts per 10 s per IP.
-      AUTH_DISABLE_RATE_LIMIT: "1",
-      OPS_TELEMETRY_ENABLED: "true",
-      OBSERVABILITY_METRICS_ENABLED: "true",
-      OBSERVABILITY_READ_TOKEN: "test-observability-token-separate-000000000000",
-      OPS_API_URL: live?.url ?? "http://127.0.0.1:8237",
-      OPS_READ_TOKEN: token,
-    },
-  }),
+  ...[3241, 3242].map((port) =>
+    spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--port", String(port)], {
+      stdio: "inherit",
+      env: {
+        ...childEnv,
+        BACKOFFICE_ENVIRONMENT: "test",
+        BACKOFFICE_ORIGIN: `http://localhost:${port}`,
+        BETTER_AUTH_SECRET: "e2e-secret-not-for-production-000000000000",
+        DATABASE_URL: database.runtimeUrl,
+        OWNER_EMAIL: "owner@example.test",
+        AUTH_TEST_ISSUER: "http://127.0.0.1:8238",
+        // Every test signs in from 127.0.0.1; Better Auth allows 3 sign-in starts per 10 s per IP.
+        AUTH_DISABLE_RATE_LIMIT: "1",
+        OPS_TELEMETRY_ENABLED: "true",
+        OBSERVABILITY_METRICS_ENABLED: "true",
+        OBSERVABILITY_READ_TOKEN: "test-observability-token-separate-000000000000",
+        OPS_API_URL: live?.url ?? "http://127.0.0.1:8237",
+        OPS_READ_TOKEN: token,
+        // Only the second server reads product analytics; port 3241 proves the OFF default.
+        ...(port === 3242 ? { PRODUCT_ANALYTICS_READ_ENABLED: "true" } : {}),
+      },
+    }),
+  ),
 ];
 // Register immediately so an exit/error during startup cannot race cleanup observation.
 const childClosed = children.map(
