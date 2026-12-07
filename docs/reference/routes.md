@@ -13,6 +13,7 @@ A dash means the entry has no matrix row. See the [permissions matrix](permissio
 | Page (development only) | `/__kit` | `src/app/%5F%5Fkit/page.dev.tsx` | `public` |
 | Page | `/ingresar` | `src/app/ingresar/page.tsx` | `public` |
 | Page | `/` | `src/app/page.tsx` | `public` |
+| Page | `/panel/[...rest]` | `src/app/panel/[...rest]/page.tsx` | `read_operations` |
 | Page | `/panel/accesos/auditoria` | `src/app/panel/accesos/auditoria/page.tsx` | `manage_access` |
 | Page | `/panel/accesos` | `src/app/panel/accesos/page.tsx` | `manage_access` |
 | Page | `/panel/analitica` | `src/app/panel/analitica/page.tsx` | `read_operations` |

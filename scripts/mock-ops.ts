@@ -3,7 +3,7 @@
 // check as the API. Product analytics (SYNTHETIC aggregates, also behind the bearer) is served at
 // /internal/v1/ops/product-analytics; its variant is separate: GET /__analytics?name=ok|empty|withheld|
 // production|down|invalid, and GET /__analytics-hits counts the reads (zero while reads are OFF).
-// Variants for tests: GET /__variant?name=single|missing|invalid|down|runs-rich|current|budget-over|budget-zero|catalog-stale|catalog-error|catalog-aged|catalog-elapsed|gaps|long.
+// Variants for tests: GET /__variant?name=single|missing|invalid|down|runs-rich|current|budget-over|budget-zero|catalog-stale|catalog-error|catalog-aged|catalog-elapsed|gaps|long|slow (summary after 3 s).
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
@@ -322,15 +322,19 @@ createServer((request, response) => {
     response.writeHead(404).end();
     return;
   }
-  response
-    .writeHead(200, { "content-type": "application/json", "cache-control": "no-store" })
-    .end(
-      JSON.stringify(
-        isTelemetry
-          ? variant === "telemetry-invalid"
-            ? { schema_version: "99" }
-            : telemetry
-          : payload(),
-      ),
-    );
+  const send = () =>
+    response
+      .writeHead(200, { "content-type": "application/json", "cache-control": "no-store" })
+      .end(
+        JSON.stringify(
+          isTelemetry
+            ? variant === "telemetry-invalid"
+              ? { schema_version: "99" }
+              : telemetry
+            : payload(),
+        ),
+      );
+  // "slow" holds only the summary: pages show their loading state while it streams.
+  if (variant === "slow" && !isTelemetry) setTimeout(send, 3000);
+  else send();
 }).listen(port, "127.0.0.1", () => console.log(`mock ops (SYNTHETIC) on http://127.0.0.1:${port}`));
