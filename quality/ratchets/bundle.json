@@ -1,10 +1,10 @@
 {
   "$comment": "Bundle ratchet (M2.8), ENFORCED since 2026-12-05 (audit task 7): scripts/check-bundle.ts in the build job fails the PR on a regression past baseline (+ regressionToleranceBytes), on a route over budget that is not in budgetUnmet, on a route without a baseline and on a baselined route missing from the build. Measured on the production build (next build --webpack, Next 16.4.4, gzip level 9).",
-  "source": "CI run 47696973259 (PR #197 Cuenta), job Production build, step Bundle size, for /panel/cuenta, /panel/accesos and /panel/accesos/auditoria; every other route keeps the value from CI run 47558976986 (develop 5b55c6c, includes #185). Re-baselined from the 2026-12-05 local measurement (develop 5b068a2) UPWARD for every route (about +0.7 KB on /panel routes, /ingresar +11.8 KB since 2026-11-14) because the local numbers were not CI numbers and the code has grown; the values may only go down from here. /_global-error, /_not-found and / are unchanged.",
+  "source": "CI run 47558976986 (develop 5b55c6c, includes #185), job Production build, step Bundle size; identical bytes in PR run 47557662401. Re-baselined from the 2026-12-05 local measurement (develop 5b068a2) UPWARD for every route (about +0.7 KB on /panel routes, /ingresar +11.8 KB since 2026-11-14) because the local numbers were not CI numbers and the code has grown; the values may only go down from here. /_global-error, /_not-found and / are unchanged.",
   "mode": "enforce",
   "rebaseline": {
-    "ciRun": "47696973259",
-    "reason": "Cuenta (M5.5 c, PR #197) adds the preference controls, the sign-out-everywhere dialog and the shared preferences context to /panel/cuenta (+4,460 B gz, 2.4 percent), and moves a shared chunk that also grows /panel/accesos and /panel/accesos/auditoria by 926 B each (0.5 percent). Values re-recorded from the CI Production build of that PR (run 47696973259, step Bundle size); no value rises more than 5 percent. The 170 KB rubric budget is unchanged and unmet (see budgetUnmet)."
+    "ciRun": "47574387925",
+    "reason": "M5.6 only: /panel/analitica 182795 -> 183512 B (CI Production build of PR 201). The page copy grew the Spanish dictionary (+473 B gz), which client components ship whole on every /panel route; the other routes stay inside the 512 B tolerance. Earlier note: re-recorded from the CI Production build of develop 5b55c6c (the previous values were a local measurement from 5b068a2); routes grew since, and /panel/accesos/auditoria is new. The 170 KB rubric budget is unchanged and unmet (see budgetUnmet)."
   },
   "regressionToleranceBytes": 512,
   "budgets": {
@@ -31,10 +31,10 @@
       "/_not-found": 133026,
       "/ingresar": 168002,
       "/": 133026,
-      "/panel/accesos/auditoria": 189875,
-      "/panel/accesos": 187953,
-      "/panel/analitica": 182795,
-      "/panel/cuenta": 187755,
+      "/panel/accesos/auditoria": 188949,
+      "/panel/accesos": 187027,
+      "/panel/analitica": 183512,
+      "/panel/cuenta": 183295,
       "/panel": 181831,
       "/panel/catalogo": 184099,
       "/panel/consumo": 182992,

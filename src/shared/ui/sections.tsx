@@ -33,15 +33,25 @@ export function Section({
   );
 }
 
+/** Closed-by-default disclosure for technical detail kept out of the plain-language reading. */
+export function Disclosure({ summary, children }: { summary: string; children: ReactNode }) {
+  return (
+    <details className="mt-2 text-compact">
+      <summary className="min-h-6 cursor-pointer text-sys-fg-link underline underline-offset-4 focus-visible:outline-3 focus-visible:outline-sys-ring">
+        {summary}
+      </summary>
+      <div className="mt-1">{children}</div>
+    </details>
+  );
+}
+
 /** Term/value pairs. Values that are not available stay visibly marked as such. */
 export function Facts({ items }: { items: { term: string; value: ReactNode; hint?: string }[] }) {
   return (
     <dl className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-3 [overflow-wrap:anywhere] sm:grid-cols-2">
       {items.map((item) => (
         <div key={item.term} className="min-w-0">
-          <dt className="text-tiny font-extrabold uppercase tracking-[0.06em] text-muted">
-            {item.term}
-          </dt>
+          <dt className="text-small font-semibold text-muted">{item.term}</dt>
           <dd className="mt-0.5 text-body text-ink [overflow-wrap:anywhere]">{item.value}</dd>
           {item.hint ? <dd className="text-tiny text-muted">{item.hint}</dd> : null}
         </div>
@@ -69,6 +79,5 @@ export function TableRegion({ label, children }: { label: string; children: Reac
   );
 }
 
-export const th =
-  "bg-surface-sunken px-3 py-2 text-left text-tiny font-extrabold uppercase tracking-[0.06em] text-copy";
+export const th = "bg-surface-sunken px-3 py-2 text-left text-small font-semibold text-copy";
 export const td = "border-t border-line px-3 py-2 text-small text-ink tabular-nums";
