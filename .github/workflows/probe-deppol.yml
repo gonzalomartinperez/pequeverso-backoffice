@@ -1,0 +1,37 @@
+name: Probe dependency policy
+# Trusted evaluation of Dependabot pull requests (docs/dependencies.md). pull_request_target always
+# runs this workflow from the DEFAULT branch (main), and the policy code is checked out from main as
+# well; the PR head is never checked out, installed or executed. This assessment is read-only:
+# no merging, approval, labels or repository mutations.
+on:
+  push:
+    branches: [ci/deppol-probe]
+permissions: {}
+concurrency:
+  group: probe-dependency-policy-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  policy:
+    name: Dependency policy
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/dependabot
+            .nvmrc
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Evaluate and report the policy (read-only default-branch code)
+        run: node scripts/dependabot/run.ts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
