@@ -1,10 +1,10 @@
 "use client";
 import { Check, Copy, UserPlus } from "lucide-react";
 import { useActionState, useState } from "react";
-import { es } from "#shared/i18n/es.ts";
+import { es } from "#shared/i18n/messages/client.ts";
 import { KitButton } from "#shared/kit/button.tsx";
+import { Callout } from "#shared/kit/callout.tsx";
 import { Field, Input, Select } from "#shared/kit/field.tsx";
-import { Callout } from "#shared/ui/callout.tsx";
 import { INVITATION_TTL_HOURS } from "../../domain/access.ts";
 import { useReady } from "../use-ready.tsx";
 import { type CopyResult, copyResultFor } from "./access-model.ts";
@@ -76,7 +76,7 @@ export function InviteForm({
           : null}
       </p>
       {state.status === "error" ? (
-        <Callout tone="danger" role="alert">
+        <Callout tone="critical" role="alert">
           <p>{state.message}</p>
         </Callout>
       ) : null}
@@ -101,7 +101,7 @@ function CreatedLink({
   onCopy: (outcome: "copied" | "failed") => void;
 }) {
   return (
-    <Callout tone="notice" data-testid="invitation-created">
+    <Callout tone="warn" data-testid="invitation-created">
       <div className="flex min-w-0 flex-col gap-2">
         <code
           className="block rounded-control bg-sys-surface-raised px-2 py-1 text-caption [overflow-wrap:anywhere]"

@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { es } from "#shared/i18n/es.ts";
+import { es } from "#shared/i18n/messages/client.ts";
 import { usePreferences } from "../shell/preferences-context.tsx";
 import { useReady } from "../use-ready.tsx";
 

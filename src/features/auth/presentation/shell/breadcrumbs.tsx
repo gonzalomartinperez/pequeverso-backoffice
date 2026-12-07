@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { es } from "#shared/i18n/es.ts";
+import { es } from "#shared/i18n/messages/client.ts";
 import { breadcrumbs } from "./nav-model.ts";
 
 /** Trail from Resumen to the current page; the last crumb is the page and not a link. */

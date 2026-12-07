@@ -3,7 +3,15 @@
 // deficiency, and the committed theme.css equals the generated one. Runs in `npm test` and
 // `npm run tokens:check`.
 import { readFileSync } from "node:fs";
-import { buildThemeCss, flatten, loadPacks, type Packs, THEME_PATH } from "./build-tokens.ts";
+import {
+  buildThemeColorTs,
+  buildThemeCss,
+  flatten,
+  loadPacks,
+  type Packs,
+  THEME_COLOR_PATH,
+  THEME_PATH,
+} from "./build-tokens.ts";
 import {
   composite,
   contrast,
@@ -154,6 +162,8 @@ function runChecks(packs: Packs, committedCss?: string): string[] {
   }
   const css = committedCss ?? readFileSync(THEME_PATH, "utf8");
   if (css !== buildThemeCss(packs)) errors.push("theme.css is stale: run `npm run tokens:build`");
+  if (readFileSync(THEME_COLOR_PATH, "utf8") !== buildThemeColorTs(packs))
+    errors.push("theme-color.ts is stale: run `npm run tokens:build`");
   return errors;
 }
 

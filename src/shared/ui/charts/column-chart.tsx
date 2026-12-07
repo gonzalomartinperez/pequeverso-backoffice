@@ -66,7 +66,7 @@ export function ColumnChart(props: ColumnChartProps) {
   const hasGaps = model.columns.some((c) => c.gaps.length > 0);
   return (
     <figure
-      className="chart-frame m-0 min-w-0 rounded-md border border-sys-line bg-sys-surface p-3"
+      className="chart-frame m-0 min-w-0 rounded-card border border-sys-line bg-sys-surface p-3"
       data-testid={props.testId}
     >
       <figcaption id={`${id}-title`} className="text-small font-extrabold text-sys-fg">

@@ -15,8 +15,9 @@ export default defineConfig({
   workers: 1,
   forbidOnly: ci,
   retries: ci ? 1 : 0,
-  // A pass on retry is flaky, not green (ecosystem 6.3). CI sets PW_FAIL_ON_FLAKY=1 on main and
-  // release pull requests; elsewhere the flaky count is only reported as a warning.
+  // A pass on retry is flaky, not green (ecosystem 6.3). CI sets PW_FAIL_ON_FLAKY=1 on every pull
+  // request and push. The JSON report keeps every attempt of a retried test, so the first-attempt
+  // failure stays on record (scorecard flake.count reads it from the uploaded artifact).
   failOnFlakyTests: process.env.PW_FAIL_ON_FLAKY === "1",
   reporter: ci
     ? [

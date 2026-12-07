@@ -5,7 +5,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { es } from "#shared/i18n/es.ts";
+import { es } from "#shared/i18n/messages/client.ts";
 import { Dialog } from "#shared/kit/dialog.tsx";
 import { StatusPill } from "#shared/kit/status-pill.tsx";
 import { CopyButton } from "./copy-button.tsx";

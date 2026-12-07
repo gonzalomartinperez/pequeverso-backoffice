@@ -1,6 +1,6 @@
 "use client";
 
-import { es } from "#shared/i18n/es.ts";
+import { es } from "#shared/i18n/messages/client.ts";
 import { ConfirmDialog } from "../access/confirm-dialog.tsx";
 import { authClient } from "../auth-client.ts";
 

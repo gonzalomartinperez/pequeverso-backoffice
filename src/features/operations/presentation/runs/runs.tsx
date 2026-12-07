@@ -11,7 +11,9 @@ export function RunsGrid({ summary }: { summary: OpsSummary }) {
         summary.windows.map((window) => <Runs key={window.hours} window={window} />)
       ) : (
         <Section id="runs" title={es.operations.runs.title}>
-          <p className="text-small text-copy">{es.operations.runs.noMetrics(f.UNAVAILABLE)}</p>
+          <p className="text-small text-sys-fg-secondary">
+            {es.operations.runs.noMetrics(f.UNAVAILABLE)}
+          </p>
         </Section>
       )}
     </div>
@@ -100,7 +102,7 @@ function Runs({ window }: { window: RunWindow }) {
               </table>
             </TableRegion>
           ) : (
-            <p className="text-small text-copy">{failureEmptyMessage(r.failed)}</p>
+            <p className="text-small text-sys-fg-secondary">{failureEmptyMessage(r.failed)}</p>
           )}
         </div>
       </div>

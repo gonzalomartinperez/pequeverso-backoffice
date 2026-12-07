@@ -58,9 +58,18 @@ engine projects chromium, firefox, webkit, mobile-webkit (iPhone 15) and mobile-
 all depending on `setup`. Pull requests run `npm run test:browser:pr` (chromium and mobile-webkit)
 and install only those engines; push, merge queue and manual runs run every project, which is the
 nightly engine set; `browser-nightly.yml` (not a ci-gate prerequisite) runs every project on a schedule, with `failOnFlakyTests`, and on pull requests that touch it. GitHub schedules only fire from `main`, so the schedule activates at M7.
-`retries: 1` on CI; a pass on retry is flaky, reported as a warning, and `failOnFlakyTests` is on
-for `main` and pull requests into `main`. `backoffice.spec.ts` was split by area with every test
+`retries: 1` on CI; a pass on retry is flaky and `failOnFlakyTests` (`PW_FAIL_ON_FLAKY=1`) fails the
+job on every pull request and push. The JSON reports keep every attempt and are uploaded as the
+`playwright-results` artifact; the scorecard counts them as `flake.count` (ratchet 0,
+`quality/ratchets/flake.json`). Pull requests also repeat each changed `tests/browser/*.spec.ts`
+(at most six) three times with `--retries=0`. `backoffice.spec.ts` was split by area with every test
 kept (70 listed IDs before the split, the same 70 after, plus the new setup and viewer tests).
+The Browser job is sharded three ways (`--shard=N/3`, whole spec files, `setup` runs in every
+shard; the kit suite runs in shard 3, the changed-spec repeat in shard 1); it took 13 minutes in one
+job. CI wall-clock is tracked in `quality/ratchets/ci-duration.json` (p50 and p95 over the last 30
+green pull-request runs, measured on 2026-12-05 before the sharding: 6.6 and 17.2 minutes, warn
+mode); the profile budgets (p50 6, p95 12 minutes for code changes) are the targets and the p95
+target is not met yet. Lower the ratchet once 30 runs after the change exist.
 Fake-provider tests do not verify real provider credentials.
 
 Run `nvm use` and `npm ci`, then:
@@ -143,7 +152,7 @@ FC_NUM_RUNS=1000 FC_FUZZ_RUNS=5000 node --test tests/unit/properties.test.ts tes
 Nightly workflow wiring is deferred to M2.10. Tests use committed synthetic examples,
 bounded mutations and explicit invitation timestamps, with no network calls.
 
-## Performance budgets (warn mode, M2.8)
+## Performance budgets (enforced, M2.8 and audit task 7)
 
 - **Bundle**: the `build` job runs `node scripts/check-bundle.ts` after the build. Next 16
   (`--webpack`) has no `app-build-manifest.json` and no `route-bundle-stats.json`; first-load JS
@@ -188,6 +197,12 @@ digest move or a signed Debian security pin. The PostgreSQL artifact pins its se
 exact Debian versions and is built without cache, so a superseded version fails the build loudly;
 refresh the pins from the Debian archive (or move the base digest) in a normal task PR.
 
+The `attest` job (push to develop or main) saves the release-candidate app image
+(`docker save`, kept one day as `rc-image`), attests build provenance and the CycloneDX SBOM of the
+same image against the archive's SHA-256 digest with `actions/attest`, verifies both with
+`gh attestation verify --repo`, and keeps the bundles as `rc-provenance` (30 days). The subject is
+the archive, not a registry digest, because publication to GHCR stays off until M7 (DR-13).
+
 ## Scheduled supply-chain workflows
 
 All three call or copy the pinned `engineering-standards` v1.0.0 templates:
@@ -227,8 +242,12 @@ suppressions and missing doc links, reads every `quality/ratchets/*.json`, and w
 named gap with a reason and the milestone that closes it; a gap is never a number. It fails when a
 measurement is worse than its ratchet, when a command crashes or a ratchet or artifact is incomplete,
 and (on pull requests, `--base origin/<base>`) when a ratchet file is looser than at the base branch (a file may set `"mode": "warn"` for the 14-day maturity
-window). Coverage, bundle and Lighthouse readings are accepted through `--coverage`, `--bundle` and
-`--lighthouse` and are named gaps until a run supplies them.
+window). The job downloads the latest green develop artifacts and passes them: `--coverage`,
+`--bundle`, `--lighthouse`, `--mutation` (nightly report), `--flake` (Playwright JSON of every
+shard), `--ci-runs` (p50 and p95 of the last 30 green pull-request runs) and `--alerts` (open high
+or critical code-scanning alerts). An input that cannot be fetched leaves a named gap, never a zero.
+An axis with any named gap reports `partial`, never `pass`; the run prints every gap and whether it
+is judged by the evaluator or only waiting for an artifact.
 
 The `Contract drift` job runs `scripts/contract-drift.ts`: it fetches the pinned producer files
 from the API repository's `develop` branch over public raw GitHub URLs (no token), reports

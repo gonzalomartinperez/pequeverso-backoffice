@@ -1,4 +1,4 @@
-import { es } from "#shared/i18n/es.ts";
+import { es } from "#shared/i18n/messages/client.ts";
 import { StatusPill } from "#shared/kit/status-pill.tsx";
 import type { RunRow } from "./rows.ts";
 

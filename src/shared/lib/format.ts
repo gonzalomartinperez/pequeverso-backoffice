@@ -1,4 +1,4 @@
-import { es } from "#shared/i18n/es.ts";
+import { es } from "#shared/i18n/messages/client.ts";
 
 /** Spanish display helpers. Every function renders `null` as the same honest placeholder. */
 export const UNAVAILABLE = es.common.unavailable;

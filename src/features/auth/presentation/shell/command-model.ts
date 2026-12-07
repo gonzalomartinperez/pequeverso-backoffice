@@ -1,4 +1,4 @@
-import { es } from "#shared/i18n/es.ts";
+import { es } from "#shared/i18n/messages/client.ts";
 import { nextIndex } from "#shared/kit/roving.ts";
 import { destinationsFor } from "./nav-model.ts";
 import { type CommandAction, GO_KEYS } from "./shortcut-model.ts";
