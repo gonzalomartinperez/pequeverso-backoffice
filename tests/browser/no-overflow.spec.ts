@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { axe, newPage, OWNER_STATE, prepare, SHOTS } from "./support.ts";
 
-// M2.6 and M3.1 (A-P1-1): no route may scroll sideways at the four reference widths (WCAG 1.4.10 reflow).
+// M2.6 and M3.1 (A-P1-1): no route may scroll sideways at the five reference widths (WCAG 1.4.10 reflow).
 // Signed in as the owner (auth.setup.ts), who can open every route including /panel/accesos.
 test.use({ storageState: OWNER_STATE });
 
@@ -15,7 +15,7 @@ const ROUTES = [
   "/panel/accesos/auditoria",
   "/panel/cuenta",
 ] as const;
-const WIDTHS = [320, 390, 768, 1440] as const;
+const WIDTHS = [320, 390, 768, 1440, 1920] as const;
 
 for (const route of ROUTES)
   for (const width of WIDTHS)
