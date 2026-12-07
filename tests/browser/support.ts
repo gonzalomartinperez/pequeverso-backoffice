@@ -19,6 +19,26 @@ export async function variant(name: string) {
   await fetch(`${OPS}/__variant?name=${name}`);
 }
 
+/** The second server of the stack: the same build with product analytics reads ON. */
+export const ANALYTICS_ORIGIN = "http://localhost:3242";
+
+/** The second server starts next to the first one: wait until it answers. */
+export async function analyticsReady() {
+  await expect
+    .poll(async () => (await fetch(`${ANALYTICS_ORIGIN}/healthz`).catch(() => null))?.ok ?? false)
+    .toBe(true);
+}
+
+/** Variant of the SYNTHETIC product analytics aggregates served by the mock (default `ok`). */
+export async function analyticsVariant(name: string) {
+  await fetch(`${OPS}/__analytics?name=${name}`);
+}
+
+/** How many reads of the private analytics endpoint the mock has received. */
+export async function analyticsHits(): Promise<number> {
+  return Number(await (await fetch(`${OPS}/__analytics-hits`)).text());
+}
+
 /** Records CSP violations so every test can assert the strict policy breaks nothing. */
 async function watchCsp(page: Page) {
   await page.addInitScript(() => {
@@ -89,6 +109,7 @@ export async function newPage(browser: Browser) {
 /** Every backoffice test starts from the full synthetic ops variant with CSP monitoring. */
 export async function prepare(page: Page) {
   await variant("full");
+  await analyticsVariant("ok");
   await watchCsp(page);
 }
 
