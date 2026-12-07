@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { describe, it } from "node:test";
 import { parseConfig } from "../../src/server/env-parse.ts";
-import { assertDisposableDatabase } from "../../src/server/fixture-safety.ts";
+import { assertDisposableDatabase, isLoopbackUrl } from "../../src/server/fixture-safety.ts";
 
 const PROBE = "fixture-redaction-probe";
 
@@ -97,5 +97,84 @@ describe("fixture safety", () => {
         DATABASE_URL: "postgres://u:p@db/x",
       }),
     );
+  });
+
+  it("recognises loopback hosts only, and treats unparsable values as not loopback", () => {
+    for (const ok of [
+      "http://localhost:3241",
+      "http://127.0.0.1:8238",
+      "http://[::1]:8238",
+      "https://LOCALHOST/x",
+    ])
+      assert.equal(isLoopbackUrl(ok), true, ok);
+    for (const bad of [
+      "https://example.com",
+      "http://localhost.example.com",
+      "http://127.0.0.2",
+      "http://0.0.0.0",
+      "not a url",
+      "",
+    ])
+      assert.equal(isLoopbackUrl(bad), false, bad);
+  });
+
+  it("explains each refusal with a fixed message that never echoes the value", () => {
+    const refuse = (value: string | undefined, requireTestName: boolean, message: RegExp) =>
+      assert.throws(
+        () => assertDisposableDatabase(value, requireTestName),
+        (error: unknown) => {
+          assert.ok(error instanceof Error);
+          assert.match(error.message, message);
+          assert.match(error.message, /\(value redacted\)$/);
+          assert.doesNotMatch(error.message, new RegExp(PROBE));
+          return true;
+        },
+      );
+    refuse(undefined, false, /^A disposable loopback PostgreSQL URL is required/);
+    refuse("", false, /^A disposable loopback PostgreSQL URL is required/);
+    refuse(`nonsense-${PROBE}`, false, /^A disposable loopback PostgreSQL URL is required/);
+    refuse(
+      `postgres://u:${PROBE}@db.example.com/x_test`,
+      false,
+      /^Test databases must be on a loopback host/,
+    );
+    refuse(
+      `mysql://u:${PROBE}@127.0.0.1/x_test`,
+      false,
+      /^Test databases must be on a loopback host/,
+    );
+    refuse(
+      `http://u:${PROBE}@127.0.0.1/x_test`,
+      false,
+      /^Test databases must be on a loopback host/,
+    );
+    refuse(
+      `postgres://u:${PROBE}@127.0.0.1/x_test?sslmode=require`,
+      false,
+      /^Test database query parameters and fragments are forbidden/,
+    );
+    refuse(
+      `postgres://u:${PROBE}@127.0.0.1/prod`,
+      true,
+      /^Test databases must have a test\/fixture name/,
+    );
+  });
+
+  it("accepts both PostgreSQL schemes on every loopback spelling", () => {
+    for (const url of [
+      "postgres://u:p@127.0.0.1:5432/x",
+      "postgresql://u:p@127.0.0.1:5432/x",
+      "postgres://u:p@localhost/x",
+      "postgresql://u:p@[::1]:5432/x",
+    ])
+      assert.equal(assertDisposableDatabase(url, false), url);
+  });
+
+  it("matches the disposable name case-insensitively on the path only", () => {
+    for (const name of ["x_TEST", "Fixture_db", "e2e_fixture", "mytestdb"])
+      assert.doesNotThrow(() => assertDisposableDatabase(`postgres://u:p@127.0.0.1/${name}`, true));
+    // The host or the user name containing "test" does not make a database disposable.
+    assert.throws(() => assertDisposableDatabase("postgres://test:p@localhost/prod", true));
+    assert.doesNotThrow(() => assertDisposableDatabase("postgres://u:p@127.0.0.1/prod", false));
   });
 });

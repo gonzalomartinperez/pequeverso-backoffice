@@ -1,84 +1,91 @@
-"use client";
-import { useState } from "react";
 import { es } from "#shared/i18n/es.ts";
-import { profile, type Selection } from "../domain/report.ts";
+import { type Chip, FilterChips } from "#shared/ui/filter-chips.tsx";
+import {
+  changed,
+  offsets,
+  periods,
+  routes,
+  sectionsOf,
+  type View,
+  viewHref,
+  viewports,
+} from "../domain/filters.ts";
+import type { Selection } from "../domain/report.ts";
 
-const inputClass =
-  "min-h-11 rounded-md border border-line bg-surface px-3 text-body text-ink focus-visible:outline-2 focus-visible:outline-ring";
-export function AnalyticsFilters({ selection }: { selection: Selection }) {
-  const [route, setRoute] = useState(selection.route);
-  const [section, setSection] = useState(selection.section_id);
-  const sections = route === "all" ? [...new Set(Object.values(profile).flat())] : profile[route];
+const t = es.analytics.filters;
+const PERIOD: Record<Selection["period"], string> = { day: t.day, week: t.week, month: t.month };
+const OFFSET: Record<Selection["offset"], string> = {
+  0: t.current,
+  1: t.previous,
+  2: t.twoBefore,
+};
+const ROUTE: Record<string, string> = {
+  all: t.allPages,
+  "/": t.home,
+  "/grafismo-fonetico/": t.phoneticGraphism,
+};
+const VIEWPORT: Record<Selection["viewport_bucket"], string> = {
+  all: t.allViewports,
+  mobile: t.mobile,
+  tablet: t.tablet,
+  desktop: t.desktop,
+};
+
+/** Chips for one field: each links to the view with only that field changed. */
+function chips<K extends keyof Selection>(
+  view: View,
+  key: K,
+  options: readonly Selection[K][],
+  label: (value: Selection[K]) => string,
+): Chip[] {
+  return options.map((value) => ({
+    id: String(value),
+    label: label(value),
+    href: viewHref(changed(view, { [key]: value })),
+    active: view.selection[key] === value,
+  }));
+}
+
+/** Period and interval: the range of the report. */
+function RangePicker({ view }: { view: View }) {
   return (
-    <form method="get" action="/panel/analitica" className="flex flex-wrap items-end gap-3">
-      <label className="grid gap-1 text-small">
-        {es.analytics.filters.period}
-        <select name="period" defaultValue={selection.period} className={inputClass}>
-          <option value="day">{es.analytics.filters.day}</option>
-          <option value="week">{es.analytics.filters.week}</option>
-          <option value="month">{es.analytics.filters.month}</option>
-        </select>
-      </label>
-      <label className="grid gap-1 text-small">
-        {es.analytics.filters.interval}
-        <select name="offset" defaultValue={selection.offset} className={inputClass}>
-          <option value="0">{es.analytics.filters.current}</option>
-          <option value="1">{es.analytics.filters.previous}</option>
-          <option value="2">{es.analytics.filters.twoBefore}</option>
-        </select>
-      </label>
-      <label className="grid gap-1 text-small">
-        {es.analytics.filters.page}
-        <select
-          name="route"
-          value={route}
-          onChange={(event) => {
-            setRoute(event.target.value as Selection["route"]);
-            setSection("all");
-          }}
-          className={inputClass}
-        >
-          <option value="all">{es.analytics.filters.allPages}</option>
-          <option value="/">{es.analytics.filters.home}</option>
-          <option value="/grafismo-fonetico/">{es.analytics.filters.phoneticGraphism}</option>
-        </select>
-      </label>
-      <label className="grid gap-1 text-small">
-        {es.analytics.filters.section}
-        <select
-          name="section_id"
-          value={section}
-          onChange={(event) => setSection(event.target.value as Selection["section_id"])}
-          className={inputClass}
-        >
-          <option value="all">{es.analytics.filters.allSections}</option>
-          {sections.map((id) => (
-            <option key={id} value={id}>
-              {id}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="grid gap-1 text-small">
-        {es.analytics.filters.viewport}
-        <select
-          name="viewport_bucket"
-          defaultValue={selection.viewport_bucket}
-          className={inputClass}
-        >
-          <option value="all">{es.analytics.filters.allViewports}</option>
-          <option value="mobile">{es.analytics.filters.mobile}</option>
-          <option value="tablet">{es.analytics.filters.tablet}</option>
-          <option value="desktop">{es.analytics.filters.desktop}</option>
-        </select>
-      </label>
-      <input type="hidden" name="locale" value="es" />
-      <button
-        type="submit"
-        className="min-h-11 rounded-pill bg-action px-5 font-bold text-on-action focus-visible:outline-2 focus-visible:outline-ring"
-      >
-        {es.analytics.filters.submit}
-      </button>
-    </form>
+    <div className="flex flex-wrap gap-x-8 gap-y-3" data-testid="range-picker">
+      <FilterChips
+        label={t.period}
+        chips={chips(view, "period", periods, (value) => PERIOD[value])}
+      />
+      <FilterChips
+        label={t.interval}
+        chips={chips(view, "offset", offsets, (value) => OFFSET[value])}
+      />
+    </div>
+  );
+}
+
+export function FilterBar({ view }: { view: View }) {
+  const { selection } = view;
+  return (
+    <div className="flex flex-col gap-4" data-testid="filter-bar">
+      <RangePicker view={view} />
+      <div className="flex flex-wrap gap-x-8 gap-y-3">
+        <FilterChips
+          label={t.page}
+          chips={chips(view, "route", routes, (value) => ROUTE[value] ?? value)}
+        />
+        <FilterChips
+          label={t.section}
+          chips={chips(
+            view,
+            "section_id",
+            ["all", ...sectionsOf(selection.route)] as Selection["section_id"][],
+            (value) => (value === "all" ? t.allSections : (es.analytics.sections[value] ?? value)),
+          )}
+        />
+        <FilterChips
+          label={t.viewport}
+          chips={chips(view, "viewport_bucket", viewports, (value) => VIEWPORT[value])}
+        />
+      </div>
+    </div>
   );
 }

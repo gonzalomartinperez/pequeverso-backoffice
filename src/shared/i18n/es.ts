@@ -136,6 +136,10 @@ export const es = {
       failures: "Fallos por código",
       share: (count: string, pct: string) => `${count} (${pct})`,
       p50p95: (p50: string, p95: string) => `p50 ${p50} · p95 ${p95}`,
+      typicalSlow: (typical: string, slow: string) => `${typical} / ${slow}`,
+      technical: "Detalle técnico (percentiles)",
+      technicalFirstText: "Primer texto (TTFT)",
+      technicalFullReply: "Respuesta completa",
       tokens: "Tokens",
       latency: "Tiempos",
       tokenInput: "Entrada",
@@ -373,6 +377,22 @@ export const es = {
   },
   analytics: {
     title: "Actividad del sitio",
+    localSuffix: "· prueba local",
+    productionSuffix: "· producción",
+    badge: {
+      synthetic: "Datos de prueba (sintéticos)",
+      production: "Clasificados como producción por la API",
+      unknown: "Sin clasificación de datos",
+    },
+    syntheticData: "Datos sintéticos.",
+    productionData: "Datos clasificados como producción por la API.",
+    unclassifiedData: "Sin clasificación de datos disponible.",
+    reportScope:
+      "Son eventos recibidos, no personas, visitas únicas ni conversiones. Esta vista no activa la recopilación ni verifica el despliegue del colector.",
+    coverage: "Solo eventos recibidos; no son personas, pedidos ni conversión",
+    filtersTitle: "Filtros",
+    filtersDescription:
+      "Cada filtro es un enlace: cambia la dirección y se lee de nuevo el informe.",
     filters: {
       period: "Período (UTC)",
       day: "Día",
@@ -393,53 +413,26 @@ export const es = {
       mobile: "Menos de 768 px",
       tablet: "768 a 1023 px",
       desktop: "1024 px o más",
-      submit: "Consultar",
     },
     status: {
+      disabledTitle: "La lectura de actividad está desactivada",
       disabled: "Lectura de analítica desactivada. No hay un informe disponible.",
-      invalidSelection: "La selección no es válida. Elige una página y una sección compatibles.",
+      disabledNote:
+        "Es el ajuste por defecto: mientras esté desactivada no se lee ningún dato privado. Quien administra el servicio puede activarla de forma explícita.",
+      unavailableTitle: "No se pudo leer la actividad",
       unavailable:
         "No disponible. No se pudo obtener un informe válido; no se muestran ceros en su lugar.",
+      unavailableNote: "Vuelve a intentarlo en unos minutos.",
     },
-    localSuffix: "· prueba local",
-    productionSuffix: "· producción",
-    syntheticData: "Datos sintéticos.",
-    productionData: "Datos clasificados como producción por la API.",
-    unclassifiedData: "Sin clasificación de datos disponible.",
-    reportScope:
-      "Son eventos recibidos, no personas, visitas únicas ni conversiones. Esta vista no activa la recopilación ni verifica el despliegue del colector.",
-    filtersTitle: "Consultar un intervalo",
-    filtersDescription:
-      "Todos los filtros afectan todas las cifras. La consulta se envía al pulsar Consultar.",
     receivedEvents: "Eventos recibidos",
-    pageViews: "Vistas de página",
-    sectionViews: "Exposiciones de sección",
-    pointerClicks: "Clics de puntero",
-    pointerClicksHint: "No incluye activaciones por teclado.",
+    metricsLabel: "Totales del intervalo",
+    pageViews: "Visitas de página",
+    sectionViews: "Vistas de sección",
+    pointerClicks: "Clics públicos",
+    pointerClicksHint: "Solo clics de puntero; no incluye activaciones por teclado.",
+    noEvents: "Sin eventos",
     noReceivedEvents:
       "No hay eventos recibidos para esta selección. Esto no demuestra que el sitio no tuvo tráfico.",
-    utcCalendar: "Calendario UTC",
-    dailyEvents: "Eventos por día",
-    dailyCaption: "Conteos recibidos por día; sin estimaciones de personas.",
-    dayUtc: "Día UTC",
-    exposures: "Exposiciones",
-    eventsByCountry: "Eventos por país",
-    countryCollectionDisabled:
-      "Configuración actual: país desactivado. Puede haber agregados históricos con país. No informa nacionalidad ni ubicación personal.",
-    countryCollectionProxy:
-      "Configuración actual: cabecera de proxy confiable. Esta vista no verifica el proxy ni la procedencia de cada evento. No informa nacionalidad ni ubicación personal.",
-    countryGroups: "Eventos por grupo de país",
-    countryCaption: "Suma de los tres tipos de eventos, no solo vistas de página.",
-    group: "Grupo",
-    events: "Eventos",
-    unknownCountry: "País no informado",
-    withheldCountries: "Grupos retenidos por umbral (menos de 3 por país)",
-    clickGrid: "Cuadrícula agregada de clics",
-    clickGridDescription:
-      "8 × 8 celdas de la sección; solo se muestran grupos de al menos 3 clics. Una celda ausente puede no tener eventos o estar retenida; no se representa como cero.",
-    selectGrid: "Selecciona una página y una sección concretas para ver la cuadrícula.",
-    gridCaption: "Solo celdas publicadas; coordenadas enteras de 0 a 7.",
-    gridCell: "Celda (columna, fila)",
     currentInterval: "Intervalo actual parcial.",
     pastInterval: "Intervalo calendario anterior.",
     noRecords: "Sin registros",
@@ -447,8 +440,52 @@ export const es = {
       `${start} a ${end}, fin excluido. ${interval}`,
     observedEvents: (first: string, last: string) =>
       `Primer evento recibido: ${first}. Último: ${last}. No indica cuándo se activó el canal ni su disponibilidad.`,
+    daily: {
+      title: "Por día",
+      description:
+        "Días UTC del intervalo. El informe solo trae filas de días con eventos: un día rayado no tuvo eventos recibidos y no se dibuja como cero.",
+      gap: "Sin eventos recibidos",
+      measure: "Medida",
+      chart: (measure: string) => `${measure} por día`,
+      caption: (measure: string) => `${measure} por día UTC; sin estimaciones de personas.`,
+      head: "Día UTC",
+      empty: "No hay días con eventos para dibujar.",
+    },
+    eventsByCountry: "Eventos por país",
+    countryCollectionDisabled:
+      "Configuración actual: país desactivado. Puede haber agregados históricos con país. No informa nacionalidad ni ubicación personal.",
+    countryCollectionProxy:
+      "Configuración actual: cabecera de proxy confiable. Esta vista no verifica el proxy ni la procedencia de cada evento. No informa nacionalidad ni ubicación personal.",
+    countryCollectionOff:
+      "El país está desactivado en la configuración actual: no hay filas que mostrar.",
+    countryLabel: "Eventos por grupo de país",
+    countryCaption: "Suma de los tres tipos de eventos, no solo vistas de página.",
+    group: "Grupo",
+    events: "Eventos",
+    shareOfEvents: "Parte del total",
+    unknownCountry: "País no informado",
+    withheldCountries: "Grupos reservados (menos de 3 por país)",
+    clickGrid: "Cuadrícula agregada de clics",
+    clickGridDescription:
+      "8 × 8 celdas de la sección; solo se publican celdas con al menos 3 clics. Una celda sin número puede no tener clics o estar reservada; nunca se dibuja como cero.",
+    selectGrid: "Elige una página y una sección concretas para ver la cuadrícula.",
+    gridEmpty: "No se recibieron clics en esta sección durante el intervalo.",
+    gridWithheldOnly: "Hay clics, pero ninguna celda llega a 3: no se muestran.",
+    gridWithheldNote:
+      "Hay más clics en celdas con menos de 3 por celda: no se muestran ni se cuentan aquí. El informe no dice en qué celdas están.",
+    withheldPerCell: "menos de 3 por celda",
+    gridCaption: "Solo celdas publicadas; coordenadas enteras de 0 a 7.",
+    gridCell: "Celda (columna, fila)",
     gridCounts: (visible: string, withheld: string, unselected: string) =>
-      `Clics visibles: ${visible} · Retenidos: ${withheld} · Sin cuadrícula seleccionada: ${unselected}.`,
+      `Clics visibles: ${visible} · Reservados: ${withheld} · Sin cuadrícula seleccionada: ${unselected}.`,
+    sections: {
+      hero: "Portada",
+      leer: "Leer",
+      bebe: "Bebé",
+      preguntas: "Preguntas",
+      incluye: "Qué incluye",
+      metodo: "Método",
+    } as Record<string, string>,
   },
   shell: {
     primaryNav: "Principal",
@@ -597,10 +634,10 @@ export const es = {
       accepted: "Aceptadas",
       refusedBeforeReply: "Rechazadas antes de responder",
       replacedByRules: "Respuestas reemplazadas por reglas",
-      firstTextQuantiles: "Primer texto (p50 / p95)",
+      firstTextQuantiles: "Primer texto (típico / lento)",
       firstTextHint:
         "Desde que la API acepta la pregunta hasta el primer fragmento emitido por la API.",
-      fullReplyQuantiles: "Respuesta completa (p50 / p95)",
+      fullReplyQuantiles: "Respuesta completa (típico / lento)",
       fullReplyHint: "Hasta la respuesta final validada, solo ejecuciones completadas.",
       inputTokens: "Tokens de entrada (en caché)",
       outputTokens: "Tokens de salida (razonamiento)",
@@ -608,6 +645,11 @@ export const es = {
       code: "Código",
       count: "Cantidad",
       noFailures: "Sin fallos registrados en esta ventana.",
+      failuresWithoutReasons: (failed: string, one: boolean) =>
+        one
+          ? `${failed} ejecución fallida, sin el motivo desglosado.`
+          : `${failed} ejecuciones fallidas, sin el motivo desglosado.`,
+      failuresUnknown: "No hay detalle de fallos disponible para esta ventana.",
       outcome: {
         completed: "Completada",
         failed: "Fallida",
@@ -659,27 +701,6 @@ export const es = {
       "Lecturas opcionales del proceso y del servicio; no acreditan disponibilidad del proveedor.",
     readingDates: (since: string, generated: string) =>
       `Métricas registradas desde: ${since}. Resumen generado por la API el ${generated}.`,
-    availability: {
-      title: "¿Puede responder ahora?",
-      description:
-        "Estado declarado por la API en esta lectura, no un historial de uptime ni una comprobación del proveedor.",
-      instantAvailability: "DISPONIBILIDAD PUNTUAL",
-      acceptsQuestions: "Acepta preguntas",
-      refusesQuestions: "No acepta preguntas",
-      declaredStatus: "Estado declarado en esta lectura.",
-      remainingMonthlyBudget: "PRESUPUESTO RESTANTE DEL MES",
-      safetyCutoff:
-        "Hasta el corte de seguridad mensual, con reservas pendientes y estimadas incluidas.",
-      completedResponses: "RESPUESTAS COMPLETADAS · 24 H",
-      completedDescription: "No mide disponibilidad; las omisiones no se convierten en cero.",
-      firstTextP95: "PRIMER TEXTO · P95 · 24 H",
-      firstTextDescription:
-        "Desde la aceptación hasta el primer fragmento emitido por la API; no hasta la respuesta final.",
-      yes: "sí",
-      no: "no",
-      assistantEnabled: (status: string) =>
-        `Asistente habilitado en la API: ${status}. La tienda tiene su propio interruptor y no se lee desde aquí.`,
-    },
     service: {
       title: "Servicio",
       model: "Modelo",
@@ -745,7 +766,7 @@ export const es = {
       failures: "Fallos 24 h",
       failuresShare: (share: string) => `${share} de las aceptadas`,
       noAccepted: "Sin ejecuciones aceptadas",
-      firstText: "Primer texto típico (p50)",
+      firstText: "Primer texto típico",
       firstTextNote: "Desde que la API acepta la pregunta.",
       meaning: "¿Qué significa?",
       meaningP50:
@@ -809,7 +830,7 @@ export const es = {
       code: "Código",
       language: "Idioma",
       slow: (threshold: string) => `Solo las lentas (más de ${threshold})`,
-      slowHint: "Superan el p95 de las ejecuciones completadas en 24 h.",
+      slowHint: "Superan el tiempo que cubre al 95 % de las ejecuciones completadas en 24 h.",
     },
     languages: { es: "Español", en: "Inglés" },
     columns: {
