@@ -120,7 +120,7 @@
             "noExcessiveCognitiveComplexity": {
               "level": "error",
               "options": {
-                "maxAllowedComplexity": 59
+                "maxAllowedComplexity": 25
               }
             }
           }
