@@ -24,7 +24,7 @@ export function BrandMark({
       height={size}
       decoding="async"
       style={{ width: size, height: size }}
-      className={cn("shrink-0 rounded-full bg-white object-cover ring-1 ring-line", className)}
+      className={cn("shrink-0 rounded-full bg-white object-cover ring-1 ring-sys-line", className)}
     />
   );
 }

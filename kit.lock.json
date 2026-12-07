@@ -1,10 +1,22 @@
 {
   "version": 1,
-  "kitHash": "2520749f6bb968884b939ab00669f655524d89a5e3db7abfe3aed24ec59ea27d",
+  "kitHash": "0654a9ba88ed0f1b63f6a32e7040d61146e9bdc8ec249685e4fac3e8eac9531a",
   "files": [
     {
+      "path": "src/shared/kit/badge.tsx",
+      "sha256": "b092f6e84d441664963a1dd13bdda991449cffff35a5e82d9f9eda401f393598"
+    },
+    {
+      "path": "src/shared/kit/button-styles.ts",
+      "sha256": "565dc34906a93368123fdd69ac849cd48000fe0cdc9ab0bc750c765ed4ffbcf1"
+    },
+    {
       "path": "src/shared/kit/button.tsx",
-      "sha256": "67cb844b9afd898421fd3ddae0923a29e883dd71ddd2073e0781a7c91639e1f7"
+      "sha256": "4842ef871c09baff926a379b96c00b15414c3d5fce6bd69a5a8dab02877a533d"
+    },
+    {
+      "path": "src/shared/kit/callout.tsx",
+      "sha256": "54c661aa9b301c120c2137e53090ad31c9d0d67fb7e1909295f101f708d8aa4d"
     },
     {
       "path": "src/shared/kit/dialog.tsx",

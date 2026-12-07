@@ -1,8 +1,8 @@
 import { Activity, CircleCheck, FlaskConical, TriangleAlert } from "lucide-react";
 import { es } from "#shared/i18n/es.ts";
+import { Badge } from "#shared/kit/badge.tsx";
+import { Callout } from "#shared/kit/callout.tsx";
 import * as f from "#shared/lib/format.ts";
-import { Badge } from "#shared/ui/badge.tsx";
-import { Callout } from "#shared/ui/callout.tsx";
 import { Facts, Section } from "#shared/ui/sections.tsx";
 import type { TelemetryReading } from "../application/ports.ts";
 
@@ -22,29 +22,31 @@ function lifetime(seconds: number): string {
 function Unavailable({ disabled }: { disabled: boolean }) {
   return (
     <Section id="telemetry" title={es.telemetry.title} description={es.telemetry.description}>
-      <p className="text-small text-copy">
+      <p className="text-small text-sys-fg-secondary">
         <strong>{f.UNAVAILABLE}.</strong>{" "}
         {disabled ? es.telemetry.disabled : es.telemetry.invalidSample}{" "}
         {es.telemetry.summaryStillAvailable}
       </p>
-      <p className="mt-2 text-tiny text-muted">{es.telemetry.availabilityCaveat}</p>
+      <p className="mt-2 text-tiny text-sys-fg-muted">{es.telemetry.availabilityCaveat}</p>
     </Section>
   );
 }
 
 function Readiness({ ready, checkedAt }: { ready: boolean; checkedAt: Date | null }) {
   return (
-    <div className="rounded-md bg-surface-sunken p-4">
-      <p className="flex items-center gap-2 font-extrabold text-ink">
+    <div className="rounded-card bg-sys-surface-inset p-4">
+      <p className="flex items-center gap-2 font-extrabold text-sys-fg">
         {ready ? (
-          <CircleCheck aria-hidden="true" className="size-5 text-icon" />
+          <CircleCheck aria-hidden="true" className="size-5 text-sys-fg-secondary" />
         ) : (
-          <TriangleAlert aria-hidden="true" className="size-5 text-danger" />
+          <TriangleAlert aria-hidden="true" className="size-5 text-sys-critical-fg" />
         )}
         {es.telemetry.apiReadiness(ready ? es.telemetry.ready : es.telemetry.notReady)}
       </p>
-      <p className="mt-2 text-small text-copy">{es.telemetry.readinessDescription}</p>
-      <p className="mt-2 text-tiny text-muted">{es.telemetry.checkedAt(f.when(checkedAt))}</p>
+      <p className="mt-2 text-small text-sys-fg-secondary">{es.telemetry.readinessDescription}</p>
+      <p className="mt-2 text-tiny text-sys-fg-muted">
+        {es.telemetry.checkedAt(f.when(checkedAt))}
+      </p>
     </div>
   );
 }
@@ -60,7 +62,7 @@ export function Telemetry({ reading }: { reading: TelemetryReading }) {
       description={es.telemetry.sampleDescription(f.when(t.generatedAt))}
     >
       {t.synthetic ? (
-        <Callout tone="notice" role="note" data-testid="telemetry-fixture-banner">
+        <Callout tone="warn" role="note" data-testid="telemetry-fixture-banner">
           <FlaskConical aria-hidden="true" />
           <p>
             <strong>{es.telemetry.syntheticTitle}</strong>
@@ -70,23 +72,25 @@ export function Telemetry({ reading }: { reading: TelemetryReading }) {
       ) : null}
       <div className="mt-4 grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-3">
         <Readiness ready={t.readiness.ready} checkedAt={t.readiness.checkedAt} />
-        <div className="rounded-md bg-surface-sunken p-4">
-          <p className="flex items-center gap-2 font-extrabold text-ink">
-            <Activity aria-hidden="true" className="size-5 text-icon" />
+        <div className="rounded-card bg-sys-surface-inset p-4">
+          <p className="flex items-center gap-2 font-extrabold text-sys-fg">
+            <Activity aria-hidden="true" className="size-5 text-sys-fg-secondary" />
             {es.telemetry.activeRuns(f.count(t.activeRuns), f.count(t.maxConcurrentRuns))}
           </p>
-          <p className="mt-2 text-small text-copy">{es.telemetry.capacityDescription}</p>
-          <p className="mt-2 text-tiny text-muted">
+          <p className="mt-2 text-small text-sys-fg-secondary">
+            {es.telemetry.capacityDescription}
+          </p>
+          <p className="mt-2 text-tiny text-sys-fg-muted">
             {es.telemetry.uptime(lifetime(t.processUptimeSeconds))}
           </p>
         </div>
-        <div className="rounded-md bg-surface-sunken p-4">
-          <Badge tone="quiet">{es.telemetry.providerUnchecked}</Badge>
-          <p className="mt-2 text-small text-copy">{es.telemetry.providerCaveat}</p>
+        <div className="rounded-card bg-sys-surface-inset p-4">
+          <Badge>{es.telemetry.providerUnchecked}</Badge>
+          <p className="mt-2 text-small text-sys-fg-secondary">{es.telemetry.providerCaveat}</p>
         </div>
       </div>
-      <details className="mt-5 rounded-md border border-line p-4">
-        <summary className="min-h-11 cursor-pointer [overflow-wrap:anywhere] font-extrabold text-link focus-visible:outline-3 focus-visible:outline-ring">
+      <details className="mt-5 rounded-card border border-sys-line p-4">
+        <summary className="min-h-11 cursor-pointer [overflow-wrap:anywhere] font-extrabold text-sys-fg-link focus-visible:outline-3 focus-visible:outline-sys-ring">
           {es.telemetry.diagnosticsTitle}
         </summary>
         <div className="mt-4 grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
@@ -117,7 +121,7 @@ export function Telemetry({ reading }: { reading: TelemetryReading }) {
                 },
               ]}
             />
-            <p className="mt-3 text-tiny text-muted">{es.telemetry.cgroupDescription}</p>
+            <p className="mt-3 text-tiny text-sys-fg-muted">{es.telemetry.cgroupDescription}</p>
           </div>
           <div>
             <h3 className="mb-3 text-title">{es.telemetry.httpAndTraces}</h3>
@@ -149,7 +153,7 @@ export function Telemetry({ reading }: { reading: TelemetryReading }) {
                 },
               ]}
             />
-            <p className="mt-3 text-tiny text-muted">
+            <p className="mt-3 text-tiny text-sys-fg-muted">
               {es.telemetry.countersSince(f.when(t.processStartedAt))}
             </p>
           </div>

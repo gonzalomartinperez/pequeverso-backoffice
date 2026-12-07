@@ -25,8 +25,8 @@ export default async function AuditPage({
     <div className="@container flex flex-col gap-5">
       <header className="flex flex-col gap-1">
         <h1 className="text-heading">{es.audit.title}</h1>
-        <p className="text-small text-muted">{es.audit.description}</p>
-        <p className="text-small text-muted">{es.audit.appendOnly}</p>
+        <p className="text-small text-sys-fg-muted">{es.audit.description}</p>
+        <p className="text-small text-sys-fg-muted">{es.audit.appendOnly}</p>
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-compact">
           <a className="text-sys-fg-link underline underline-offset-4" href="/panel/accesos">
             {es.audit.back}

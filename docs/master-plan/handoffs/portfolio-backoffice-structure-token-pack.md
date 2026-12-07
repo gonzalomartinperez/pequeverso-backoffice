@@ -54,3 +54,11 @@ duration sits in 150-300 ms (`base` stays 200 ms). If the sibling adopts the pac
 version; if it already copied the earlier file it needs the same two values to stay byte-identical.
 `scripts/check-literals.ts` now also lints motion durations (an offer, same as the checker above).
 No change was made in the sibling.
+
+## Update (legacy primitives retired)
+
+New kit files for anyone re-exporting with `sync-kit.ts --export`: `Callout` (info, warn, critical on the
+`sys-*` roles), `Badge`, and `button-styles.ts` (the button class recipe in a plain module, so a server
+component can style a link as a button; `button.tsx` is a client module). Already noted above and still
+current: `Dialog` `className` and `initialFocus`, and `Tabs` `data-ready`. The `kit.lock.json` hash changed
+for each. Nothing else is required of the sibling.

@@ -4,7 +4,7 @@ import { BackofficeFrame } from "#features/auth/presentation/backoffice-frame.ts
 import { SignInPanel } from "#features/auth/presentation/sign-in-panel.tsx";
 import { authReady, currentActor, enabledProviders } from "#server/auth.ts";
 import { es } from "#shared/i18n/es.ts";
-import { Callout } from "#shared/ui/callout.tsx";
+import { Callout } from "#shared/kit/callout.tsx";
 
 export const metadata: Metadata = { title: es.signIn.metadataTitle };
 
@@ -36,7 +36,7 @@ function Notices({
   return (
     <>
       {!ready || error === "unavailable" ? (
-        <Callout tone="danger" role="alert" data-testid="sign-in-unavailable">
+        <Callout tone="critical" role="alert" data-testid="sign-in-unavailable">
           <p>{es.signIn.errors.unavailable}</p>
         </Callout>
       ) : null}
@@ -46,7 +46,7 @@ function Notices({
         </Callout>
       ) : null}
       {error && error !== "unavailable" ? (
-        <Callout tone="danger" role="alert" data-testid="sign-in-error">
+        <Callout tone="critical" role="alert" data-testid="sign-in-error">
           <p>{ERRORS[error] ?? es.signIn.errors.noAccess}</p>
         </Callout>
       ) : null}
@@ -70,7 +70,7 @@ export default async function SignInPage({
       <div className="mx-auto flex w-full max-w-md flex-col gap-6 py-10">
         <header className="flex flex-col gap-2">
           <h1 className="text-heading">{es.signIn.title}</h1>
-          <p className="text-small text-copy">{es.signIn.description}</p>
+          <p className="text-small text-sys-fg-secondary">{es.signIn.description}</p>
         </header>
         <Notices ready={ready} invited={invited} error={error} />
         {ready ? <SignInPanel providers={providers} /> : null}

@@ -1,7 +1,7 @@
 import { CircleAlert, Info } from "lucide-react";
 import { es } from "#shared/i18n/es.ts";
-import { Badge } from "#shared/ui/badge.tsx";
-import { Callout } from "#shared/ui/callout.tsx";
+import { Badge } from "#shared/kit/badge.tsx";
+import { Callout } from "#shared/kit/callout.tsx";
 import { Section } from "#shared/ui/sections.tsx";
 import type { AnalyticsReading } from "../application/ports.ts";
 import type { View } from "../domain/filters.ts";
@@ -22,9 +22,9 @@ function Disabled() {
     <Callout tone="info" data-testid="analytics-disabled">
       <Info aria-hidden="true" />
       <div>
-        <p className="font-extrabold text-ink">{es.analytics.status.disabledTitle}</p>
+        <p className="font-extrabold text-sys-fg">{es.analytics.status.disabledTitle}</p>
         <p>{es.analytics.status.disabled}</p>
-        <p className="mt-1 text-muted">{es.analytics.status.disabledNote}</p>
+        <p className="mt-1 text-sys-fg-muted">{es.analytics.status.disabledNote}</p>
       </div>
     </Callout>
   );
@@ -32,12 +32,12 @@ function Disabled() {
 
 function Unavailable() {
   return (
-    <Callout tone="danger" role="alert" data-testid="analytics-unavailable">
+    <Callout tone="critical" role="alert" data-testid="analytics-unavailable">
       <CircleAlert aria-hidden="true" />
       <div>
-        <p className="font-extrabold text-ink">{es.analytics.status.unavailableTitle}</p>
+        <p className="font-extrabold text-sys-fg">{es.analytics.status.unavailableTitle}</p>
         <p>{es.analytics.status.unavailable}</p>
-        <p className="mt-1 text-muted">{es.analytics.status.unavailableNote}</p>
+        <p className="mt-1 text-sys-fg-muted">{es.analytics.status.unavailableNote}</p>
       </div>
     </Callout>
   );
@@ -53,20 +53,16 @@ export function AnalyticsReport({ reading, view }: { reading: AnalyticsReading; 
   return (
     <div className="grid min-w-0 gap-6">
       <header className="flex min-w-0 flex-col gap-2">
-        <h1 className="text-heading text-ink">
+        <h1 className="text-heading text-sys-fg">
           {es.analytics.title}
           {suffix}
         </h1>
         <div>
-          <Badge
-            tone={kind.kind === "synthetic" ? "quiet" : "chip"}
-            data-testid="classification"
-            data-kind={kind.kind}
-          >
+          <Badge data-testid="classification" data-kind={kind.kind}>
             {kind.label}
           </Badge>
         </div>
-        <p className="text-body text-copy">
+        <p className="text-body text-sys-fg-secondary">
           {LEAD[kind.kind]} {es.analytics.reportScope}
         </p>
       </header>

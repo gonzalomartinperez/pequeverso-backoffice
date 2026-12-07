@@ -19,7 +19,7 @@ export default async function AccountPage() {
         title={es.account.linkedIdentities}
         description={es.account.linkPolicy}
       >
-        <p className="text-small text-copy">
+        <p className="text-small text-sys-fg-secondary">
           {es.account.identitySummary(
             actor.email,
             [...linked].join(", ") || es.account.noIdentities,
