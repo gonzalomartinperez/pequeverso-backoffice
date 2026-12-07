@@ -108,6 +108,7 @@ export async function currentActor(): Promise<Actor | null> {
     userId: session.user.id,
     email: session.user.email,
     emailVerified: session.user.emailVerified === true,
+    name: session.user.name,
   });
 }
 
