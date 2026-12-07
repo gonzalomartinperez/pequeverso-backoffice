@@ -1,4 +1,4 @@
-import { clientMessages } from "./messages/client.ts";
+import { es as clientMessages } from "./messages/client.ts";
 
 /**
  * The whole dictionary. Client components import `es` from `./messages/client.ts` (the slice they

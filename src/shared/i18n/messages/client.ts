@@ -1,8 +1,8 @@
 /**
  * The slice of the Spanish dictionary that client components can reach. Keep it to the namespaces
- * client modules read: everything here ships to the browser. The full dictionary (es.ts) spreads it.
+ * client modules read: everything here ships to the browser. The full dictionary (es.ts) spreads it, so server code sees the same keys.
  */
-export const clientMessages = {
+export const es = {
   kit: {
     metadataTitle: "Kit (solo desarrollo)",
     title: "Kit de componentes",
@@ -438,6 +438,3 @@ export const clientMessages = {
     },
   },
 } as const;
-
-/** Client modules import this name, so their code reads the same as server code (`es.shell...`). */
-export const es = clientMessages;
