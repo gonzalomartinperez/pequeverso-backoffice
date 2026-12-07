@@ -19,11 +19,6 @@ export const ALLOWED: { file: string; literal: string; reason: string }[] = [
     literal: "#fffaf2",
     reason: "Next.js viewport themeColor needs a literal; equals the light canvas token",
   },
-  {
-    file: "src/shared/ui/sections.tsx",
-    literal: "-[0.06em]",
-    reason: "section-label letter spacing; becomes a tracking token when the kit core lands",
-  },
 ];
 
 export function findLiterals(file: string, source: string): string[] {

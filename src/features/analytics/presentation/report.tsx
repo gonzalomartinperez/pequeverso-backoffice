@@ -1,209 +1,94 @@
+import { CircleAlert, Info } from "lucide-react";
 import { es } from "#shared/i18n/es.ts";
-import { Heatmap } from "#shared/ui/charts/heatmap.tsx";
-import { Facts, Section, TableRegion, td, th } from "#shared/ui/sections.tsx";
+import { Badge } from "#shared/kit/badge.tsx";
+import { Callout } from "#shared/kit/callout.tsx";
+import { Section } from "#shared/ui/sections.tsx";
 import type { AnalyticsReading } from "../application/ports.ts";
-import type { Selection } from "../domain/report.ts";
-import { AnalyticsFilters } from "./filters.tsx";
+import type { View } from "../domain/filters.ts";
+import { FilterBar } from "./filters.tsx";
+import { Countries, Daily, Grid, Totals } from "./panels.tsx";
+import { classify } from "./view-model.ts";
 
-const number = (value: number) => value.toLocaleString("es");
-const countryNames = new Intl.DisplayNames(["es"], { type: "region" });
-const messages = {
-  disabled: es.analytics.status.disabled,
-  invalid_selection: es.analytics.status.invalidSelection,
-  unavailable: es.analytics.status.unavailable,
-};
 type Report = Extract<AnalyticsReading, { status: "available" }>["report"];
 
-function titleSuffix(report: Report | null): string {
-  if (!report) return "";
-  return report.synthetic ? ` ${es.analytics.localSuffix}` : ` ${es.analytics.productionSuffix}`;
-}
+const LEAD = {
+  synthetic: es.analytics.syntheticData,
+  production: es.analytics.productionData,
+  unknown: es.analytics.unclassifiedData,
+} as const;
 
-function dataLead(report: Report | null): string {
-  if (!report) return `${es.analytics.unclassifiedData} `;
-  return report.synthetic ? `${es.analytics.syntheticData} ` : `${es.analytics.productionData} `;
-}
-
-function countryLabel(code: string): string {
-  if (code === "unknown") return es.analytics.unknownCountry;
-  if (code === "withheld") return es.analytics.withheldCountries;
-  return `${countryNames.of(code) ?? code} (${code})`;
-}
-
-export function AnalyticsReport({
-  reading,
-  selection,
-}: {
-  reading: AnalyticsReading;
-  selection: Selection;
-}) {
-  const report = reading.status === "available" ? reading.report : null;
+function Disabled() {
   return (
-    <div className="grid min-w-0 gap-6">
-      <header>
-        <h1 className="text-heading text-sys-fg">
-          {es.analytics.title}
-          {titleSuffix(report)}
-        </h1>
-        <p className="mt-2 text-body text-sys-fg-secondary">
-          {dataLead(report)}
-          {es.analytics.reportScope}
-        </p>
-      </header>
-      <Section id="analytics-filters" title={es.analytics.filtersTitle}>
-        <AnalyticsFilters key={Object.values(selection).join("|")} selection={selection} />
-        <p className="mt-3 text-small text-sys-fg-muted">{es.analytics.filtersDescription}</p>
-      </Section>
-      {!report ? (
-        <p
-          role="status"
-          className="rounded-card border border-sys-line bg-sys-surface-raised p-5 text-sys-fg-secondary"
-        >
-          {reading.status === "available" ? "" : messages[reading.status]}
-        </p>
-      ) : (
-        <ReportBody report={report} />
-      )}
-    </div>
+    <Callout tone="info" data-testid="analytics-disabled">
+      <Info aria-hidden="true" />
+      <div>
+        <p className="font-extrabold text-sys-fg">{es.analytics.status.disabledTitle}</p>
+        <p>{es.analytics.status.disabled}</p>
+        <p className="mt-1 text-sys-fg-muted">{es.analytics.status.disabledNote}</p>
+      </div>
+    </Callout>
   );
 }
 
-function ReportBody({ report }: { report: Report }) {
+function Unavailable() {
   return (
-    <>
-      <Section
-        id="analytics-counts"
-        title={es.analytics.receivedEvents}
-        description={es.analytics.intervalDescription(
-          report.start,
-          report.end,
-          report.partial ? es.analytics.currentInterval : es.analytics.pastInterval,
-        )}
-      >
-        <Facts
-          items={[
-            { term: es.analytics.pageViews, value: number(report.totals.page_views) },
-            { term: es.analytics.sectionViews, value: number(report.totals.section_views) },
-            {
-              term: es.analytics.pointerClicks,
-              value: number(report.totals.public_clicks),
-              hint: es.analytics.pointerClicksHint,
-            },
-          ]}
-        />
-        <p className="mt-4 text-small text-sys-fg-muted">
-          {es.analytics.observedEvents(
-            report.first_observed_at ?? es.analytics.noRecords,
-            report.last_observed_at ?? es.analytics.noRecords,
-          )}
+    <Callout tone="critical" role="alert" data-testid="analytics-unavailable">
+      <CircleAlert aria-hidden="true" />
+      <div>
+        <p className="font-extrabold text-sys-fg">{es.analytics.status.unavailableTitle}</p>
+        <p>{es.analytics.status.unavailable}</p>
+        <p className="mt-1 text-sys-fg-muted">{es.analytics.status.unavailableNote}</p>
+      </div>
+    </Callout>
+  );
+}
+
+/** Actividad del sitio (design playbook 10.4): received-event aggregates, never visitor data. */
+export function AnalyticsReport({ reading, view }: { reading: AnalyticsReading; view: View }) {
+  const report: Report | null = reading.status === "available" ? reading.report : null;
+  const kind = classify(report);
+  const suffix = report
+    ? ` ${report.synthetic ? es.analytics.localSuffix : es.analytics.productionSuffix}`
+    : "";
+  return (
+    <div className="grid min-w-0 gap-6">
+      <header className="flex min-w-0 flex-col gap-2">
+        <h1 className="text-heading text-sys-fg">
+          {es.analytics.title}
+          {suffix}
+        </h1>
+        <div>
+          <Badge data-testid="classification" data-kind={kind.kind}>
+            {kind.label}
+          </Badge>
+        </div>
+        <p className="text-body text-sys-fg-secondary">
+          {LEAD[kind.kind]} {es.analytics.reportScope}
         </p>
-        {report.totals.page_views + report.totals.section_views + report.totals.public_clicks ===
-        0 ? (
-          <p className="mt-3 text-body">{es.analytics.noReceivedEvents}</p>
-        ) : null}
-      </Section>
-      <Section id="analytics-calendar" title={es.analytics.utcCalendar}>
-        <TableRegion label={es.analytics.dailyEvents}>
-          <table className="w-full">
-            <caption className="p-3 text-left text-small">{es.analytics.dailyCaption}</caption>
-            <thead>
-              <tr>
-                {[
-                  es.analytics.dayUtc,
-                  es.analytics.pageViews,
-                  es.analytics.exposures,
-                  es.analytics.pointerClicks,
-                ].map((label) => (
-                  <th key={label} scope="col" className={th}>
-                    {label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {report.daily.map((day) => (
-                <tr key={day.day}>
-                  <th scope="row" className={td}>
-                    {day.day}
-                  </th>
-                  <td className={td}>{number(day.page_views)}</td>
-                  <td className={td}>{number(day.section_views)}</td>
-                  <td className={td}>{number(day.public_clicks)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableRegion>
-      </Section>
-      <Section
-        id="analytics-country"
-        title={es.analytics.eventsByCountry}
-        description={
-          report.country_collection === "disabled"
-            ? es.analytics.countryCollectionDisabled
-            : es.analytics.countryCollectionProxy
-        }
-      >
-        <TableRegion label={es.analytics.countryGroups}>
-          <table className="w-full">
-            <caption className="p-3 text-left text-small">{es.analytics.countryCaption}</caption>
-            <thead>
-              <tr>
-                <th scope="col" className={th}>
-                  {es.analytics.group}
-                </th>
-                <th scope="col" className={th}>
-                  {es.analytics.events}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {report.countries.map((row) => (
-                <tr key={row.code}>
-                  <th scope="row" className={td}>
-                    {countryLabel(row.code)}
-                  </th>
-                  <td className={td}>{number(row.count)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableRegion>
-      </Section>
-      <Section
-        id="analytics-grid"
-        title={es.analytics.clickGrid}
-        description={es.analytics.clickGridDescription}
-      >
-        {!report.grid.available ? (
-          <p>{es.analytics.selectGrid}</p>
-        ) : (
-          <Heatmap
-            id="click-grid"
-            label={es.analytics.clickGrid}
-            columns={8}
-            rows={8}
-            cells={report.grid.cells.map((cell) => ({
-              x: cell.x,
-              y: cell.y,
-              state: "value" as const,
-              value: cell.count,
-            }))}
-            twin={{
-              caption: es.analytics.gridCaption,
-              headLabel: es.analytics.gridCell,
-              valueLabel: es.analytics.pointerClicks,
-            }}
-          />
-        )}
-        <p className="mt-4 text-small text-sys-fg-secondary">
-          {es.analytics.gridCounts(
-            number(report.grid.visible_clicks),
-            number(report.grid.withheld_clicks),
-            number(report.grid.unselected_clicks),
+      </header>
+      {reading.status === "disabled" ? (
+        <Disabled />
+      ) : (
+        <>
+          <Section
+            id="analytics-filters"
+            title={es.analytics.filtersTitle}
+            description={es.analytics.filtersDescription}
+          >
+            <FilterBar view={view} />
+          </Section>
+          {report ? (
+            <>
+              <Totals report={report} />
+              <Daily report={report} view={view} />
+              <Countries report={report} />
+              <Grid report={report} />
+            </>
+          ) : (
+            <Unavailable />
           )}
-        </p>
-      </Section>
-    </>
+        </>
+      )}
+    </div>
   );
 }

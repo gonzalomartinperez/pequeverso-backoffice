@@ -2,6 +2,7 @@ import { es } from "#shared/i18n/es.ts";
 import * as f from "#shared/lib/format.ts";
 import { Facts, Section, TableRegion, td, th } from "#shared/ui/sections.tsx";
 import { acceptedRuns, type OpsSummary, percent, type RunWindow } from "../../domain/summary.ts";
+import { failureEmptyMessage } from "../usage/windows-model.ts";
 
 export function RunsGrid({ summary }: { summary: OpsSummary }) {
   return (
@@ -101,7 +102,7 @@ function Runs({ window }: { window: RunWindow }) {
               </table>
             </TableRegion>
           ) : (
-            <p className="text-small text-sys-fg-secondary">{es.operations.runs.noFailures}</p>
+            <p className="text-small text-sys-fg-secondary">{failureEmptyMessage(r.failed)}</p>
           )}
         </div>
       </div>
