@@ -43,8 +43,9 @@ with `@stryker-mutator/tap-runner`. Both are exact-pinned dev dependencies.
   countable mutants and meet its floor in `quality/ratchets/mutation.json`. A scored file
   without a baseline must reach 70.
 - Nightly: `mutation-nightly.yml` runs the full scope and fails when the global score falls
-  below the recorded baseline. GitHub runs `schedule` only from `main`, so the schedule
-  activates at M7. PRs that change `mutation-nightly.yml` also run it.
+  below the recorded baseline. PRs that change `mutation-nightly.yml` also run it. (Update
+  2026-12-07: the schedule runs from the default branch, `develop`; nightly runs 47660909256 and
+  47874075769 succeeded. The earlier belief that it waited for `main` was wrong.)
 - Targets: break 70 and the permission module 85. The ratchet starts at the measured score,
   never lower, and is raised by hand until it reaches the targets.
 
