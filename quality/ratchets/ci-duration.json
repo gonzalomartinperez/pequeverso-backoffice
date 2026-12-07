@@ -1,0 +1,11 @@
+{
+  "$comment": "CI wall-clock ratchet (audit task 12), WARN mode on purpose: run timings are noisy, so the scorecard reports a miss without failing. Measured 2026-12-05 over the last 30 green pull-request runs of ci.yml (gh run list --workflow ci.yml --event pull_request --status success --limit 30; duration = updatedAt - startedAt; nearest-rank percentiles; runs from 2026-11-22 to 2026-12-05, docs-only and code PRs mixed): p50 6.57 min, p95 17.2 min (outliers 34.2 and 17.2). Rounded to one decimal (the scorecard rounds the same way). Browser tests were sharded in the same change; lower these values once 30 runs after the change exist. `targets` are the rubric values (docs/ci.md budget) and are NOT met at p95.",
+  "mode": "warn",
+  "minSamples": 20,
+  "targets": {
+    "p50Minutes": 6,
+    "p95Minutes": 12
+  },
+  "p50Minutes": 6.6,
+  "p95Minutes": 17.2
+}

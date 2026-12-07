@@ -116,7 +116,7 @@
         "scripts/smoke-*.sh",
         "scripts/check-image-metadata.sh"
       ],
-      "adds": ["docs", "static", "container"],
+      "adds": ["docs", "static", "container", "attest"],
       "budgetP50Minutes": 8,
       "budgetP95Minutes": 14
     },
@@ -143,6 +143,7 @@
         "visual",
         "database",
         "container",
+        "attest",
         "mutation"
       ],
       "budgetP50Minutes": 8,
@@ -158,6 +159,7 @@
         "visual",
         "database",
         "container",
+        "attest",
         "mutation"
       ],
       "budgetP50Minutes": 9,
@@ -173,6 +175,7 @@
         "visual",
         "database",
         "container",
+        "attest",
         "mutation"
       ],
       "budgetP50Minutes": 20,
@@ -188,6 +191,7 @@
         "visual",
         "database",
         "container",
+        "attest",
         "mutation"
       ],
       "budgetP50Minutes": 6,

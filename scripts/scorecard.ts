@@ -4,7 +4,9 @@
 //
 //   node scripts/scorecard.ts [--out scorecard.json] [--coverage coverage-summary.json]
 //     [--bundle bundle-report.json] [--lighthouse lighthouse-summary.json]
-//     [--mutation stryker-mutation.json]
+//     [--mutation stryker-mutation.json] [--flake results.json[,kit-results.json...]]
+//     [--alerts alerts.json]   `{ "openHighCritical": <count> }` from the code-scanning alert API
+//     [--ci-runs ci-runs.json]   `gh run list --json startedAt,updatedAt` of recent green PR runs
 //     [--check-ratchets <base>]   loosening guard only, no measurements
 //     [--base origin/develop]   fail when a ratchet is looser than at that base revision
 import { spawnSync } from "node:child_process";
@@ -33,6 +35,12 @@ export type Inputs = {
   bundle?: Json;
   lighthouse?: Json;
   mutation?: Json;
+  /** Playwright JSON reports (browser and kit suites, every shard). */
+  flake?: Json[];
+  /** Recent green pull-request CI runs: `{ startedAt, updatedAt }` each. */
+  ciRuns?: Json[];
+  /** Open high or critical code-scanning alerts: `{ openHighCritical: number }`. */
+  alerts?: Json;
 };
 
 export const AXES = [
@@ -82,8 +90,6 @@ const g = (axis: AxisId, id: string, reason: string, plannedIn: string): Gap => 
  */
 export const GAPS: Gap[] = [
   g("D2", "complexity.max", "biome's complexity ceiling is not read by the scorecard yet", "M4.8"),
-  g("D3", "flake.count", "no flake detector data", "M2.5"),
-  g("D4", "ci-duration.p50", "no CI duration report", "M6.3"),
   g(
     "D7",
     "observability.checks",
@@ -303,6 +309,50 @@ function mutationReadings(
   return { readings: out, gaps };
 }
 
+type PlaywrightTest = { status?: string; results?: unknown[] };
+function collectTests(node: unknown, out: PlaywrightTest[]): void {
+  if (!isObject(node)) return;
+  for (const spec of Array.isArray(node.specs) ? node.specs : [])
+    if (isObject(spec) && Array.isArray(spec.tests)) out.push(...(spec.tests as PlaywrightTest[]));
+  for (const child of Array.isArray(node.suites) ? node.suites : []) collectTests(child, out);
+}
+
+/**
+ * Flaky tests in Playwright JSON reports: a test whose first attempt failed and a retry passed
+ * (`status: "flaky"`; the report keeps every attempt). A report without tests is not evidence.
+ */
+export function flakeCount(reports: Json[]): { flaky: number; tests: number } {
+  const tests: PlaywrightTest[] = [];
+  for (const report of reports) collectTests(report, tests);
+  const ran = tests.filter((t) => t.status !== "skipped");
+  if (ran.length === 0) throw new Error("the Playwright reports contain no executed tests");
+  return { flaky: ran.filter((t) => t.status === "flaky").length, tests: ran.length };
+}
+
+/** Nearest-rank percentile of an ascending list. */
+const percentile = (sorted: number[], p: number): number =>
+  sorted[Math.max(0, Math.ceil(p * sorted.length) - 1)] as number;
+
+/** Wall-clock minutes per run (`updatedAt - startedAt`); a run without valid timestamps is rejected. */
+export function ciDurations(runs: Json[]): { p50: number; p95: number; samples: number } {
+  const minutes = runs
+    .map((run) => {
+      const start = Date.parse(String(run.startedAt));
+      const end = Date.parse(String(run.updatedAt));
+      if (!Number.isFinite(start) || !Number.isFinite(end) || end < start)
+        throw new Error("a CI run has no valid startedAt/updatedAt");
+      return (end - start) / 60_000;
+    })
+    .sort((a, b) => a - b);
+  if (minutes.length === 0) throw new Error("no CI runs supplied");
+  const round = (v: number) => Number(v.toFixed(1));
+  return {
+    p50: round(percentile(minutes, 0.5)),
+    p95: round(percentile(minutes, 0.95)),
+    samples: minutes.length,
+  };
+}
+
 export function readings(input: Inputs): { readings: Reading[]; gaps: Gap[] } {
   const { ratchets, local } = input;
   const out: Reading[] = [];
@@ -348,6 +398,60 @@ export function readings(input: Inputs): { readings: Reading[]; gaps: Gap[] } {
     out.push(...m.readings);
     gaps.push(...m.gaps);
   } else gaps.push(pending("D3", "mutation", "M6.3"));
+  if (input.flake)
+    out.push(
+      reading(
+        "D3",
+        "flake.count",
+        flakeCount(input.flake).flaky,
+        limit(ratchets.flake, "count", "flake.count"),
+        "lower",
+        ratchets.flake,
+      ),
+    );
+  else gaps.push(pending("D3", "flake.count", "M2.5"));
+  const alertLimit = ratchets.security?.openHighCritical;
+  if (input.alerts && isObject(alertLimit))
+    out.push(
+      reading(
+        "D5",
+        "security.openHighCritical",
+        input.alerts.openHighCritical,
+        limit(alertLimit, "limit", "security.openHighCritical.limit"),
+        "lower",
+        ratchets.security,
+      ),
+    );
+  else if (!isObject(alertLimit) || alertLimit.status !== "gap")
+    gaps.push(pending("D5", "security.openHighCritical", "M1.7"));
+  if (input.ciRuns) {
+    const file = ratchets["ci-duration"];
+    const d = ciDurations(input.ciRuns);
+    const minSamples = need(file?.minSamples, "ratchet ci-duration.minSamples");
+    if (d.samples < minSamples)
+      gaps.push(
+        g("D4", "ci-duration", `only ${d.samples} CI runs supplied, ${minSamples} needed`, "M6.3"),
+      );
+    else
+      out.push(
+        reading(
+          "D4",
+          "ci-duration.p50",
+          d.p50,
+          limit(file, "p50Minutes", "ci-duration.p50Minutes"),
+          "lower",
+          file,
+        ),
+        reading(
+          "D4",
+          "ci-duration.p95",
+          d.p95,
+          limit(file, "p95Minutes", "ci-duration.p95Minutes"),
+          "lower",
+          file,
+        ),
+      );
+  } else gaps.push(pending("D4", "ci-duration", "M6.3"));
   return { readings: out, gaps };
 }
 
@@ -536,6 +640,9 @@ const VALUE_FLAGS = [
   "--bundle",
   "--lighthouse",
   "--mutation",
+  "--flake",
+  "--ci-runs",
+  "--alerts",
   "--base",
   "--check-ratchets",
 ];
@@ -707,7 +814,18 @@ export function loosening(
         }
       }
     }
-  } else for (const k of keys) walk(base[k], current[k], k, k, "lower");
+  } else if (name === "flake") walk(base.count, current.count, "count", "count", "lower");
+  else if (name === "ci-duration")
+    for (const k of ["p50Minutes", "p95Minutes"]) walk(base[k], current[k], k, k, "lower");
+  else if (name === "security")
+    walk(
+      isObject(base.openHighCritical) ? base.openHighCritical.limit : undefined,
+      isObject(current.openHighCritical) ? current.openHighCritical.limit : undefined,
+      "openHighCritical.limit",
+      "limit",
+      "lower",
+    );
+  else for (const k of keys) walk(base[k], current[k], k, k, "lower");
   return out;
 }
 
@@ -769,6 +887,15 @@ if (import.meta.main) {
       const value = read(`--${key}`);
       if (value) input[key] = value;
     }
+    if (flags["--flake"])
+      input.flake = flags["--flake"]
+        .split(",")
+        .filter(Boolean)
+        .map((file) => JSON.parse(readFileSync(file, "utf8")) as Json);
+    const alerts = read("--alerts");
+    if (alerts) input.alerts = alerts;
+    const ciRuns = read("--ci-runs");
+    if (ciRuns) input.ciRuns = ciRuns as unknown as Json[];
     const commit =
       process.env.GITHUB_SHA ??
       spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).stdout.trim();
@@ -788,6 +915,10 @@ if (import.meta.main) {
           console.log(
             `  gap ${id} ${m.id}: ${m.reason}${m.reason === PENDING ? " (automatable: supply the artifact)" : isJudgedReason(m.reason) ? " (judged)" : ""}`,
           );
+    if (input.flake) {
+      const f = flakeCount(input.flake);
+      console.log(`Flaky tests: ${f.flaky} of ${f.tests} executed (passed only on retry).`);
+    }
     const s = card.summary;
     console.log(
       `Scorecard: ${s.measured} measured, ${s.gaps} named gaps, ${s.warnings} warnings, ${s.regressions} regressions.`,

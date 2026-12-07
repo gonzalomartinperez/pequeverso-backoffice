@@ -4,8 +4,10 @@ import { test } from "node:test";
 import {
   AXES,
   buildScorecard,
+  ciDurations,
   countSuppressions,
   deletedRatchets,
+  flakeCount,
   type Inputs,
   loadRatchets,
   loosening,
@@ -468,6 +470,119 @@ test("a mutation report is read as higher-is-better; an absent baselined file is
   assert.equal(withMutation(mutationReport(70, 30)).summary.regressions, 2);
   assert.throws(() => withMutation({}), /no files object/);
   assert.throws(() => withMutation({ files: {} }), /no countable mutants/);
+});
+
+const pwTest = (status: string) => ({
+  status,
+  results: [{ status: "failed" }, { status: "passed" }],
+});
+const pwReport = (...statuses: string[]) => ({
+  suites: [
+    {
+      specs: [{ tests: statuses.slice(0, 1).map(pwTest) }],
+      suites: [{ specs: [{ tests: statuses.slice(1).map(pwTest) }] }],
+    },
+  ],
+});
+
+test("a flaky Playwright test is counted from the report and fails the ratchet of zero", () => {
+  assert.deepEqual(flakeCount([pwReport("expected", "flaky", "skipped", "expected")]), {
+    flaky: 1,
+    tests: 3,
+  });
+  assert.deepEqual(flakeCount([pwReport("expected"), pwReport("flaky")]), { flaky: 1, tests: 2 });
+  assert.throws(() => flakeCount([pwReport("skipped")]), /no executed tests/);
+  assert.throws(() => flakeCount([{}]), /no executed tests/);
+  const ratchetOf = (count: number) => ({ ...ratchets, flake: { count } });
+  const run = (report: Record<string, unknown>) =>
+    buildScorecard({ ratchets: ratchetOf(0), local, flake: [report] }, meta);
+  assert.equal(run(pwReport("expected", "expected")).summary.regressions, 0);
+  assert.equal(run(pwReport("expected", "flaky")).summary.regressions, 1);
+  assert.equal(loosening("flake", { count: 0 }, { count: 2 }).length, 1);
+  assert.equal(loosening("flake", { count: 2 }, { count: 0 }).length, 0);
+  assert.equal(ratchets.flake?.count, 0);
+});
+
+const run = (minutes: number) => ({
+  startedAt: "2026-12-01T10:00:00Z",
+  updatedAt: new Date(Date.parse("2026-12-01T10:00:00Z") + minutes * 60_000).toISOString(),
+});
+
+test("CI duration percentiles use nearest rank over wall-clock minutes and reject bad runs", () => {
+  const runs = Array.from({ length: 20 }, (_, i) => run(i + 1));
+  assert.deepEqual(ciDurations(runs), { p50: 10, p95: 19, samples: 20 });
+  assert.throws(() => ciDurations([]), /no CI runs/);
+  assert.throws(() => ciDurations([{ startedAt: "x", updatedAt: "y" }]), /valid startedAt/);
+  assert.throws(
+    () => ciDurations([{ startedAt: "2026-12-01T10:00:00Z", updatedAt: "2026-12-01T09:00:00Z" }]),
+    /valid/,
+  );
+  const card = (n: number, p95: number) =>
+    buildScorecard(
+      {
+        ratchets: {
+          ...ratchets,
+          "ci-duration": { mode: "warn", minSamples: 20, p50Minutes: 10, p95Minutes: p95 },
+        },
+        local,
+        ciRuns: Array.from({ length: n }, (_, i) => run(i + 1)),
+      },
+      meta,
+    );
+  const d4 = (c: ReturnType<typeof card>) =>
+    (c.axes as Record<string, { metrics: { id: string; status: string }[] }>).D4?.metrics ?? [];
+  assert.equal(d4(card(20, 19)).find((m) => m.id === "ci-duration.p95")?.status, "pass");
+  // Warn mode: a slower p95 is reported as a warning, never a failure.
+  assert.equal(d4(card(20, 15)).find((m) => m.id === "ci-duration.p95")?.status, "warn");
+  assert.equal(card(20, 15).summary.regressions, 0);
+  // Too few runs is a named gap, not a measurement.
+  assert.equal(d4(card(5, 19)).find((m) => m.id === "ci-duration")?.status, "gap");
+  assert.equal(loosening("ci-duration", { p95Minutes: 15 }, { p95Minutes: 17 }).length, 1);
+  assert.equal(typeof ratchets["ci-duration"]?.p95Minutes, "number");
+});
+
+test("every input flag the nightly workflow passes is a known value flag", () => {
+  const flags = [
+    "--coverage",
+    "--bundle",
+    "--lighthouse",
+    "--mutation",
+    "--flake",
+    "--ci-runs",
+    "--alerts",
+    "--base",
+  ];
+  for (const flag of flags) assert.deepEqual(parseFlags([flag, "x"]), { [flag]: "x" });
+  assert.throws(() => parseFlags(["--nope", "x"]), /unknown argument/);
+});
+
+test("open high or critical alerts are a lower-is-better reading; without a feed they stay a named gap", () => {
+  const d5 = (c: ReturnType<typeof buildScorecard>) =>
+    (c.axes as Record<string, { metrics: { id: string; status: string }[] }>).D5?.metrics ?? [];
+  const withAlerts = (count: number) =>
+    buildScorecard({ ratchets, local, alerts: { openHighCritical: count } }, meta);
+  const limit = Number(
+    (ratchets.security?.openHighCritical as { limit?: number } | undefined)?.limit,
+  );
+  assert.equal(typeof limit, "number");
+  assert.equal(
+    d5(withAlerts(limit)).find((m) => m.id === "security.openHighCritical")?.status,
+    "pass",
+  );
+  assert.equal(
+    d5(withAlerts(limit + 1)).find((m) => m.id === "security.openHighCritical")?.status,
+    "fail",
+  );
+  assert.throws(
+    () => buildScorecard({ ratchets, local, alerts: {} }, meta),
+    /not a finite number|missing/,
+  );
+  assert.equal(d5(card()).find((m) => m.id === "security.openHighCritical")?.status, "gap");
+  assert.equal(
+    loosening("security", { openHighCritical: { limit: 3 } }, { openHighCritical: { limit: 4 } })
+      .length,
+    1,
+  );
 });
 
 const lhResults = (median: Record<string, number>) => ({
