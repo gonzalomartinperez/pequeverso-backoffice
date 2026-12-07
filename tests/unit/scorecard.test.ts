@@ -16,6 +16,7 @@ import {
   parseRenames,
   type Run,
   rebaselined,
+  routesBaselinedSince,
   validate,
 } from "../../scripts/scorecard.ts";
 
@@ -150,6 +151,62 @@ test("a bundle artifact without a usable baseline or complete routes throws", ()
     () => run(bundleRatchet("warn", { fontsBytes: undefined }), bundleArtifact(1)),
     /fontsBytes/,
   );
+});
+
+test("a baselined route missing from the bundle artifact is a named D6 gap only when the PR newly baselines it", () => {
+  const input = {
+    ratchets: {
+      ...ratchets,
+      bundle: bundleRatchet("enforce", { routes: { "/panel": 100, "/panel/[...rest]": 100 } }),
+    },
+    bundle: bundleArtifact(100),
+  };
+  assert.throws(
+    () => card(input),
+    /bundle artifact lacks the baseline route \/panel\/\[\.\.\.rest\]/,
+  );
+
+  const allowed = card({ ...input, newBaselineRoutes: ["/panel/[...rest]"] });
+  const gap = d6(allowed)?.metrics.find((m) => m.id === "bundle.route./panel/[...rest]");
+  assert.equal(gap?.status, "gap");
+  assert.match(gap?.reason ?? "", /bundle route \/panel\/\[\.\.\.rest\] not in the artifact/);
+  assert.match(gap?.reason ?? "", /check-bundle in ci\.yml.*next develop run/);
+  assert.equal(d6(allowed)?.status, "partial");
+  assert.equal(allowed.summary.regressions, 0);
+  assert.deepEqual(validate(schema, allowed), []);
+
+  const regressed = card({
+    ...input,
+    bundle: bundleArtifact(101),
+    newBaselineRoutes: ["/panel/[...rest]"],
+  });
+  assert.equal(d6(regressed)?.metrics.find((m) => m.id === "bundle.route./panel")?.status, "fail");
+  assert.equal(regressed.summary.regressions, 1);
+});
+
+test("allowing missing bundle routes still requires a usable baseline and valid measurements", () => {
+  const run = (routes: Record<string, unknown>, gz: number) =>
+    card({
+      ratchets: { ...ratchets, bundle: bundleRatchet("enforce", { routes }) },
+      bundle: bundleArtifact(gz, ["/panel"]),
+      newBaselineRoutes: ["/missing"],
+    });
+  assert.throws(() => run({}, 100), /no baseline routes/);
+  // A route the base revision already baselines is never waived: a real missing measurement.
+  assert.throws(
+    () =>
+      card({
+        ratchets: {
+          ...ratchets,
+          bundle: bundleRatchet("enforce", { routes: { "/panel": 100, "/old": 100 } }),
+        },
+        bundle: bundleArtifact(100, ["/panel"]),
+        newBaselineRoutes: ["/missing"],
+      }),
+    /bundle artifact lacks the baseline route \/old/,
+  );
+  assert.throws(() => run({ "/panel": 100, "/missing": null }, 100), /\/missing is missing/);
+  assert.throws(() => run({ "/panel": 100, "/missing": 100 }, NaN), /bundle\.route\.\/panel/);
 });
 
 const lhRatchet = { mode: "warn", baseline: { signin: { performance: 0.9, tbtMs: 100, cls: 0 } } };
@@ -362,6 +419,14 @@ test("flags need a value that does not start with --", () => {
   assert.throws(() => parseFlags(["--out"]), /needs a value/);
   assert.throws(() => parseFlags(["--out", "--bundle"]), /needs a value/);
   assert.throws(() => parseFlags(["--nope", "x"]), /unknown argument/);
+});
+
+test("--allow-missing-routes takes no value and can precede a value flag", () => {
+  assert.deepEqual(parseFlags(["--allow-missing-routes", "--bundle", "bundle.json"]), {
+    "--allow-missing-routes": "true",
+    "--bundle": "bundle.json",
+  });
+  assert.throws(() => parseFlags(["--allow-missing-routes", "false"]), /unknown argument/);
 });
 
 test("a missing local measurement throws instead of becoming zero", () => {
@@ -764,4 +829,15 @@ test("a documented re-baseline may accompany a new exemption; without it the exe
   const perf = (floor: number) => ({ unmetBudgets: { s: { performance: floor } }, baseline: {} });
   assert.equal(loosening("lighthouse", perf(0.8), perf(0.7)).length, 1);
   assert.equal(loosening("lighthouse", perf(0.8), perf(0.9)).length, 0);
+});
+
+test("routesBaselinedSince lists only routes that the change newly baselines", () => {
+  const baseline = (routes: Record<string, number>) => ({ baseline: { routes } });
+  assert.deepEqual(
+    routesBaselinedSince(baseline({ "/a": 1, "/b": 2 }), baseline({ "/a": 1, "/b": 2, "/c": 3 })),
+    ["/c"],
+  );
+  assert.deepEqual(routesBaselinedSince(baseline({ "/a": 1 }), baseline({ "/a": 5 })), []);
+  assert.deepEqual(routesBaselinedSince(undefined, baseline({ "/a": 1 })), ["/a"]);
+  assert.deepEqual(routesBaselinedSince(baseline({ "/a": 1 }), undefined), []);
 });

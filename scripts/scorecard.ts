@@ -4,6 +4,7 @@
 //
 //   node scripts/scorecard.ts [--out scorecard.json] [--coverage coverage-summary.json]
 //     [--bundle bundle-report.json] [--lighthouse lighthouse-summary.json]
+//     [--allow-missing-routes]   with --base: a route baselined only in this PR may be absent from a develop artifact (named gap)
 //     [--mutation stryker-mutation.json] [--flake results.json[,kit-results.json...]]
 //     [--alerts alerts.json]   `{ "openHighCritical": <count> }` from the code-scanning alert API
 //     [--ci-runs ci-runs.json]   `gh run list --json startedAt,updatedAt` of recent green PR runs
@@ -33,6 +34,8 @@ export type Inputs = {
   local: Record<string, number>;
   coverage?: Json;
   bundle?: Json;
+  /** Routes baselined by this change but not at the base revision: only these may be absent from the artifact. */
+  newBaselineRoutes?: string[];
   lighthouse?: Json;
   mutation?: Json;
   /** Playwright JSON reports (browser and kit suites, every shard). */
@@ -156,7 +159,11 @@ const reading = (
   file: Json | undefined,
 ): Reading => ({ axis, id, value: need(value, id), ratchet, better, mode: modeOf(file) });
 
-function bundleReadings(artifact: Json, ratchet: Json | undefined): Reading[] {
+function bundleReadings(
+  artifact: Json,
+  ratchet: Json | undefined,
+  newBaselineRoutes: ReadonlySet<string>,
+): { readings: Reading[]; gaps: Gap[] } {
   const base = ratchet?.baseline;
   if (!isObject(base) || !isObject(base.routes) || Object.keys(base.routes).length === 0)
     throw new Error(
@@ -166,17 +173,26 @@ function bundleReadings(artifact: Json, ratchet: Json | undefined): Reading[] {
   const sizes = new Map<string, unknown>(
     (artifact.routes as Json[]).map((r) => [String(r.route), r.gzBytes]),
   );
-  const out = Object.entries(base.routes).map(([route, max]) => {
-    if (!sizes.has(route)) throw new Error(`bundle artifact lacks the baseline route ${route}`);
-    return reading(
-      "D6",
-      `bundle.route.${route}`,
-      sizes.get(route),
-      need(max, route),
-      "lower",
-      ratchet,
-    );
-  });
+  const out: Reading[] = [];
+  const gaps: Gap[] = [];
+  for (const [route, max] of Object.entries(base.routes)) {
+    const id = `bundle.route.${route}`;
+    if (!sizes.has(route)) {
+      if (!newBaselineRoutes.has(route))
+        throw new Error(`bundle artifact lacks the baseline route ${route}`);
+      need(max, route);
+      gaps.push(
+        g(
+          "D6",
+          id,
+          `bundle route ${route} not in the artifact (the artifact predates this route); gated on the PR by check-bundle in ci.yml, measured on the next develop run`,
+          "M2.8",
+        ),
+      );
+      continue;
+    }
+    out.push(reading("D6", id, sizes.get(route), need(max, route), "lower", ratchet));
+  }
   const fonts = isObject(artifact.fonts) ? artifact.fonts.bytes : undefined;
   const recharts = isObject(artifact.recharts) ? artifact.recharts.gzBytes : undefined;
   out.push(
@@ -197,7 +213,7 @@ function bundleReadings(artifact: Json, ratchet: Json | undefined): Reading[] {
       ratchet,
     ),
   );
-  return out;
+  return { readings: out, gaps };
 }
 
 /** Routes declared in budgetUnmet that really are over the budget: loud named gaps, not passes. */
@@ -385,8 +401,9 @@ export function readings(input: Inputs): { readings: Reading[]; gaps: Gap[] } {
   } else gaps.push(pending("D3", "coverage", "M2.1"));
 
   if (input.bundle) {
-    out.push(...bundleReadings(input.bundle, ratchets.bundle));
-    gaps.push(...bundleExemptionGaps(input.bundle, ratchets.bundle));
+    const b = bundleReadings(input.bundle, ratchets.bundle, new Set(input.newBaselineRoutes ?? []));
+    out.push(...b.readings);
+    gaps.push(...b.gaps, ...bundleExemptionGaps(input.bundle, ratchets.bundle));
   } else gaps.push(pending("D6", "bundle", "M2.8"));
   if (input.lighthouse) {
     const l = lighthouseReadings(input.lighthouse, ratchets.lighthouse);
@@ -646,15 +663,30 @@ const VALUE_FLAGS = [
   "--base",
   "--check-ratchets",
 ];
-/** Every flag takes a value; a missing value, one starting with `--` or an unknown flag throws. */
+/** Routes baselined in the current bundle ratchet but not at the base revision (new routes only). */
+export function routesBaselinedSince(base: unknown, current: unknown): string[] {
+  const routes = (r: unknown): string[] => {
+    const baseline = isObject(r) ? r.baseline : undefined;
+    return isObject(baseline) && isObject(baseline.routes) ? Object.keys(baseline.routes) : [];
+  };
+  const before = new Set(routes(base));
+  return routes(current).filter((route) => !before.has(route));
+}
+
+/** Value flags require a value that does not start with `--`. Unknown flags throw. */
 export function parseFlags(args: string[]): Record<string, string> {
   const flags: Record<string, string> = {};
-  for (let i = 0; i < args.length; i += 2) {
+  for (let i = 0; i < args.length; i++) {
     const name = args[i] ?? "";
+    if (name === "--allow-missing-routes") {
+      flags[name] = "true";
+      continue;
+    }
     const value = args[i + 1];
     if (!VALUE_FLAGS.includes(name)) throw new Error(`unknown argument ${name}`);
     if (value === undefined || value.startsWith("--")) throw new Error(`${name} needs a value`);
     flags[name] = value;
+    i++;
   }
   return flags;
 }
@@ -883,6 +915,13 @@ if (import.meta.main) {
       ratchets: loadRatchets(path.join(root, "quality/ratchets")),
       local: measureLocal(root),
     };
+    if (flags["--allow-missing-routes"] === "true") {
+      if (!flags["--base"]) throw new Error("--allow-missing-routes needs --base");
+      input.newBaselineRoutes = routesBaselinedSince(
+        readBaseRatchet(flags["--base"], "quality/ratchets/bundle.json"),
+        input.ratchets.bundle,
+      );
+    }
     for (const key of ["coverage", "bundle", "lighthouse", "mutation"] as const) {
       const value = read(`--${key}`);
       if (value) input[key] = value;
