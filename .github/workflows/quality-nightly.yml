@@ -35,8 +35,6 @@ jobs:
     env:
       # Empty outside pull requests, so the base comparison only runs on PRs.
       BASE_REF: ${{ github.base_ref }}
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,6 +47,10 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Fetch the latest green develop artifacts (coverage, bundle, Lighthouse, Playwright, mutation)
+        env:
+          # Only this step calls the GitHub API.
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -uo pipefail
           mkdir -p artifacts
@@ -71,7 +73,24 @@ jobs:
           fetch ci.yml coverage coverage
           fetch ci.yml bundle-report bundle
           fetch ci.yml lighthouse-summary lighthouse
-          fetch ci.yml 'playwright-results-*' playwright
+          # Flake evidence: a run whose browser job failed is the evidence, so completed runs count (not only
+          # green ones), and a run counts only when all 3 shard reports are present; a partial set would
+          # under-count flakes. The newest of the last 10 completed develop runs with all 3 wins.
+          flake_run=""
+          for id in $(gh run list --workflow ci.yml --branch develop --event push --status completed --limit 10 --json databaseId --jq '.[].databaseId'); do
+            rm -rf artifacts/playwright
+            if gh run download "$id" --pattern 'playwright-results-*' --dir artifacts/playwright 2>/dev/null \
+              && [ "$(find artifacts/playwright -mindepth 1 -maxdepth 1 -type d -name 'playwright-results-*' | wc -l)" -eq 3 ]; then
+              flake_run="$id"
+              break
+            fi
+          done
+          if [ -n "$flake_run" ]; then
+            echo "playwright: run $flake_run" >> artifacts/sources.txt
+          else
+            rm -rf artifacts/playwright
+            echo "::warning title=scorecard::no completed develop run with all 3 playwright-results artifacts; flake stays a named gap"
+          fi
           fetch mutation-nightly.yml 'mutation-report-*' mutation
       # A missing artifact leaves the reading out and the axis partial; it is never read as zero.
       - name: Write scorecard.json (fails on a ratchet regression)
