@@ -95,67 +95,84 @@ function bindingNames(name: ts.BindingName): string[] {
   );
 }
 
+function collectImports(statement: ts.ImportDeclaration, imports: Parsed["imports"]): void {
+  if (!ts.isStringLiteral(statement.moduleSpecifier)) return;
+  const bindings = statement.importClause?.namedBindings;
+  if (!bindings || !ts.isNamedImports(bindings)) return;
+  for (const element of bindings.elements) {
+    imports.set(element.name.text, {
+      spec: statement.moduleSpecifier.text,
+      imported: (element.propertyName ?? element.name).text,
+    });
+  }
+}
+
+function collectBindings(statement: ts.Statement, parsed: Parsed): void {
+  if (ts.isImportDeclaration(statement)) {
+    collectImports(statement, parsed.imports);
+  } else if (ts.isFunctionDeclaration(statement) && statement.name) {
+    parsed.local.set(statement.name.text, statement);
+  } else if (ts.isVariableStatement(statement)) {
+    for (const declaration of statement.declarationList.declarations)
+      for (const name of bindingNames(declaration.name)) parsed.local.set(name, declaration);
+  }
+}
+
+function collectExportDeclaration(statement: ts.ExportDeclaration, parsed: Parsed): void {
+  if (statement.isTypeOnly) return;
+  const specifier = statement.moduleSpecifier;
+  const spec = specifier && ts.isStringLiteral(specifier) ? specifier.text : null;
+  const clause = statement.exportClause;
+  if (!clause || ts.isNamespaceExport(clause)) {
+    parsed.exported.push({ name: `*:${spec ?? "local"}`, node: statement, reexport: true });
+    return;
+  }
+  for (const element of clause.elements) {
+    if (element.isTypeOnly) continue;
+    const target = parsed.local.get((element.propertyName ?? element.name).text);
+    parsed.exported.push({
+      name: element.name.text,
+      node: spec ? element : (target ?? element),
+      reexport: spec !== null,
+    });
+  }
+}
+
+function collectModifiedExports(statement: ts.Statement, exported: Exported[]): void {
+  if (
+    ts.isFunctionDeclaration(statement) ||
+    ts.isClassDeclaration(statement) ||
+    ts.isEnumDeclaration(statement)
+  ) {
+    const name = hasModifier(statement, ts.SyntaxKind.DefaultKeyword)
+      ? "default"
+      : statement.name?.text;
+    if (name) exported.push({ name, node: statement, reexport: false });
+    return;
+  }
+  if (!ts.isVariableStatement(statement)) return;
+  for (const declaration of statement.declarationList.declarations)
+    for (const name of bindingNames(declaration.name))
+      exported.push({ name, node: declaration, reexport: false });
+}
+
+function collectExports(statement: ts.Statement, parsed: Parsed): void {
+  if (ts.isExportAssignment(statement)) {
+    parsed.exported.push({ name: "default", node: statement.expression, reexport: false });
+  } else if (ts.isExportDeclaration(statement)) {
+    collectExportDeclaration(statement, parsed);
+  } else if (hasModifier(statement, ts.SyntaxKind.ExportKeyword)) {
+    collectModifiedExports(statement, parsed.exported);
+  }
+}
+
 function parseFile(file: string, text: string): Parsed {
   const kind = /x$/.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
-  const imports = new Map<string, { spec: string; imported: string }>();
-  const local = new Map<string, ts.Node>();
-  for (const statement of source.statements) {
-    if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)) {
-      const bindings = statement.importClause?.namedBindings;
-      if (bindings && ts.isNamedImports(bindings))
-        for (const element of bindings.elements)
-          imports.set(element.name.text, {
-            spec: statement.moduleSpecifier.text,
-            imported: (element.propertyName ?? element.name).text,
-          });
-    } else if (ts.isFunctionDeclaration(statement) && statement.name) {
-      local.set(statement.name.text, statement);
-    } else if (ts.isVariableStatement(statement)) {
-      for (const declaration of statement.declarationList.declarations)
-        for (const name of bindingNames(declaration.name)) local.set(name, declaration);
-    }
-  }
-  const exported: Exported[] = [];
-  for (const statement of source.statements) {
-    const exports = hasModifier(statement, ts.SyntaxKind.ExportKeyword);
-    const isDefault = hasModifier(statement, ts.SyntaxKind.DefaultKeyword);
-    if (
-      (ts.isFunctionDeclaration(statement) ||
-        ts.isClassDeclaration(statement) ||
-        ts.isEnumDeclaration(statement)) &&
-      exports
-    ) {
-      const name = isDefault ? "default" : statement.name?.text;
-      if (name) exported.push({ name, node: statement, reexport: false });
-    } else if (ts.isVariableStatement(statement) && exports) {
-      for (const declaration of statement.declarationList.declarations)
-        for (const name of bindingNames(declaration.name))
-          exported.push({ name, node: declaration, reexport: false });
-    } else if (ts.isExportAssignment(statement)) {
-      exported.push({ name: "default", node: statement.expression, reexport: false });
-    } else if (ts.isExportDeclaration(statement) && !statement.isTypeOnly) {
-      const spec =
-        statement.moduleSpecifier && ts.isStringLiteral(statement.moduleSpecifier)
-          ? statement.moduleSpecifier.text
-          : null;
-      const clause = statement.exportClause;
-      if (!clause || ts.isNamespaceExport(clause)) {
-        exported.push({ name: `*:${spec ?? "local"}`, node: statement, reexport: true });
-      } else {
-        for (const element of clause.elements) {
-          if (element.isTypeOnly) continue;
-          const target = local.get((element.propertyName ?? element.name).text);
-          exported.push({
-            name: element.name.text,
-            node: spec ? element : (target ?? element),
-            reexport: spec !== null,
-          });
-        }
-      }
-    }
-  }
-  return { file, source, imports, local, exported };
+  const parsed: Parsed = { file, source, imports: new Map(), local: new Map(), exported: [] };
+  for (const statement of source.statements) collectBindings(statement, parsed);
+  for (const statement of source.statements) collectExports(statement, parsed);
+  return parsed;
 }
 
 type FunctionLike = ts.FunctionDeclaration | ts.FunctionExpression | ts.ArrowFunction;
@@ -198,39 +215,43 @@ function awaitedCall(statement: ts.Statement): ts.CallExpression | null {
   return ts.isCallExpression(call) ? call : null;
 }
 
+function impure(node: ts.Node): true | undefined {
+  if (ts.isFunctionLike(node) || ts.isClassLike(node)) return;
+  if (
+    ts.isCallExpression(node) ||
+    ts.isNewExpression(node) ||
+    ts.isAwaitExpression(node) ||
+    ts.isTaggedTemplateExpression(node) ||
+    ts.isYieldExpression(node)
+  )
+    return true;
+  return ts.forEachChild(node, impure);
+}
+
+function hasImpureInitializer(declaration: ts.VariableDeclaration): boolean {
+  return !!declaration.initializer && impure(declaration.initializer) === true;
+}
+
 /** Statements allowed before the guard: directives, hoisted functions, call-free declarations. */
 function isPureSetup(statement: ts.Statement): boolean {
   if (ts.isFunctionDeclaration(statement) || ts.isEmptyStatement(statement)) return true;
   if (ts.isExpressionStatement(statement)) return ts.isStringLiteral(statement.expression);
   if (!ts.isVariableStatement(statement)) return false;
-  const impure = (node: ts.Node): boolean => {
-    if (ts.isFunctionLike(node) || ts.isClassLike(node)) return false;
-    if (
-      ts.isCallExpression(node) ||
-      ts.isNewExpression(node) ||
-      ts.isAwaitExpression(node) ||
-      ts.isTaggedTemplateExpression(node) ||
-      ts.isYieldExpression(node)
-    )
-      return true;
-    return ts.forEachChild(node, (child) => (impure(child) ? true : undefined)) === true;
-  };
-  return !statement.declarationList.declarations.some(
-    (d) => d.initializer && impure(d.initializer),
-  );
+  return !statement.declarationList.declarations.some(hasImpureInitializer);
+}
+
+function findDeclaration(node: ts.Node, fn: FunctionLike, name: string): true | undefined {
+  if (ts.isVariableDeclaration(node) && bindingNames(node.name).includes(name)) return true;
+  if (ts.isFunctionDeclaration(node) && node.name?.text === name) return true;
+  if (ts.isFunctionLike(node) && node !== fn) return; // an inner scope does not shadow ours
+  return ts.forEachChild(node, (child) => findDeclaration(child, fn, name));
 }
 
 /** True when `name` is declared anywhere inside the function (a parameter, `var`, `const`, function). */
 function declaresName(fn: FunctionLike, name: string): boolean {
   if (fn.parameters.some((parameter) => bindingNames(parameter.name).includes(name))) return true;
-  const visit = (node: ts.Node): boolean => {
-    if (ts.isVariableDeclaration(node) && bindingNames(node.name).includes(name)) return true;
-    if (ts.isFunctionDeclaration(node) && node.name?.text === name) return true;
-    if (ts.isFunctionLike(node) && node !== fn) return false; // an inner scope does not shadow ours
-    return ts.forEachChild(node, (child) => (visit(child) ? true : undefined)) === true;
-  };
   return (
-    !!fn.body && ts.forEachChild(fn.body, (child) => (visit(child) ? true : undefined)) === true
+    !!fn.body && ts.forEachChild(fn.body, (child) => findDeclaration(child, fn, name)) === true
   );
 }
 
@@ -263,6 +284,49 @@ function isAuthModule(from: string, spec: string): boolean {
 
 type Verified = { guards: string[]; via: string[] };
 
+function importedHelperGuards(
+  binding: { spec: string; imported: string },
+  from: string,
+  files: Files,
+  cache: Map<string, Parsed>,
+): string[] {
+  const target = resolveModule(files, from, binding.spec);
+  const text = target ? files[target] : undefined;
+  if (!target || text === undefined) return [];
+  const helper = cache.get(target) ?? parseFile(target, text);
+  cache.set(target, helper);
+  const item = helper.exported.find((e) => e.name === binding.imported && !e.reexport);
+  const fn = item ? functionOf(item.node, helper) : null;
+  return fn ? verifiedGuards(fn, helper, files, cache, 1).guards : [];
+}
+
+function collectCallGuards(
+  call: ts.CallExpression,
+  fn: FunctionLike,
+  parsed: Parsed,
+  files: Files,
+  cache: Map<string, Parsed>,
+  depth: number,
+  result: Verified,
+): boolean {
+  if (!ts.isIdentifier(call.expression)) return false;
+  const callee = call.expression.text;
+  if (!callee) return false;
+  const binding = parsed.imports.get(callee);
+  if (!binding || declaresName(fn, callee)) return false;
+  if (callee === "requireActor" && isAuthModule(parsed.file, binding.spec)) {
+    const [arg] = call.arguments;
+    result.guards.push(arg && ts.isStringLiteralLike(arg) ? arg.text : "?");
+    return true;
+  }
+  if (depth !== 0) return false;
+  const guards = importedHelperGuards(binding, parsed.file, files, cache);
+  if (guards.length === 0) return false;
+  result.guards.push(...guards);
+  result.via.push(callee);
+  return true;
+}
+
 /**
  * Guards that run before anything else can: the function body may start only with directives,
  * hoisted functions and call-free declarations, then awaited guard calls. A guard that follows a
@@ -280,27 +344,7 @@ function verifiedGuards(
   for (const statement of fn.body.statements) {
     if (isPureSetup(statement)) continue;
     const call = awaitedCall(statement);
-    const callee = call && ts.isIdentifier(call.expression) ? call.expression.text : null;
-    if (!call || !callee) break;
-    const binding = parsed.imports.get(callee);
-    if (!binding || declaresName(fn, callee)) break;
-    if (callee === "requireActor" && isAuthModule(parsed.file, binding.spec)) {
-      const [arg] = call.arguments;
-      result.guards.push(arg && ts.isStringLiteralLike(arg) ? arg.text : "?");
-      continue;
-    }
-    if (depth !== 0) break;
-    const target = resolveModule(files, parsed.file, binding.spec);
-    const text = target ? files[target] : undefined;
-    if (!target || text === undefined) break;
-    const helper = cache.get(target) ?? parseFile(target, text);
-    cache.set(target, helper);
-    const item = helper.exported.find((e) => e.name === binding.imported && !e.reexport);
-    const helperFn = item ? functionOf(item.node, helper) : null;
-    const inner = helperFn ? verifiedGuards(helperFn, helper, files, cache, 1) : null;
-    if (!inner || inner.guards.length === 0) break;
-    result.guards.push(...inner.guards);
-    result.via.push(callee);
+    if (!call || !collectCallGuards(call, fn, parsed, files, cache, depth, result)) break;
   }
   return result;
 }
@@ -314,116 +358,145 @@ function markersOf(node: ts.Node, source: ts.SourceFile): SurfaceEntry["markers"
   return markers;
 }
 
-function inlineActions(source: ts.SourceFile): { name: string; node: FunctionLike }[] {
-  const found: { name: string; node: FunctionLike }[] = [];
-  const anonymous = new Map<string, number>();
-  const visit = (node: ts.Node, scope: string[]): void => {
-    let next = scope;
-    if (
-      ts.isFunctionDeclaration(node) ||
-      ts.isFunctionExpression(node) ||
-      ts.isArrowFunction(node)
-    ) {
-      let own: string | null = null;
-      if ((ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node)) && node.name)
-        own = node.name.text;
-      else if (ts.isVariableDeclaration(node.parent) && ts.isIdentifier(node.parent.name))
-        own = node.parent.name.text;
-      if (own === null) {
-        const key = scope.join(">");
-        const count = anonymous.get(key) ?? 0;
-        anonymous.set(key, count + 1);
-        own = `anon${count}`;
-      }
-      next = [...scope, own];
-      if (
-        node.body &&
-        ts.isBlock(node.body) &&
-        node.body.statements.some((s) => isDirective(s, "use server"))
-      )
-        found.push({ name: `inline:${next.join(">")}`, node });
-    }
-    ts.forEachChild(node, (child) => visit(child, next));
-  };
-  visit(source, []);
+type InlineAction = { name: string; node: FunctionLike };
+
+function isUseServer(statement: ts.Statement): boolean {
+  return isDirective(statement, "use server");
+}
+
+function inlineActionScope(
+  node: FunctionLike,
+  scope: string[],
+  anonymous: Map<string, number>,
+): string[] {
+  if ((ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node)) && node.name)
+    return [...scope, node.name.text];
+  if (ts.isVariableDeclaration(node.parent) && ts.isIdentifier(node.parent.name))
+    return [...scope, node.parent.name.text];
+  const key = scope.join(">");
+  const count = anonymous.get(key) ?? 0;
+  anonymous.set(key, count + 1);
+  return [...scope, `anon${count}`];
+}
+
+function collectInlineActions(
+  node: ts.Node,
+  scope: string[],
+  found: InlineAction[],
+  anonymous: Map<string, number>,
+): void {
+  let next = scope;
+  if (ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isArrowFunction(node)) {
+    next = inlineActionScope(node, scope, anonymous);
+    if (node.body && ts.isBlock(node.body) && node.body.statements.some(isUseServer))
+      found.push({ name: `inline:${next.join(">")}`, node });
+  }
+  ts.forEachChild(node, (child) => collectInlineActions(child, next, found, anonymous));
+}
+
+function inlineActions(source: ts.SourceFile): InlineAction[] {
+  const found: InlineAction[] = [];
+  collectInlineActions(source, [], found, new Map());
   return found;
 }
 
-export function surfaceOf(files: Files): SurfaceEntry[] {
-  const entries: SurfaceEntry[] = [];
-  const cache = new Map<string, Parsed>();
-  for (const rel of Object.keys(files).sort()) {
-    const text = files[rel] ?? "";
-    if (PROXY.test(rel)) {
-      entries.push({
-        id: `proxy:${rel}#proxy`,
-        kind: "proxy",
-        file: rel,
-        name: "proxy",
-        mutating: false,
-        guards: [],
-        via: [],
-        markers: [],
-        reexport: false,
-        problems: rel.startsWith("src/") ? [] : ["proxy/middleware must live in src/, beside app/"],
-      });
-      continue;
-    }
-    if (FORBIDDEN_ROUTER.test(rel)) {
-      entries.push({
-        id: `page:${rel}#pages-router`,
-        kind: "page",
-        file: rel,
-        name: "pages-router",
-        mutating: false,
-        guards: [],
-        via: [],
-        markers: [],
-        reexport: false,
-        problems: ["the pages router and a root app/ are not covered by the matrix; use src/app"],
-      });
-      continue;
-    }
-    const parsed = parseFile(rel, text);
-    cache.set(rel, parsed);
-    const add = (
-      kind: SurfaceKind,
-      name: string,
-      node: ts.Node,
-      reexport: boolean,
-      mutating: boolean,
-    ) => {
-      const fn = functionOf(node, parsed);
-      const verified = fn ? verifiedGuards(fn, parsed, files, cache, 0) : { guards: [], via: [] };
-      entries.push({
-        id: `${kind}:${rel}#${name}`,
-        kind,
-        file: rel,
-        name,
-        mutating,
-        guards: verified.guards,
-        via: verified.via,
-        markers: kind === "route" ? markersOf(node, parsed.source) : [],
-        reexport,
-        problems: name.startsWith("*:") ? ["`export *` cannot be enumerated"] : [],
-      });
-    };
-    if (parsed.source.statements.some((s) => isDirective(s, "use server"))) {
-      for (const item of parsed.exported) add("action", item.name, item.node, item.reexport, true);
-    } else {
-      for (const item of inlineActions(parsed.source))
-        add("action", item.name, item.node, false, true);
-    }
-    if (ROUTE.test(rel))
-      for (const item of parsed.exported)
-        if (HTTP_METHODS.has(item.name) || item.name.startsWith("*:"))
-          add("route", item.name, item.node, item.reexport, item.name !== "GET");
-    if (PAGE.test(rel))
-      for (const item of parsed.exported)
-        if (item.name === "default" || item.name.startsWith("*:"))
-          add("page", item.name, item.node, item.reexport, false);
+const APP_EXPORTS = [
+  { kind: "route", filePattern: ROUTE, names: HTTP_METHODS },
+  { kind: "page", filePattern: PAGE, names: new Set(["default"]) },
+] as const;
+
+type Scan = { files: Files; cache: Map<string, Parsed>; entries: SurfaceEntry[] };
+
+function addEntry(
+  scan: Scan,
+  parsed: Parsed,
+  kind: SurfaceKind,
+  { name, node, reexport }: Exported,
+  mutating: boolean,
+): void {
+  const fn = functionOf(node, parsed);
+  const verified = fn
+    ? verifiedGuards(fn, parsed, scan.files, scan.cache, 0)
+    : { guards: [], via: [] };
+  scan.entries.push({
+    id: `${kind}:${parsed.file}#${name}`,
+    kind,
+    file: parsed.file,
+    name,
+    mutating,
+    guards: verified.guards,
+    via: verified.via,
+    markers: kind === "route" ? markersOf(node, parsed.source) : [],
+    reexport,
+    problems: name.startsWith("*:") ? ["`export *` cannot be enumerated"] : [],
+  });
+}
+
+function collectActions(scan: Scan, parsed: Parsed): void {
+  if (parsed.source.statements.some(isUseServer)) {
+    for (const item of parsed.exported) addEntry(scan, parsed, "action", item, true);
+    return;
   }
-  return entries.sort((a, b) => a.id.localeCompare(b.id));
+  for (const item of inlineActions(parsed.source))
+    addEntry(scan, parsed, "action", { ...item, reexport: false }, true);
+}
+
+function collectAppExports(scan: Scan, parsed: Parsed): void {
+  for (const { kind, filePattern, names } of APP_EXPORTS) {
+    if (!filePattern.test(parsed.file)) continue;
+    for (const item of parsed.exported) {
+      if (names.has(item.name) || item.name.startsWith("*:"))
+        addEntry(scan, parsed, kind, item, kind === "route" && item.name !== "GET");
+    }
+  }
+}
+
+function standaloneEntry(
+  kind: "proxy" | "page",
+  file: string,
+  name: string,
+  problems: string[],
+): SurfaceEntry {
+  return {
+    id: `${kind}:${file}#${name}`,
+    kind,
+    file,
+    name,
+    mutating: false,
+    guards: [],
+    via: [],
+    markers: [],
+    reexport: false,
+    problems,
+  };
+}
+
+function collectFileEntries(scan: Scan, rel: string, text: string): void {
+  if (PROXY.test(rel)) {
+    const problems = rel.startsWith("src/")
+      ? []
+      : ["proxy/middleware must live in src/, beside app/"];
+    scan.entries.push(standaloneEntry("proxy", rel, "proxy", problems));
+    return;
+  }
+  if (FORBIDDEN_ROUTER.test(rel)) {
+    scan.entries.push(
+      standaloneEntry("page", rel, "pages-router", [
+        "the pages router and a root app/ are not covered by the matrix; use src/app",
+      ]),
+    );
+    return;
+  }
+  const parsed = parseFile(rel, text);
+  scan.cache.set(rel, parsed);
+  collectActions(scan, parsed);
+  collectAppExports(scan, parsed);
+}
+
+export function surfaceOf(files: Files): SurfaceEntry[] {
+  const scan: Scan = { files, cache: new Map(), entries: [] };
+  for (const rel of Object.keys(files).sort()) collectFileEntries(scan, rel, files[rel] ?? "");
+  return scan.entries.sort((a, b) => a.id.localeCompare(b.id));
 }
 
 export function discoverSurface(root: string): SurfaceEntry[] {
