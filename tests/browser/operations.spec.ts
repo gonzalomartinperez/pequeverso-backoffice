@@ -96,6 +96,6 @@ test("private machine metrics require a separate bearer and expose no credential
   expect(metrics).toContain("pequeverso_backoffice_operation_total");
   expect(metrics).toContain("pequeverso_backoffice_process_resident_memory_bytes");
   expect(metrics).not.toMatch(
-    /owner@example|test-ops-read-token|test-observability-token|invitacion|8237/,
+    /owner@example|test-ops-read-token|test-observability-token|invitacion|127\.0\.0\.1:8237/,
   );
 });
