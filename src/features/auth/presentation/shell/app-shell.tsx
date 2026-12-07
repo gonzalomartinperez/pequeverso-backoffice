@@ -11,6 +11,7 @@ import { BrandMark } from "#shared/ui/brand-mark.tsx";
 import { Breadcrumbs } from "./breadcrumbs.tsx";
 import { CommandPalette, PaletteTrigger } from "./command-palette.tsx";
 import type { Choose } from "./preference-client.ts";
+import { PreferencesProvider } from "./preferences-context.tsx";
 import { ShortcutsHelp } from "./shortcuts-help.tsx";
 import { SidebarNav } from "./sidebar-nav.tsx";
 import { useSetPreference } from "./use-preference.tsx";
@@ -171,7 +172,9 @@ export function AppShell({
             tabIndex={-1}
             className="shell-gutter shell-bottom pt-6 outline-none"
           >
-            <div className="mx-auto max-w-6xl">{children}</div>
+            <PreferencesProvider value={{ preferences: { ...choices, keys }, choose, chooseKeys }}>
+              <div className="mx-auto max-w-6xl">{children}</div>
+            </PreferencesProvider>
           </main>
         </div>
       </div>
