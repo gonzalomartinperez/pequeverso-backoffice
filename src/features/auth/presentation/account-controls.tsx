@@ -1,7 +1,7 @@
 "use client";
 import { Link2 } from "lucide-react";
 import { useState } from "react";
-import { es } from "#shared/i18n/es.ts";
+import { es } from "#shared/i18n/messages/client.ts";
 import { KitButton } from "#shared/kit/button.tsx";
 import { authClient } from "./auth-client.ts";
 

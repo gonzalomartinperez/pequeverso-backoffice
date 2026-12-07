@@ -2,7 +2,7 @@
 import { Menu as MenuIcon, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
-import { es } from "#shared/i18n/es.ts";
+import { es } from "#shared/i18n/messages/client.ts";
 import { IconButton } from "#shared/kit/button.tsx";
 import { Dialog } from "#shared/kit/dialog.tsx";
 import { cn } from "#shared/lib/cn.ts";

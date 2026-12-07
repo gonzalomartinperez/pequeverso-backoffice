@@ -1,4 +1,4 @@
-import { es } from "#shared/i18n/es.ts";
+import { es } from "#shared/i18n/messages/client.ts";
 import { age } from "#shared/lib/format.ts";
 import {
   type InvitationRecord,

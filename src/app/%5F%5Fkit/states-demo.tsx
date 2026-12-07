@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { es } from "#shared/i18n/es.ts";
+import { es } from "#shared/i18n/messages/client.ts";
 import { RouteError, RouteLoading, RouteNotFound } from "#shared/ui/route-states.tsx";
 
 /** The three /panel route states side by side; retry is wired to a counter so it is testable. */

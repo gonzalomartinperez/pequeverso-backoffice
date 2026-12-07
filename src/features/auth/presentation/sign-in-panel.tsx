@@ -1,7 +1,7 @@
 "use client";
 import { LogIn } from "lucide-react";
 import { useEffect, useState } from "react";
-import { es } from "#shared/i18n/es.ts";
+import { es } from "#shared/i18n/messages/client.ts";
 import { KitButton } from "#shared/kit/button.tsx";
 import { Callout } from "#shared/kit/callout.tsx";
 import { authClient } from "./auth-client.ts";

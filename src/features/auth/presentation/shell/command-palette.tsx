@@ -1,7 +1,7 @@
 "use client";
 import { Search } from "lucide-react";
 import { type RefObject, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { es } from "#shared/i18n/es.ts";
+import { es } from "#shared/i18n/messages/client.ts";
 import { KitButton } from "#shared/kit/button.tsx";
 import { Dialog } from "#shared/kit/dialog.tsx";
 import { Input } from "#shared/kit/field.tsx";

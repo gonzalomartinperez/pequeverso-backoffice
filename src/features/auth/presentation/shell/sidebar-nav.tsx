@@ -3,7 +3,7 @@ import { BookOpenText, Gauge, KeyRound, LayoutDashboard, ListChecks, Users } fro
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ComponentType, SVGProps } from "react";
-import { es } from "#shared/i18n/es.ts";
+import { es } from "#shared/i18n/messages/client.ts";
 import { Tooltip } from "#shared/kit/tooltip.tsx";
 import { cn } from "#shared/lib/cn.ts";
 import { type Destination, destinationsFor, isCurrent } from "./nav-model.ts";

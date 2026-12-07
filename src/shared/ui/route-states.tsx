@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { es } from "#shared/i18n/es.ts";
+import { es } from "#shared/i18n/messages/client.ts";
 import { KitButton } from "#shared/kit/button.tsx";
 import { buttonStyles } from "#shared/kit/button-styles.ts";
 import { Skeleton } from "#shared/kit/skeleton.tsx";

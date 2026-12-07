@@ -1,4 +1,4 @@
-import { es } from "#shared/i18n/es.ts";
+import { es } from "#shared/i18n/messages/client.ts";
 import * as f from "#shared/lib/format.ts";
 import type { OpsSummary, RecentRun, RunOutcome } from "../../domain/summary.ts";
 import type { RunsQuery, Sort } from "./query.ts";
