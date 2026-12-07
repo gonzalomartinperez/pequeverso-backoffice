@@ -75,6 +75,8 @@ jobs:
           fetch mutation-nightly.yml 'mutation-report-*' mutation
       # A missing artifact leaves the reading out and the axis partial; it is never read as zero.
       - name: Write scorecard.json (fails on a ratchet regression)
+        env:
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           args=()
           pick() { # flag, directory, file name
@@ -91,6 +93,7 @@ jobs:
           flake=$(find artifacts/playwright -name '*results.json' -type f 2>/dev/null | paste -sd, -)
           if [ -n "$flake" ]; then args+=(--flake "$flake"); fi
           if [ -n "${BASE_REF}" ]; then args+=(--base "origin/${BASE_REF}"); fi
+          if [ "$EVENT_NAME" = pull_request ]; then args+=(--allow-missing-routes); fi
           node scripts/scorecard.ts --out scorecard.json "${args[@]}"
       - name: Summary
         if: always()
