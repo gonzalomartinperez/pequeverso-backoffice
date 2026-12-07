@@ -466,6 +466,76 @@
   }
 }
 
+/* Paper canvas (playbook section 2): a faint notebook dot grid on the page canvas, and in the dark
+   theme three static star dots. Painted with background-image only (no motion, no layout), off in
+   compact density and under forced colours. Colours are mixed from semantic tokens. */
+[data-shell] {
+  --paper-dot: color-mix(in oklab, var(--sys-fg) 3%, transparent);
+  --paper-star: color-mix(in oklab, var(--sys-fg) 6%, transparent);
+  background-image: radial-gradient(var(--paper-dot) 1px, transparent 1.5px);
+  background-size: 24px 24px;
+}
+[data-density="compact"] [data-shell] {
+  background-image: none;
+}
+[data-theme="dark"] [data-shell] {
+  background-image:
+    radial-gradient(circle at 12% 9%, var(--paper-star) 1.5px, transparent 2px),
+    radial-gradient(circle at 86% 21%, var(--paper-star) 1px, transparent 1.5px),
+    radial-gradient(circle at 63% 6%, var(--paper-star) 1px, transparent 1.5px),
+    radial-gradient(var(--paper-dot) 1px, transparent 1.5px);
+  background-size:
+    auto,
+    auto,
+    auto,
+    24px 24px;
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme="system"] [data-shell] {
+    background-image:
+      radial-gradient(circle at 12% 9%, var(--paper-star) 1.5px, transparent 2px),
+      radial-gradient(circle at 86% 21%, var(--paper-star) 1px, transparent 1.5px),
+      radial-gradient(circle at 63% 6%, var(--paper-star) 1px, transparent 1.5px),
+      radial-gradient(var(--paper-dot) 1px, transparent 1.5px);
+    background-size:
+      auto,
+      auto,
+      auto,
+      24px 24px;
+    background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+  }
+  [data-density="compact"] [data-theme="system"] [data-shell],
+  [data-theme="system"][data-density="compact"] [data-shell] {
+    background-image: none;
+  }
+}
+[data-theme="dark"][data-density="compact"] [data-shell] {
+  background-image: none;
+}
+@media (forced-colors: active) {
+  [data-theme] [data-shell] {
+    background-image: none;
+  }
+}
+
+/* Bookmark (S4): the current sidebar item gets a ribbon with a notch, a clip-path shape. */
+.bookmark::before {
+  content: "";
+  position: absolute;
+  inset-block: -2px auto;
+  inset-inline-start: 0.5rem;
+  width: 0.625rem;
+  height: 1.125rem;
+  background: var(--sys-accent);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+}
+@media (forced-colors: active) {
+  .bookmark::before {
+    background: Highlight;
+  }
+}
+
 /*
  * Owned charts (src/shared/ui/charts). The plot is a uniformly scaled SVG; the labels around it
  * are HTML. Under forced colours hue is replaced by system colours, so every mark is redrawn in
@@ -484,6 +554,14 @@
   .chart-xlabel[data-minor],
   .chart-vlabel[data-minor] {
     display: none;
+  }
+}
+
+/* High contrast reads the table first: the data twin is shown without opening it (where the
+   browser supports ::details-content; elsewhere the native disclosure still works). */
+@media (forced-colors: active), (prefers-contrast: more) {
+  .chart-twin::details-content {
+    content-visibility: visible;
   }
 }
 

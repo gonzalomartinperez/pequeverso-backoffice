@@ -161,7 +161,15 @@ export type Decision =
   | { allowed: true; actor: Actor }
   | { allowed: false; reason: "unauthenticated" | "forbidden" };
 
-/** Where a denied page or action sends the browser; shared by `requireActor` and the tests. */
+/**
+ * Where a denied page or action sends the browser; shared by `requireActor` and the tests.
+ *
+ * A typed 403 page (`forbidden()` with `forbidden.tsx`) was evaluated and not adopted: in Next 16.4
+ * it still needs `experimental.authInterrupts` (the docs list `forbidden`, `unauthorized` and the
+ * `forbidden.js` convention as experimental), and a viewer who opens an owner-only address is better
+ * served by the panel they can use than by an error page. Revisit when the flag is stable; the
+ * authz matrix (`tests/authz`) already pins the current redirect outcome per role and entry.
+ */
 export const DENIAL_REDIRECT = { unauthenticated: "/ingresar", forbidden: "/panel" } as const;
 
 /** The authorization decision of pages and server actions, pure: no session means sign in. */
