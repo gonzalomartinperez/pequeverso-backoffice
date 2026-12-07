@@ -249,6 +249,14 @@ or critical code-scanning alerts). An input that cannot be fetched leaves a name
 An axis with any named gap reports `partial`, never `pass`; the run prints every gap and whether it
 is judged by the evaluator or only waiting for an artifact.
 
+On pull requests, `--allow-missing-routes` (which needs `--base`) waives only the routes that the
+change newly baselines in `quality/ratchets/bundle.json` and that the latest green develop bundle
+artifact predates: each becomes a named D6 gap. A route that the base revision already baselines and
+the artifact lacks still fails (a real missing measurement), and a route that disappeared from the PR's
+own build fails the required `check-bundle` step in `ci.yml`, which compares the PR's build with its
+baselines. Scorecard measures the new route once a develop artifact includes it. Scheduled and
+manually dispatched runs never pass the flag, so they fail on any missing baselined route.
+
 The `Contract drift` job runs `scripts/contract-drift.ts`: it fetches the pinned producer files
 from the API repository's `develop` branch over public raw GitHub URLs (no token), reports
 byte drift against `contracts/*/source.json` and runs this repository's own validators on the API's
