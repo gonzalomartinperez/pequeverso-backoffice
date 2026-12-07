@@ -4,8 +4,9 @@ name: Probe dependency policy
 # well; the PR head is never checked out, installed or executed. This assessment is read-only:
 # no merging, approval, labels or repository mutations.
 on:
-  push:
-    branches: [ci/deppol-probe]
+  pull_request: # zizmor: ignore[dangerous-triggers] -- runs default-branch code only; the PR head is never checked out or executed
+    types: [opened, synchronize, reopened, edited, ready_for_review, labeled, unlabeled]
+    branches: [develop, main]
 permissions: {}
 concurrency:
   group: probe-dependency-policy-${{ github.event.pull_request.number }}
