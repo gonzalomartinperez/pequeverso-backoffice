@@ -33,8 +33,9 @@ zizmor `dangerous-triggers` finding carries an inline reason.
 - Good: the exception is narrow and verifiable by reading one file.
 - Bad: the policy trusts whatever the default branch (`develop`) holds, so a change to it is a
   security-sensitive review. The 2026-12-05 audit observed the workflow ending in `startup_failure`
-  on pull requests; this record does not establish the cause, and the workflow is not a required
-  check.
+  on pull requests. Lane A's investigation placed the cause outside the workflow file (first failure
+  2026-12-05, run 47477023812, after 597 earlier runs, file unchanged since 2026-10-17); the workflow
+  is not a required check.
 
 ### Confirmation
 

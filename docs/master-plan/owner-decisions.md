@@ -135,7 +135,7 @@ Source: the orchestrator's `shared/owner-decisions-2026-12-07.md`. The owner app
 | Gated item (merged audit, 2026-12-05) | Decision for this repo |
 |---|---|
 | Route JS budget for `/panel/*` (budget 170 KiB, routes at 181 to 189 KB) | Cut the code to fit; do not raise the budget and do not re-baseline above a proven measurement error. Work: slice the Spanish dictionary out of client chunks, lazy-load the command palette. Same principle as the Pequeverso bundle decision: ratchets only tighten. |
-| `Dependency policy` workflow in `startup_failure` (fix takes effect only from `main`) | Stays gated: reaching `main` is the M7 release, an owner-only production action. |
+| `Dependency policy` workflow in `startup_failure` (first failure 2026-12-05T04:08:31Z, run 47477023812; 597 earlier runs fine through 2026-11-30; workflow file unchanged since 2026-10-17; the same body validates under `push` and `pull_request` on a probe, so the fault is outside the file, not a `main`-only fix) | Stays gated on an owner action outside the repository: check the Settings > Actions > General banner or contact GitHub Support (probe run 47914501126). |
 | Release v2.0.0, immutable releases, `v*` tag ruleset, open Scorecard repository-setting alerts | Stay gated with the release. In-repo parts (SECURITY policy, docs) are done in PRs. |
 | Agent evaluator as the independent evaluator (O1, O5) | Accepted as independent when it is a fresh agent that did not author the change, with its evidence linked in `progress.md`. A human timing pass remains optional. |
 | Manual screen-reader pass (P3 above 90) and the PVB-D9/D10 taste checkpoint | Not decided by the blanket approval: they need a human. P3 stays capped at 90 and the screenshots are produced for the owner. |
