@@ -32,7 +32,7 @@ env:
 
 jobs:
   classify:
-    uses: gonzalomartinperez/engineering-standards/.github/workflows/classify.yml@1f33be46bcb95f42f550f74608bc679cae5575ad # v1.0.0
+    uses: gonzalomartinperez/engineering-standards/.github/workflows/classify.yml@e08e0f5c7967b7d6e5bee474d5a404e0e56b65a9 # v1.1.1
     permissions:
       contents: read
       pull-requests: read
@@ -40,7 +40,7 @@ jobs:
   security:
     needs: [classify]
     if: contains(fromJSON(needs.classify.outputs.jobs), 'security')
-    uses: gonzalomartinperez/engineering-standards/.github/workflows/security.yml@1f33be46bcb95f42f550f74608bc679cae5575ad # v1.0.0
+    uses: gonzalomartinperez/engineering-standards/.github/workflows/security.yml@e08e0f5c7967b7d6e5bee474d5a404e0e56b65a9 # v1.1.1
     permissions:
       contents: read
       pull-requests: read
@@ -105,7 +105,7 @@ jobs:
         run: node --test tests/unit/old-domain.test.ts tests/unit/license.test.ts tests/unit/skills.test.ts
       # Same actions and pins as the engineering-standards v1.0.0 docs workflow (M3.3b).
       - name: Markdown lint (.markdownlint-cli2.jsonc)
-        uses: DavidAnson/markdownlint-cli2-action@696eb3f2509270d7b882d2aa68347bc676e7af34 # v25.0.0
+        uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
         with:
           globs: "**/*.md"
       # Offline: local files and #fragments only; dated evidence records are kept as written.
@@ -407,7 +407,7 @@ jobs:
           chmod +x /tmp/cst
           /tmp/cst test --image pequeverso-backoffice:rc --config infra/docker/app/structure-test.yaml
       - name: Vulnerability scan, app image (Grype, fixable high or critical fails)
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           image: pequeverso-backoffice:rc
           fail-build: true
@@ -415,7 +415,7 @@ jobs:
           only-fixed: true
           output-format: table
       - name: Vulnerability scan, PostgreSQL artifact (Grype, fixable high or critical fails)
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           image: pequeverso-backoffice-postgres:rc
           fail-build: true
@@ -423,7 +423,7 @@ jobs:
           only-fixed: true
           output-format: table
       - name: SBOM of the app image (Syft, CycloneDX JSON artifact)
-        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           image: pequeverso-backoffice:rc
           format: cyclonedx-json
@@ -675,10 +675,10 @@ jobs:
     timeout-minutes: 2
     permissions: {}
     steps:
-      - uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
-      - uses: gonzalomartinperez/engineering-standards/actions/ci-gate@1f33be46bcb95f42f550f74608bc679cae5575ad # v1.0.0
+      - uses: gonzalomartinperez/engineering-standards/actions/ci-gate@e08e0f5c7967b7d6e5bee474d5a404e0e56b65a9 # v1.1.1
         with:
           needs: ${{ toJSON(needs) }}
           expected: ${{ needs.classify.outputs.jobs }}
