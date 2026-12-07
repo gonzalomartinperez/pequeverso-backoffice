@@ -11,11 +11,20 @@ export type WindowFacts = {
   title: string;
   outcomes: LedgerItem[];
   failures: HBarItem[];
+  failuresEmpty: string;
   latency: LedgerItem[];
+  /** Percentile jargon (p50/p95/TTFT): rendered only inside a disclosure. */
+  latencyTechnical: LedgerItem[];
   tokens: LedgerItem[];
 };
 
-function pair(value: RunWindow["latency"]["firstDelta"]): string {
+type Latency = RunWindow["latency"]["firstDelta"];
+
+function plain(value: Latency): string {
+  return value ? es.consumo.windows.typicalSlow(f.ms(value.p50), f.ms(value.p95)) : f.UNAVAILABLE;
+}
+
+function technical(value: Latency): string {
   return value ? es.consumo.windows.p50p95(f.ms(value.p50), f.ms(value.p95)) : f.UNAVAILABLE;
 }
 
@@ -36,6 +45,13 @@ export function failureBars(failures: RunWindow["failures"]): HBarItem[] {
   });
 }
 
+/** Message for a window without failure reasons: "none" only when zero failed runs are reported. */
+export function failureEmptyMessage(failed: number | null): string {
+  if (failed === 0) return es.operations.runs.noFailures;
+  if (failed === null) return es.operations.runs.failuresUnknown;
+  return es.operations.runs.failuresWithoutReasons(f.count(failed), failed === 1);
+}
+
 export function windowFacts(window: RunWindow): WindowFacts {
   const { runs, tokens } = window;
   const accepted = acceptedRuns(runs);
@@ -52,9 +68,14 @@ export function windowFacts(window: RunWindow): WindowFacts {
       { term: es.operations.runs.replacedByRules, value: f.count(window.replaced) },
     ],
     failures: failureBars(window.failures),
+    failuresEmpty: failureEmptyMessage(runs.failed),
     latency: [
-      { term: es.operations.runs.firstTextQuantiles, value: pair(window.latency.firstDelta) },
-      { term: es.operations.runs.fullReplyQuantiles, value: pair(window.latency.total) },
+      { term: es.operations.runs.firstTextQuantiles, value: plain(window.latency.firstDelta) },
+      { term: es.operations.runs.fullReplyQuantiles, value: plain(window.latency.total) },
+    ],
+    latencyTechnical: [
+      { term: es.consumo.windows.technicalFirstText, value: technical(window.latency.firstDelta) },
+      { term: es.consumo.windows.technicalFullReply, value: technical(window.latency.total) },
     ],
     tokens: [
       { term: es.consumo.windows.tokenInput, value: f.tokens(tokens.input) },

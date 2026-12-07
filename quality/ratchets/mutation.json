@@ -1,20 +1,24 @@
 {
-  "$comment": "Mutation ratchet (M2.2, ADR 0018). Measured by the full mutation run on a GitHub-hosted ubuntu-24.04 runner (PR #140, run 44956309025, 2026-11-21; StrykerJS 10.1.1, tap-runner, FC_SEED=20261114, FC_NUM_RUNS=25): 1,680 mutants in scope, 1,273 killed, score 75.77. The hosted runner is the gating environment; a loaded local run counted 4 timeouts as detected (76.8). Per-file values are floors of the measured per-file scores. Values may only go up (scripts/scorecard.ts flags a decrease); raise them by hand toward the targets (break 70, permission module 85). RuntimeError, CompileError and Ignored mutants are excluded, as in scripts/mutation-gate.ts.",
+  "$comment": "Mutation ratchet (M2.2, ADR 0018), raised 2026-12-05 to CI measurements minus a 0.5 margin (floored to one decimal). Global score and per-file values: nightly full run 47530389121 on develop (919542767, hosted ubuntu-24.04, StrykerJS, tap-runner): 1,813 killed, 0 timeout, 297 survived, 49 no coverage, score 83.97. account.ts and audit.ts: green #185 CI run 47557662401 (59c1771, incremental run): account.ts 93.81, audit.ts 94.62 (audit.ts was not in the nightly report). Score = (killed + timeout) / (all mutants except RuntimeError, CompileError, Ignored), as in scripts/mutation-gate.ts. Values may only go up (scripts/scorecard.ts flags a decrease). Re-measured 2026-12-06 from nightly run 47660909256 (develop 0cfc5ea, schedule): 2,490 mutants, 2,349 countable, 2,018 detected, score 85.91 (floor 85.4); auth application access.ts 98.62 (floor 98.1) and auth domain access.ts 96.18 (floor 95.6) rose, so the permission module target of 85 is met. Every other per-file value measured the same as its floor or lower (analytics validate.ts 78.41, so its integer floor 78 is kept because 77.9 would be lower). csp.ts (37.50) and fixture-safety.ts (72.73) are left until the csp and fixture-safety test PRs merge and a nightly measures them. RuntimeError caveat: operations/adapters/validate.ts has 141 RuntimeError mutants of 393 (196 killed, 55 survived, 1 no coverage); Stryker and mutation-gate.ts exclude them, giving 77.78, but counting them gives 49.87. The floor 77.2 is therefore a score over the 252 countable mutants only and says nothing about the 141 that crash on load, which no test can kill or miss; it is the only file with RuntimeError mutants in the report. The gate keeps Stryker semantics (an error is not a test verdict) and this note is the visible caveat.",
   "values": [
     {
       "key": "score",
-      "value": 75.7
+      "value": 85.4
     }
   ],
   "files": {
-    "src/features/auth/application/access.ts": 87,
-    "src/features/auth/domain/access.ts": 84,
+    "src/features/auth/application/access.ts": 98.1,
+    "src/features/auth/application/account.ts": 93.3,
+    "src/features/auth/domain/access.ts": 95.6,
+    "src/features/auth/domain/audit.ts": 94.1,
+    "src/features/auth/domain/sessions.ts": 90.8,
     "src/features/analytics/adapters/validate.ts": 78,
-    "src/features/operations/adapters/telemetry-validate.ts": 77,
-    "src/features/operations/adapters/validate.ts": 63,
-    "src/features/operations/domain/summary.ts": 66,
-    "src/server/csp.ts": 37,
-    "src/server/fixture-safety.ts": 72,
-    "src/server/env-parse.ts": 83
+    "src/features/operations/adapters/telemetry-validate.ts": 77.2,
+    "src/features/operations/adapters/validate.ts": 77.2,
+    "src/features/operations/domain/metric.ts": 88.9,
+    "src/features/operations/domain/summary.ts": 78.2,
+    "src/server/csp.ts": 37.0,
+    "src/server/fixture-safety.ts": 72.2,
+    "src/server/env-parse.ts": 88.1
   }
 }

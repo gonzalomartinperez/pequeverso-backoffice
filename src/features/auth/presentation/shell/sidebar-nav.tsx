@@ -39,7 +39,7 @@ function NavLink({
         "relative flex min-h-[var(--sys-density-control)] items-center gap-3 rounded-control px-3 text-compact font-semibold no-underline pointer-coarse:min-h-11",
         rail && "justify-center px-0",
         current
-          ? "bg-sys-surface-selected text-sys-fg before:absolute before:inset-y-2 before:left-0 before:w-1 before:rounded-r-pill before:bg-sys-accent"
+          ? "bookmark bg-sys-surface-selected text-sys-fg"
           : "text-sys-fg-secondary hover:bg-sys-surface-hover hover:text-sys-fg",
       )}
     >

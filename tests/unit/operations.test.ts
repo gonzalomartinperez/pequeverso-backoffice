@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import { es } from "#shared/i18n/es.ts";
 import { day as displayDay, usd as displayUsd } from "#shared/lib/format.ts";
 import { httpOpsSource, readBounded } from "../../src/features/operations/adapters/ops-http.ts";
 import {
@@ -15,6 +16,7 @@ import {
   hasTrend,
   percent,
 } from "../../src/features/operations/domain/summary.ts";
+import { failureEmptyMessage } from "../../src/features/operations/presentation/usage/windows-model.ts";
 
 const pinned = JSON.parse(readFileSync("contracts/ops/ops.summary.example.json", "utf8"));
 const fixture = JSON.parse(readFileSync("contracts/ops/summary.fixture.json", "utf8"));
@@ -120,7 +122,7 @@ describe("ops summary contract", () => {
       service: { provider: "openai", synthetic: false },
       availability: { status: "unavailable", reason: "budget_exhausted" },
       catalog: { status: "missing" },
-      windows: [{ hours: 24, runs: { completed: 3 } }],
+      windows: [{ hours: 24, runs: { completed: 3 }, failures: {} }],
     });
     assert.equal(summary.budget, null);
     assert.equal(summary.windows[0]?.runs.failed, null);
@@ -163,6 +165,28 @@ describe("ops summary contract", () => {
     assert.throws(() => parseOpsSummary({ ...pinned, budget }), {
       message: "invalid ops summary at $.budget.month",
     });
+  });
+
+  it("treats a missing failures breakdown as an invalid payload, not as no failures", () => {
+    const { failures: _omitted, ...window } = pinned.windows[0];
+    assert.throws(() => parseOpsSummary({ ...pinned, windows: [window] }), {
+      message: "invalid ops summary at $.windows[0].failures",
+    });
+  });
+
+  it("keeps the empty message only for an explicit empty map with zero failed runs", () => {
+    const window = { ...pinned.windows[0], runs: { ...pinned.windows[0].runs, failed: 0 } };
+    const parsed = parseOpsSummary({ ...pinned, windows: [{ ...window, failures: {} }] });
+    const first = parsed.windows[0];
+    assert.deepEqual(first?.failures, {});
+    assert.equal(failureEmptyMessage(first?.runs.failed ?? null), es.operations.runs.noFailures);
+  });
+
+  it("never says there were no failures when failed runs lack reasons or are unknown", () => {
+    const withoutReasons = failureEmptyMessage(4);
+    assert.notEqual(withoutReasons, es.operations.runs.noFailures);
+    assert.match(withoutReasons, /4/);
+    assert.notEqual(failureEmptyMessage(null), es.operations.runs.noFailures);
   });
 
   it("validates failure counts before hours and accepts the maximum number of codes", () => {
