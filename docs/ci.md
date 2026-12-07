@@ -299,6 +299,14 @@ not part of **Required checks**.
 default. It checks trusted policy code from the default branch and does not approve or merge PRs.
 A matching title, label or successful CI run alone is not dependency-update authorization.
 
+**Known issue (external, owner action).** Every `Dependency policy` run ends in `startup_failure`
+with no job started, and the run page says "likely failed because of a workflow file issue". The
+first failure is run 47477023812 (2026-12-05T04:08:31Z); the 597 earlier runs were fine through
+2026-11-30, and the workflow file has not changed since 2026-10-17. A probe with the same body and
+trigger block under `push` and `pull_request` validated, and the Actions and ruleset settings were
+checked, so the file is not the cause. It is not a required check. Owner action: look for a new
+banner in Settings, Actions, General, or contact GitHub Support citing run 47914501126.
+
 Keep workflow names unique and reserve `ci-gate` and **Required checks** for the CI workflow. If a future
 required context changes, first produce a green new context, then have the authorized owner add it
 without an enforcement gap, and only then retire the old requirement or compatibility alias. Never
