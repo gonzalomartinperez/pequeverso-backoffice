@@ -9,8 +9,8 @@
 </div>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/verification/backoffice/desktop-dashboard-dark.png">
-  <img src="docs/verification/backoffice/desktop-dashboard.png" alt="Operations dashboard rendered from synthetic fixture data, showing availability, catalog freshness, usage and spend.">
+  <source media="(prefers-color-scheme: dark)" srcset="tests/visual/baselines/resumen-dark-1280.png">
+  <img src="tests/visual/baselines/resumen-light-1280.png" alt="Resumen rendered from synthetic fixture data: the three answers, spend against the monthly budget, the last seven days of runs and what needs review.">
 </picture>
 
 ## Why

@@ -31,10 +31,8 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   projects: [
-    // Owner session for the matrix; skips itself while the matrix is off.
+    // Owner session for the matrix.
     { name: "setup", testMatch: /auth\.setup\.ts/ },
-    // Legacy sign-in proof (M2.7); replaced by the matrix when its baselines are committed.
-    { name: "visual", testMatch: /sign-in\.spec\.ts/ },
     {
       // The M5.9 matrix (tests/visual/matrix.ts): baselines live in one flat folder that the
       // manifest unit test counts.
