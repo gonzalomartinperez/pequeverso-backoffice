@@ -163,7 +163,7 @@ export const MATRIX: readonly Row[] = [
   {
     id: "page:src/app/panel/cuenta/page.tsx#default",
     guard: "read_operations",
-    covers: { file: browser("navigation"), needle: "/panel/cuenta" },
+    covers: { file: browser("cuenta"), needle: "/panel/cuenta" },
   },
   {
     id: "page:src/app/panel/accesos/page.tsx#default",
