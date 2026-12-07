@@ -100,3 +100,24 @@ test("the request id policy rejects credential-shaped and badly started ids", as
   assert.equal(looksLikeCredential("ghp_x"), true);
   assert.equal(looksLikeCredential("req-12345678"), false);
 });
+
+test("the credential heuristic keeps ordinary labels and ids", async () => {
+  const { isRequestId, looksLikeCredential } = await import("../../src/server/request-id.ts");
+  for (const label of [
+    "basic_search",
+    "bearer_missing",
+    "database.connection.refused",
+    "host-abc123.region.internal",
+    "akia-lowercase-label-1",
+    "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+  ]) {
+    assert.equal(looksLikeCredential(label), false, label);
+    if (label.length >= 8) assert.equal(isRequestId(label), true, label);
+  }
+  assert.equal(looksLikeCredential("AKIAIOSFODNN7EXAMPLE"), true);
+  assert.equal(looksLikeCredential("Bearer-abcdef0123456789"), true);
+  assert.equal(
+    looksLikeCredential(["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiIxIn0", "c2ln"].join(".")),
+    true,
+  );
+});

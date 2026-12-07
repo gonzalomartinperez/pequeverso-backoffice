@@ -1,27 +1,23 @@
 // Not marked server-only so the redaction tests can import it directly; nothing client-side does.
 import { isRequestId, looksLikeCredential } from "./request-id.ts";
 
-// Structured server logs: one JSON line per event with the request id. The guarantee is narrow and
-// mechanical: only allow-listed field names are written; `reason` must be one of the controlled
-// codes in LOG_REASONS (anything else becomes "other"); the other string fields and the event name
-// must be short code-like values that are not shaped like a credential; numbers and booleans pass.
-// An e-mail, token, URL, error message or free text passed by mistake is dropped or replaced, never
-// logged (tests/unit/log-redaction.test.ts).
+// Structured server logs: one JSON line per event with the request id. Only allow-listed field
+// names are written. The hard guarantee is for `reason`: it is one of the controlled codes in
+// LOG_REASONS, anything else becomes "other". The other string fields and the event name must be
+// short code-like values and pass a heuristic credential check (token prefixes, JWT, scheme plus
+// token); that check cannot catch every secret, so callers still must not pass user data. Numbers
+// and booleans pass. An e-mail, URL, error message or free text is dropped or replaced
+// (tests/unit/log-redaction.test.ts).
 
 /** Controlled vocabulary for the `reason` field; extend it deliberately, never from an error. */
 export const LOG_REASONS = [
   "db_down",
-  "api_unreachable",
   "timeout",
-  "network",
   "invalid_payload",
-  "denied",
-  "unauthorized",
-  "not_configured",
   "unexpected",
   "other",
 ] as const;
-export type LogReason = (typeof LOG_REASONS)[number];
+type LogReason = (typeof LOG_REASONS)[number];
 
 const REASONS: ReadonlySet<string> = new Set(LOG_REASONS);
 const FIELDS = new Set(["reason", "outcome", "operation", "status", "code", "count"]);
@@ -32,16 +28,49 @@ type Level = "info" | "warn" | "error";
 /** A safe log token: code-like and not credential-shaped. */
 const safeToken = (value: string) => VALUE.test(value) && !looksLikeCredential(value);
 
+/** Short error codes (Node system errors, PostgreSQL SQLSTATE) mapped to controlled reasons. */
+const CODE_REASONS: Readonly<Record<string, LogReason>> = {
+  ECONNREFUSED: "db_down",
+  ECONNRESET: "db_down",
+  ENOTFOUND: "db_down",
+  "57P01": "db_down",
+  ETIMEDOUT: "timeout",
+  "57014": "timeout",
+};
+const NAME_REASONS: Readonly<Record<string, LogReason>> = {
+  TimeoutError: "timeout",
+  AbortError: "timeout",
+  OpsPayloadError: "invalid_payload",
+  SyntaxError: "invalid_payload",
+};
+
+/** A string property of an error, read defensively (getters can throw, values can be anything). */
+function errorString(error: unknown, key: "name" | "code"): string {
+  try {
+    const value = (error as Record<string, unknown> | null)?.[key];
+    return typeof value === "string" ? value : "";
+  } catch {
+    return "";
+  }
+}
+
 /**
- * Maps a caught value to a controlled reason from its `name` only; the message, which can carry
- * user data or a secret, is never read.
+ * Maps a caught value to a controlled reason from its `code` (own or on its cause) and `name`
+ * only, through fixed tables; the message, which can carry user data or a secret, is never read.
  */
 export function reasonOf(error: unknown): LogReason {
-  const name = error instanceof Error ? error.name : "";
-  if (name === "TimeoutError" || name === "AbortError") return "timeout";
-  if (name === "OpsPayloadError" || name === "SyntaxError") return "invalid_payload";
-  if (name === "TypeError") return "network";
-  return "unexpected";
+  const cause = (() => {
+    try {
+      return (error as { cause?: unknown } | null)?.cause;
+    } catch {
+      return undefined;
+    }
+  })();
+  const code = errorString(error, "code") || errorString(cause, "code");
+  const byCode = Object.hasOwn(CODE_REASONS, code) ? CODE_REASONS[code] : undefined;
+  const name = errorString(error, "name");
+  const byName = Object.hasOwn(NAME_REASONS, name) ? NAME_REASONS[name] : undefined;
+  return byCode ?? byName ?? "unexpected";
 }
 
 function safeValue(key: string, value: unknown): string | number | boolean | undefined {

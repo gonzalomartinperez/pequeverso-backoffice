@@ -205,6 +205,7 @@ test("property: a credential-shaped value never reaches a log line through any f
           log("some_event", { [field]: value }, "req-12345678", "info");
           log(value, { [field]: value }, value, "info");
         });
+        assert.ok(output.trim().length > 0, "nothing was logged");
         assert.ok(!output.includes(secret), `leaked ${secret} via ${field}`);
       },
     ),
@@ -229,19 +230,81 @@ test("property: reason is always a controlled code and free text never survives"
   );
 });
 
-test("reasonOf maps errors to controlled codes from the name, never the message", async () => {
+test("reasonOf maps codes and names through fixed tables, never the message", async () => {
   const { reasonOf, LOG_REASONS } = await import("../../src/server/log.ts");
   const secret = "planted.reason@example.test";
   const named = (name: string) => Object.assign(new Error(secret), { name });
+  const coded = (code: string) => Object.assign(new Error(secret), { code });
   assert.equal(reasonOf(named("TimeoutError")), "timeout");
   assert.equal(reasonOf(named("AbortError")), "timeout");
   assert.equal(reasonOf(named("OpsPayloadError")), "invalid_payload");
-  assert.equal(reasonOf(new TypeError(secret)), "network");
+  assert.equal(reasonOf(new SyntaxError(secret)), "invalid_payload");
+  for (const code of ["ECONNREFUSED", "ECONNRESET", "ENOTFOUND", "57P01"])
+    assert.equal(reasonOf(coded(code)), "db_down", code);
+  for (const code of ["ETIMEDOUT", "57014"]) assert.equal(reasonOf(coded(code)), "timeout", code);
+  assert.equal(reasonOf(new Error("x", { cause: coded("ECONNREFUSED") })), "db_down");
+  assert.equal(reasonOf(new TypeError(secret)), "unexpected");
+  assert.equal(reasonOf(coded("EUNKNOWN")), "unexpected");
+  assert.equal(reasonOf(coded("constructor")), "unexpected");
   assert.equal(reasonOf(new Error(secret)), "unexpected");
   assert.equal(reasonOf("not an error"), "unexpected");
-  for (const error of [named("TimeoutError"), new Error(secret), null])
-    assert.ok((LOG_REASONS as readonly string[]).includes(reasonOf(error)));
+  assert.equal(reasonOf(null), "unexpected");
   assert.ok(!JSON.stringify(reasonOf(new Error(secret))).includes(secret));
+  for (const error of [named("TimeoutError"), coded("57P01"), new Error(secret), null])
+    assert.ok((LOG_REASONS as readonly string[]).includes(reasonOf(error)));
+});
+
+test("reasonOf survives errors whose properties throw or are not strings", async () => {
+  const { reasonOf } = await import("../../src/server/log.ts");
+  const hostile = {
+    get name(): string {
+      throw new Error("boom");
+    },
+    get cause(): unknown {
+      throw new Error("boom");
+    },
+  };
+  assert.equal(reasonOf(hostile), "unexpected");
+  assert.equal(reasonOf({ name: 42, code: { toString: () => "ECONNREFUSED" } }), "unexpected");
+  assert.equal(reasonOf(Object.create(null)), "unexpected");
+});
+
+test("every controlled reason code is reachable from reasonOf", async () => {
+  const { reasonOf, LOG_REASONS } = await import("../../src/server/log.ts");
+  const reachable = new Set<string>(["other"]); // "other" is the replacement for unknown reasons
+  for (const error of [
+    Object.assign(new Error("x"), { code: "ECONNREFUSED" }),
+    Object.assign(new Error("x"), { name: "TimeoutError" }),
+    new SyntaxError("x"),
+    new Error("x"),
+  ])
+    reachable.add(reasonOf(error));
+  assert.deepEqual([...reachable].sort(), [...LOG_REASONS].sort());
+});
+
+test("benign labels that merely start like credential schemes are kept", async () => {
+  const { log } = await import("../../src/server/log.ts");
+  const labels = [
+    "basic_search",
+    "bearer_missing",
+    "database.connection.refused",
+    "host-abc123.region.internal",
+  ];
+  const output = await captured(async () => {
+    for (const label of labels) log(label, { operation: label }, null, "info");
+  });
+  const lines = output
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  assert.deepEqual(
+    lines.map((line) => line.event),
+    labels,
+  );
+  assert.deepEqual(
+    lines.map((line) => line.operation),
+    labels,
+  );
 });
 
 test("an unknown reason code is recorded as other, not as the caller's string", async () => {
