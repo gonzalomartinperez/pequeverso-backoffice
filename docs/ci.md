@@ -298,6 +298,25 @@ production build on Node 24 and Node 26 for pull requests into and pushes to `de
 two-week trial of [ADR 008](decisions/0008-node-26-trial.md). It is advisory: not a required context and
 not part of **Required checks**.
 
+## Re-score evidence pack
+
+`node scripts/rescore-pack.ts --scorecard <scorecard.json> [--prs <merged-prs.json>] [--out pack.md] [--json pack.json]`
+assembles, per rubric axis (`docs/master-plan/rubrics.md`), what an independent re-scorer needs, so the
+final per-axis table is reproducible instead of written from memory:
+
+- the `scorecard.json` artifact of the latest `quality-nightly` run (download it with
+  `gh run download <run-id> -n scorecard-<sha>`); its commit, timestamp and sha256 head the pack, and
+  every metric is listed with its value, ratchet and status;
+- every ratchet file in `quality/ratchets/` with its mode, numeric values and the CI run ids cited in
+  its comments, so each floor traces to a run;
+- every open gap with its reason and planned milestone, flagged when the reason names an owner gate;
+- merged PRs per axis from `gh pr list --state merged --json number,title,mergedAt,url --limit 300`,
+  matched by keywords in the title (a heuristic: a PR can appear on several axes and some axes have
+  no keyword match; the re-scorer still reads the PR before counting it).
+
+The pack records evidence; it does not score. Judgement axes (designer, CRO, recruiter, SRE) stay with
+the independent evaluator.
+
 ## Dependencies and check-name maintenance
 
 [Dependency policy](../.github/workflows/dependency-policy.yml) remains read-only and manual by
