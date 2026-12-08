@@ -307,3 +307,24 @@ test("layout shift on /panel stays under 0.05", async ({ page, browserName }) =>
   );
   expect(value).toBeLessThan(0.05);
 });
+
+for (const width of [320, 390]) {
+  test(`the top bar shows the whole brand name at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await openPanel(page);
+    const brand = page.locator("header").getByText("Pequeverso", { exact: true });
+    await expect(brand).toBeVisible();
+    const fit = await brand.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      return {
+        clipped: node.scrollWidth > node.clientWidth,
+        inside: box.left >= 0 && box.right <= window.innerWidth,
+        ellipsis: getComputedStyle(node).textOverflow === "ellipsis",
+      };
+    });
+    expect(fit).toEqual({ clipped: false, inside: true, ellipsis: false });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+  });
+}
