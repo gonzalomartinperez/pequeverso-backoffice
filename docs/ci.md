@@ -165,9 +165,10 @@ bounded mutations and explicit invitation timestamps, with no network calls.
   prefix (none since M5.7, [ADR 0012](decisions/0012-owned-svg-charts.md)). Budgets (170 KiB gz per route, 160 KiB fonts) and measured baselines live in
   `quality/ratchets/bundle.json`. The step is enforced: a regression past the CI-recorded baseline
   (512 B tolerance), a route over budget that is not in `budgetUnmet`, a route without a baseline and a
-  baselined route missing from the build all fail the job. Every `/panel` route is over the 170 KiB
-  budget today; they are listed in `budgetUnmet` (budget unchanged, growth still blocked) until the owner
-  decides between raising the budget by ADR and cutting the shared shell.
+  baselined route missing from the build all fail the job. Every route is under the 170 KiB budget
+  since #228 (the Better Auth browser client loads on demand; largest `/panel/accesos/auditoria` at
+  173,200 B gz in CI run 48003808843), so `budgetUnmet` is empty. The owner decision recorded on
+  2026-12-07 was to cut the code to fit, not to raise the budget.
 - **Lighthouse**: the `lighthouse` job of `ci.yml` (a `ci-gate` prerequisite, listed in
   `.github/ci-profile.json`). It reuses the `next-build` artifact, starts
   `scripts/backoffice-stack.ts` (synthetic data, fake identity provider) and runs
