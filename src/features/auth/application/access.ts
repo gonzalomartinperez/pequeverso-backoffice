@@ -11,9 +11,11 @@ import {
   removalBlock,
   routeSignUp,
 } from "../domain/access.ts";
+import { cleanDisplayName } from "../domain/profile.ts";
 import type { AccessStore, Clock, InvitationConsumer, Member, Secrets } from "./ports.ts";
 
-export type Actor = { id: string; email: string; role: Role };
+/** `name` is the provider display name, already cleaned; absent when there is none. */
+export type Actor = { id: string; email: string; role: Role; name?: string };
 
 export type AccessDeps = {
   store: AccessStore;
@@ -150,18 +152,28 @@ export async function removeMember(
 /** Role of an authenticated account, re-read from storage on every request (no cached role). */
 export async function resolveActor(
   deps: AccessDeps,
-  session: { userId: string; email: string; emailVerified: boolean } | null,
+  session: { userId: string; email: string; emailVerified: boolean; name?: unknown } | null,
 ): Promise<Actor | null> {
   if (!session?.emailVerified) return null;
   const role = await deps.store.memberRole(session.userId);
-  return role ? { id: session.userId, email: session.email, role } : null;
+  if (!role) return null;
+  const name = cleanDisplayName(session.name);
+  return { id: session.userId, email: session.email, role, ...(name ? { name } : {}) };
 }
 
 export type Decision =
   | { allowed: true; actor: Actor }
   | { allowed: false; reason: "unauthenticated" | "forbidden" };
 
-/** Where a denied page or action sends the browser; shared by `requireActor` and the tests. */
+/**
+ * Where a denied page or action sends the browser; shared by `requireActor` and the tests.
+ *
+ * A typed 403 page (`forbidden()` with `forbidden.tsx`) was evaluated and not adopted: in Next 16.4
+ * it still needs `experimental.authInterrupts` (the docs list `forbidden`, `unauthorized` and the
+ * `forbidden.js` convention as experimental), and a viewer who opens an owner-only address is better
+ * served by the panel they can use than by an error page. Revisit when the flag is stable; the
+ * authz matrix (`tests/authz`) already pins the current redirect outcome per role and entry.
+ */
 export const DENIAL_REDIRECT = { unauthenticated: "/ingresar", forbidden: "/panel" } as const;
 
 /** The authorization decision of pages and server actions, pure: no session means sign in. */

@@ -1,4 +1,4 @@
-import { es } from "#shared/i18n/es.ts";
+import { es } from "#shared/i18n/messages/client.ts";
 
 /** Environment and build version at the foot of the sidebar (both known without an API call). */
 export function SidebarFooter({ environment, version }: { environment: string; version: string }) {

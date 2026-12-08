@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { es } from "#shared/i18n/es.ts";
+import { es } from "#shared/i18n/messages/client.ts";
 import type { Preferences } from "#shared/lib/preferences.ts";
 import { commandsFor } from "./command-model.ts";
 import type { Choose } from "./preference-client.ts";

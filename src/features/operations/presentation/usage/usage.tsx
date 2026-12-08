@@ -1,6 +1,6 @@
 import { es } from "#shared/i18n/es.ts";
+import { Badge } from "#shared/kit/badge.tsx";
 import * as f from "#shared/lib/format.ts";
-import { Badge } from "#shared/ui/badge.tsx";
 import { Section, TableRegion, td, th } from "#shared/ui/sections.tsx";
 import { hasTrend, type OpsSummary } from "../../domain/summary.ts";
 import { CostChart, RunsChart } from "../daily-charts.tsx";
@@ -16,14 +16,16 @@ export function Daily({ summary, now }: { summary: OpsSummary; now: Date }) {
       description={es.operations.daily.description}
     >
       {rows.length === 0 ? (
-        <p className="text-small text-copy">{es.operations.daily.noReadings(f.UNAVAILABLE)}</p>
+        <p className="text-small text-sys-fg-secondary">
+          {es.operations.daily.noReadings(f.UNAVAILABLE)}
+        </p>
       ) : (
         <div className="flex flex-col gap-5">
           {projected ? (
-            <p className="text-small text-ink" data-testid="projection">
-              <Badge tone="quiet">{es.consumo.projection.estimate}</Badge>{" "}
+            <p className="text-small text-sys-fg" data-testid="projection">
+              <Badge>{es.consumo.projection.estimate}</Badge>{" "}
               {es.consumo.projection.sentence(projected)}{" "}
-              <span className="text-copy">{es.consumo.projection.note}</span>
+              <span className="text-sys-fg-secondary">{es.consumo.projection.note}</span>
             </p>
           ) : null}
           {hasTrend(rows) ? (
@@ -32,7 +34,7 @@ export function Daily({ summary, now }: { summary: OpsSummary; now: Date }) {
               <CostChart id="daily-cost" rows={rows} />
             </div>
           ) : (
-            <p className="text-small text-copy">{es.operations.daily.singleReading}</p>
+            <p className="text-small text-sys-fg-secondary">{es.operations.daily.singleReading}</p>
           )}
           <TableRegion label={es.operations.daily.tableLabel}>
             <table className="w-full border-collapse">

@@ -1,5 +1,5 @@
 import { CircleAlert, FlaskConical, Radio } from "lucide-react";
-import { es } from "#shared/i18n/es.ts";
+import { es } from "#shared/i18n/messages/client.ts";
 import { cn } from "#shared/lib/cn.ts";
 
 export type StripData = { kind: "synthetic" | "live" | "unavailable" } | null;

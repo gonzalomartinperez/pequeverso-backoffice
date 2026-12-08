@@ -1,13 +1,13 @@
 {
-  "$comment": "Security ratchets are named gaps until the inputs exist. A gap is never scored as a pass.",
+  "$comment": "Security ratchets: a value is measured by scripts/scorecard.ts from an input, otherwise a named gap. A gap is never scored as a pass.",
   "scorecardScore": {
     "status": "gap",
     "reason": "OpenSSF Scorecard publishes from main only and main is frozen until the M7 release",
     "plannedIn": "M7.2"
   },
   "openHighCritical": {
-    "status": "gap",
-    "reason": "no CodeQL or image-scan alert feed is wired into the scorecard yet",
+    "limit": 3,
+    "source": "gh api repos/gonzalomartinperez/pequeverso-backoffice/code-scanning/alerts?state=open on 2026-12-05: 3 open alerts with security severity high, all OpenSSF Scorecard findings (CodeReviewID, MaintainedID, BranchProtectionID), plus one medium and one low that do not count. They depend on repo settings and a release to main (owner decisions, audit final report section 4 item 6). Scope: code-scanning (CodeQL and Scorecard) only; Dependabot alerts need a token the workflow does not have, and the Grype image scans already fail the container job on fixable high or critical findings.",
     "plannedIn": "M1.7"
   }
 }

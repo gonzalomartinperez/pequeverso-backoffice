@@ -1,9 +1,9 @@
 import { CircleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { es } from "#shared/i18n/es.ts";
+import { buttonStyles } from "#shared/kit/button-styles.ts";
+import { Callout } from "#shared/kit/callout.tsx";
 import * as f from "#shared/lib/format.ts";
-import { LinkButton } from "#shared/ui/button.tsx";
-import { Callout } from "#shared/ui/callout.tsx";
 import type { OpsReading } from "../application/ports.ts";
 import type { OpsSummary } from "../domain/summary.ts";
 
@@ -38,25 +38,25 @@ export function OpsFrame({
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="text-heading">{title}</h1>
-          {note ? <p className="text-small italic text-muted">{note}</p> : null}
-          <p className="text-small text-muted">
+          {note ? <p className="text-small italic text-sys-fg-muted">{note}</p> : null}
+          <p className="text-small text-sys-fg-muted">
             {es.operations.readingDescription(f.when(reading.fetchedAt))}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-4">
           {aside}
-          <LinkButton href={refreshHref} variant="outline" size="sm">
+          <a href={refreshHref} className={buttonStyles({ variant: "secondary", size: "sm" })}>
             {es.operations.refresh}
-          </LinkButton>
+          </a>
         </div>
       </header>
       {reading.status === "ok" ? (
         children(reading.summary, reading.fetchedAt)
       ) : (
-        <Callout tone="danger" role="alert">
+        <Callout tone="critical" role="alert">
           <CircleAlert aria-hidden="true" />
           <div>
-            <p className="font-extrabold text-ink">{es.operations.metricsUnavailable}</p>
+            <p className="font-extrabold text-sys-fg">{es.operations.metricsUnavailable}</p>
             <p>{es.operations.unavailableDescription(UNAVAILABLE_READING[reading.reason])}</p>
           </div>
         </Callout>

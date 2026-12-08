@@ -1,8 +1,8 @@
 "use client";
 import { Link2 } from "lucide-react";
 import { useState } from "react";
-import { es } from "#shared/i18n/es.ts";
-import { Button } from "#shared/ui/button.tsx";
+import { es } from "#shared/i18n/messages/client.ts";
+import { KitButton } from "#shared/kit/button.tsx";
 import { authClient } from "./auth-client.ts";
 
 /**
@@ -13,8 +13,8 @@ export function LinkProviderButton({ provider, label }: { provider: string; labe
   const [state, setState] = useState<"idle" | "pending" | "failed">("idle");
   return (
     <div className="flex flex-col gap-1">
-      <Button
-        variant="outline"
+      <KitButton
+        variant="secondary"
         size="sm"
         disabled={state === "pending"}
         onClick={async () => {
@@ -25,9 +25,9 @@ export function LinkProviderButton({ provider, label }: { provider: string; labe
       >
         <Link2 aria-hidden="true" />
         {es.account.linkProvider(label)}
-      </Button>
+      </KitButton>
       {state === "failed" ? (
-        <p role="alert" className="text-tiny text-danger">
+        <p role="alert" className="text-tiny text-sys-critical-fg">
           {es.account.linkFailed}
         </p>
       ) : null}

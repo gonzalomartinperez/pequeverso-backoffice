@@ -30,9 +30,13 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      actions: read # download the latest develop artifacts
+      security-events: read # open code-scanning alerts
     env:
       # Empty outside pull requests, so the base comparison only runs on PRs.
       BASE_REF: ${{ github.base_ref }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,15 +48,59 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      # Coverage, bundle and Lighthouse stay named gaps here until their artifacts are wired in.
+      - name: Fetch the latest green develop artifacts (coverage, bundle, Lighthouse, Playwright, mutation)
+        run: |
+          set -uo pipefail
+          mkdir -p artifacts
+          fetch() { # workflow, artifact pattern, directory
+            local id
+            id=$(gh run list --workflow "$1" --branch develop --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            if [ -n "$id" ] && gh run download "$id" --pattern "$2" --dir "artifacts/$3"; then
+              echo "$3: run $id" >> artifacts/sources.txt
+            else
+              echo "::warning title=scorecard::no $2 artifact from $1 on develop; that axis stays a named gap"
+            fi
+          }
+          gh run list --workflow ci.yml --event pull_request --status success --limit 30 --json startedAt,updatedAt > artifacts/ci-runs.json || echo "::warning title=scorecard::could not list CI runs; ci-duration stays a named gap"
+          # A failed API call must not read as zero alerts: the file is written only on success.
+          if alerts=$(gh api --paginate "repos/${GH_REPO}/code-scanning/alerts?state=open&per_page=100" --jq '.[] | select(.rule.security_severity_level == "high" or .rule.security_severity_level == "critical") | .number'); then
+            printf '{"openHighCritical":%s}\n' "$(printf '%s' "$alerts" | grep -c . || true)" > artifacts/alerts.json
+          else
+            echo "::warning title=scorecard::could not read code-scanning alerts; security.openHighCritical stays a named gap"
+          fi
+          fetch ci.yml coverage coverage
+          fetch ci.yml bundle-report bundle
+          fetch ci.yml lighthouse-summary lighthouse
+          fetch ci.yml 'playwright-results-*' playwright
+          fetch mutation-nightly.yml 'mutation-report-*' mutation
+      # A missing artifact leaves the reading out and the axis partial; it is never read as zero.
       - name: Write scorecard.json (fails on a ratchet regression)
-        run: node scripts/scorecard.ts --out scorecard.json ${BASE_REF:+--base "origin/$BASE_REF"}
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          args=()
+          pick() { # flag, directory, file name
+            local file
+            file=$(find "artifacts/$2" -name "$3" -type f 2>/dev/null | head -n 1)
+            if [ -n "$file" ]; then args+=("$1" "$file"); fi
+          }
+          pick --coverage coverage coverage-summary.json
+          pick --bundle bundle bundle-report.json
+          pick --lighthouse lighthouse lighthouse-summary.json
+          pick --mutation mutation mutation.json
+          if [ -s artifacts/alerts.json ]; then args+=(--alerts artifacts/alerts.json); fi
+          if [ -s artifacts/ci-runs.json ]; then args+=(--ci-runs artifacts/ci-runs.json); fi
+          flake=$(find artifacts/playwright -name '*results.json' -type f 2>/dev/null | paste -sd, -)
+          if [ -n "$flake" ]; then args+=(--flake "$flake"); fi
+          if [ -n "${BASE_REF}" ]; then args+=(--base "origin/${BASE_REF}"); fi
+          if [ "$EVENT_NAME" = pull_request ]; then args+=(--allow-missing-routes); fi
+          node scripts/scorecard.ts --out scorecard.json "${args[@]}"
       - name: Summary
         if: always()
         run: |
           # shellcheck disable=SC2016 # the single-quoted JavaScript uses template literals on purpose
           if [ -s scorecard.json ] && node -e 'JSON.parse(require("fs").readFileSync("scorecard.json","utf8"))' 2>/dev/null; then
-            node -e 'const c=require("./scorecard.json");console.log("### Scorecard\n");for(const [k,a] of Object.entries(c.axes))console.log(`- ${k} ${a.name}: ${a.status}`);console.log("\n"+JSON.stringify(c.summary))' >> "$GITHUB_STEP_SUMMARY"
+            node -e 'const c=require("./scorecard.json");console.log("### Scorecard\n");for(const [k,a] of Object.entries(c.axes))console.log(`- ${k} ${a.name}: ${a.status}`);for(const [k,a] of Object.entries(c.axes))for(const m of a.metrics)if(m.status==="gap")console.log(`  - gap ${k} ${m.id}: ${m.reason}`);console.log("\n"+JSON.stringify(c.summary))' >> "$GITHUB_STEP_SUMMARY"
           else
             echo "### Scorecard" >> "$GITHUB_STEP_SUMMARY"
             echo "scorecard.json is missing or invalid: the scorecard step failed before writing it." >> "$GITHUB_STEP_SUMMARY"

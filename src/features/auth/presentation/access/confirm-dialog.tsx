@@ -1,6 +1,6 @@
 "use client";
 import { type ReactNode, useRef, useState } from "react";
-import { es } from "#shared/i18n/es.ts";
+import { es } from "#shared/i18n/messages/client.ts";
 import { KitButton } from "#shared/kit/button.tsx";
 import { Dialog } from "#shared/kit/dialog.tsx";
 import { Field, Input } from "#shared/kit/field.tsx";

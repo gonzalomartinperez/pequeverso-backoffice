@@ -4,6 +4,7 @@ import { Tabs } from "#shared/kit/tabs.tsx";
 import * as f from "#shared/lib/format.ts";
 import { HBarList } from "#shared/ui/hbar-list.tsx";
 import { LedgerList } from "#shared/ui/ledger.tsx";
+import { Disclosure } from "#shared/ui/sections.tsx";
 import type { OpsSummary } from "../../domain/summary.ts";
 import { type WindowFacts, windowFacts } from "./windows-model.ts";
 
@@ -26,7 +27,7 @@ function Facts({ facts }: { facts: WindowFacts }) {
         {facts.failures.length ? (
           <HBarList items={facts.failures} className="mt-2" />
         ) : (
-          <p className="mt-1 text-compact">{es.operations.runs.noFailures}</p>
+          <p className="mt-1 text-compact">{facts.failuresEmpty}</p>
         )}
       </section>
       <section aria-labelledby={`w${facts.hours}-latency`} className="min-w-0">
@@ -34,6 +35,9 @@ function Facts({ facts }: { facts: WindowFacts }) {
           {es.consumo.windows.latency}
         </h3>
         <LedgerList items={facts.latency} className="mt-1" />
+        <Disclosure summary={es.consumo.windows.technical}>
+          <LedgerList items={facts.latencyTechnical} />
+        </Disclosure>
       </section>
       <section aria-labelledby={`w${facts.hours}-tokens`} className="min-w-0">
         <h3 id={`w${facts.hours}-tokens`} className="text-label text-sys-fg-secondary">

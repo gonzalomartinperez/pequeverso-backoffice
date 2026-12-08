@@ -128,6 +128,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # the ratchet guard compares with the PR base
       - name: Record checked source identity
         env:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -146,6 +147,11 @@ jobs:
         run: npm audit --audit-level=moderate
       - name: Unused files, exports and dependencies (knip)
         run: npm run knip
+      - name: Ratchet loosening guard (no quality/ratchets value looser than at the PR base)
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/scorecard.ts --check-ratchets "$PR_BASE_SHA"
 
   mutation:
     # Mutation run on changed scoped modules, or the full scope for larger PRs (ADR 0018). Stryker does not break
@@ -248,8 +254,16 @@ jobs:
           restore-keys: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       - name: Production build (once; consumed by the browser job)
         run: npm run build
-      - name: Bundle size (warn mode; budgets in quality/ratchets/bundle.json)
-        run: node scripts/check-bundle.ts
+      - name: Bundle size (enforced; baseline and budgets in quality/ratchets/bundle.json)
+        run: node scripts/check-bundle.ts --json bundle-report.json
+      - name: Upload the bundle report (read by the scorecard)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundle-report
+          path: bundle-report.json
+          retention-days: 30
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: next-build
@@ -421,30 +435,123 @@ jobs:
         run: scripts/smoke-image.sh pequeverso-backoffice:rc
       - name: Compare bounded IAM settings and restore with the exact app image
         run: scripts/smoke-postgres.sh pequeverso-backoffice:rc /tmp/postgres-receipt pequeverso-backoffice-postgres:rc
+      - name: Save the release-candidate image archive (push only; input of the attest job)
+        if: github.event_name == 'push'
+        run: docker save pequeverso-backoffice:rc -o "$RUNNER_TEMP/rc-image.tar"
+      - name: Upload the release-candidate image archive
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rc-image
+          path: ${{ runner.temp }}/rc-image.tar
+          retention-days: 1
+          if-no-files-found: error
+
+  attest:
+    # Release-candidate evidence (audit task 16). The image that passed the container checks is
+    # archived (docker save), and on push (develop, main) its SHA-256 digest gets a build-provenance
+    # attestation and a CycloneDX SBOM attestation from the Syft SBOM above, then the job verifies
+    # both with `gh attestation verify`. Pull requests only record that the attestation is push-only.
+    # The subject is the OCI archive, not a registry digest: GHCR publication stays off until M7
+    # (DR-13), so no image is pushed anywhere. The job handles only GitHub-owned actions and this
+    # run's own artifacts; it is the only job holding id-token and attestations write.
+    name: Release-candidate provenance and SBOM
+    needs: [classify, container]
+    if: contains(fromJSON(needs.classify.outputs.jobs), 'attest')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Pull requests and other events attest nothing
+        if: github.event_name != 'push'
+        run: echo "Provenance and SBOM attestations are created on pushes to develop and main only."
+      - name: Download the release-candidate image archive
+        if: github.event_name == 'push'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rc-image
+          path: rc
+      - name: Download the SBOM of the same image
+        if: github.event_name == 'push'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sbom-pequeverso-backoffice.cdx.json
+          path: sbom
+      - name: Record the archive digest
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          digest=$(sha256sum rc/rc-image.tar | cut -d' ' -f1)
+          echo "RC_DIGEST=sha256:${digest}" >> "$GITHUB_ENV"
+          printf 'Release-candidate archive digest: sha256:%s\nSource commit: %s\n' "$digest" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      - name: Attest build provenance of the archive
+        if: github.event_name == 'push'
+        id: provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: rc/rc-image.tar
+      - name: Attest the CycloneDX SBOM against the same archive
+        if: github.event_name == 'push'
+        id: sbom
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: rc/rc-image.tar
+          sbom-path: sbom/sbom-pequeverso-backoffice.cdx.json
+      - name: Verify both attestations on the archive digest
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh attestation verify rc/rc-image.tar --repo "$GITHUB_REPOSITORY" --predicate-type https://slsa.dev/provenance/v1
+          gh attestation verify rc/rc-image.tar --repo "$GITHUB_REPOSITORY" --predicate-type https://cyclonedx.org/bom
+          echo "Verified ${RC_DIGEST} (provenance and SBOM)." >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the attestation bundles
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rc-provenance
+          path: |
+            ${{ steps.provenance.outputs.bundle-path }}
+            ${{ steps.sbom.outputs.bundle-path }}
+          retention-days: 30
+          if-no-files-found: error
 
   browser:
     # The production build from the build job + real PostgreSQL + the real Better Auth callback
     # against the local fake identity provider + SYNTHETIC ops data. It does not prove Google or
     # GitHub OAuth.
-    name: Browser tests
+    # Sharded three ways (audit task 12; was 13 min in one job): Playwright --shard splits whole spec
+    # files (fullyParallel is off) and runs the `setup` project in every shard. Every shard has its own
+    # runner, PostgreSQL and stack. The kit suite runs in shard 3 and the changed-spec repeat in shard 1.
+    name: Browser tests (${{ matrix.shard }}/3)
     needs: [classify, build]
     if: contains(fromJSON(needs.classify.outputs.jobs), 'browser')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     env:
       # Pull requests run chromium + mobile-webkit (npm run test:browser:pr) and install only those
       # engines; push, merge queue and manual runs (the nightly stand-in until M7) run every project.
       PR_ENGINES: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
       BROWSER_ENGINES: ${{ github.event_name == 'pull_request' && 'chromium webkit' || 'chromium firefox webkit' }}
       BROWSER_SET: ${{ github.event_name == 'pull_request' && 'chromium-webkit' || 'all' }}
-      # failOnFlakyTests only on main and release (PRs into main); elsewhere flaky tests only warn.
-      PW_FAIL_ON_FLAKY: ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.base_ref == 'main')) && '1' || '0' }}
+      # A test that passes only on retry fails the job on every pull request and push (flake
+      # evidence, audit task 8); the JSON reports below keep the first-attempt result.
+      PW_FAIL_ON_FLAKY: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2 # the merge ref: HEAD^1 is the base, used to find the changed specs
       - name: Record checked source identity
         env:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -483,21 +590,141 @@ jobs:
         run: |
           read -ra engines <<< "$BROWSER_ENGINES"
           npx playwright install-deps "${engines[@]}"
-      - name: Backoffice suite (pull request - chromium and mobile-webkit; otherwise all engines)
+      - name: Backoffice suite, shard ${{ matrix.shard }}/3 (pull request - chromium and mobile-webkit; otherwise all engines)
         run: |
-          if [ "$PR_ENGINES" = "true" ]; then npm run test:browser:pr; else npm run test:browser; fi
+          if [ "$PR_ENGINES" = "true" ]; then npm run test:browser:pr -- "--shard=$SHARD/3"; else npm run test:browser -- "--shard=$SHARD/3"; fi
         env:
+          SHARD: ${{ matrix.shard }}
           TEST_DATABASE_URL: postgres://backoffice:ci-only@127.0.0.1:5432/backoffice_test
-      - name: Component kit interactions (next dev serves the dev-only /__kit; no database)
+      - name: Component kit interactions (shard 3; next dev serves the dev-only /__kit; no database)
+        if: matrix.shard == 3
         run: |
           if [ "$PR_ENGINES" = "true" ]; then npm run test:kit; else npx playwright test --config playwright.kit.config.ts; fi
-      - name: Report flaky tests (passed only on retry)
+      - name: Repeat the changed browser specs 3 times without retries (pull requests, shard 1)
+        if: github.event_name == 'pull_request' && matrix.shard == 1
+        env:
+          TEST_DATABASE_URL: postgres://backoffice:ci-only@127.0.0.1:5432/backoffice_test
+        run: |
+          set -euo pipefail
+          mapfile -t specs < <(git diff --name-only --diff-filter=AM HEAD^1 HEAD -- 'tests/browser/*.spec.ts')
+          if [ "${#specs[@]}" -eq 0 ]; then
+            echo "No browser spec changed."
+            exit 0
+          fi
+          if [ "${#specs[@]}" -gt 6 ]; then
+            echo "::notice title=repeat-each::${#specs[@]} specs changed; repeating the first 6"
+            specs=("${specs[@]:0:6}")
+          fi
+          # --reporter=list keeps the first suite's JSON report (results.json) intact.
+          npx playwright test --project=chromium --project=mobile-webkit --repeat-each=3 --retries=0 --reporter=list "${specs[@]}"
+      - name: Report flaky tests (first attempt failed, retry passed)
         if: always()
         run: |
-          flaky=$(jq -s 'map(.stats.flaky // 0) | add // 0' playwright-json/results.json playwright-json/kit-results.json 2>/dev/null || echo 0)
+          flaky=$(jq -s 'map(.stats.flaky // 0) | add // 0' playwright-json/*.json 2>/dev/null || echo 0)
           if [ "$flaky" != "0" ]; then
-            echo "::warning title=Flaky browser tests::$flaky test(s) passed only on retry (policy: fix or quarantine within 7 days)"
+            echo "::error title=Flaky browser tests::$flaky test(s) passed only on retry; PW_FAIL_ON_FLAKY=1 fails the job (fix the test, do not retry it away)"
           fi
+      - name: Upload the Playwright JSON reports (every attempt; read by the scorecard)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-results-${{ matrix.shard }}
+          path: playwright-json/*.json
+          retention-days: 30
+          if-no-files-found: warn
+
+  lighthouse:
+    # Enforced (audit task 7): the production build from the build job on the preview stack (real
+    # PostgreSQL, fake identity provider, SYNTHETIC mock ops), /ingresar and /panel, mobile and
+    # desktop, median of 5. A budget miss or a partial sample fails the job and therefore ci-gate.
+    # quality/ratchets/lighthouse.json records the CI baseline and the one documented unmet budget.
+    name: Lighthouse
+    needs: [classify, build]
+    if: contains(fromJSON(needs.classify.outputs.jobs), 'lighthouse')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Record checked source identity
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          printf 'source_sha=%s\nworkflow_sha=%s\nrun_id=%s\npr_head_sha=%s\npr_base_sha=%s\n' \
+            "$GITHUB_SHA" "$GITHUB_WORKFLOW_SHA" "$GITHUB_RUN_ID" "$PR_HEAD_SHA" "$PR_BASE_SHA"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: next-build
+          path: .next
+      - name: Install the pinned Lighthouse (quality/lighthouse/package-lock.json)
+        run: npm ci --ignore-scripts --no-audit --no-fund --prefix quality/lighthouse
+      - name: Start a disposable PostgreSQL (test-only credentials)
+        run: scripts/ci-postgres.sh
+      - name: Resolve Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Restore Playwright browsers
+        id: browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+      - name: Install Playwright Chromium
+        if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install chromium
+      - name: Install browser system dependencies
+        run: npx playwright install-deps chromium
+      - name: Start the preview stack
+        env:
+          TEST_DATABASE_URL: postgres://backoffice:ci-only@127.0.0.1:5432/backoffice_test
+        run: |
+          nohup node scripts/backoffice-stack.ts > stack.log 2>&1 &
+          echo "STACK_PID=$!" >> "$GITHUB_ENV"
+          for _ in $(seq 1 90); do
+            curl -fsS http://localhost:3241/healthz >/dev/null 2>&1 && exit 0
+            sleep 1
+          done
+          cat stack.log
+          exit 1
+      - name: Lighthouse, median of 5 (enforced; a partial sample fails)
+        run: >
+          node scripts/lighthouse-ci.ts
+          --lighthouse-bin quality/lighthouse/node_modules/.bin/lighthouse
+          --runs 5 --out lighthouse-out
+      - name: Stop the preview stack
+        if: always()
+        run: kill "$STACK_PID" 2>/dev/null || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: lighthouse-stack-log
+          path: stack.log
+          retention-days: 7
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: lighthouse-summary
+          path: lighthouse-out/lighthouse-summary.json
+          retention-days: 30
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: lighthouse-raw-reports
+          path: lighthouse-out/*.json
+          retention-days: 7
+          if-no-files-found: warn
 
   visual:
     # Throwaway infrastructure proof (M2.7, discarded at M5): sign-in screenshots rendered by the
@@ -560,7 +787,9 @@ jobs:
         build,
         database,
         container,
+        attest,
         browser,
+        lighthouse,
         visual,
       ]
     runs-on: ubuntu-24.04

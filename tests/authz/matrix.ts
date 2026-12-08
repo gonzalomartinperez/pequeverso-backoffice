@@ -127,6 +127,14 @@ export const MATRIX: readonly Row[] = [
     guard: "read_operations",
     covers: { file: browser("navigation"), needle: '"/panel"' },
   },
+  // Route states render inside the guarded panel layout and read no data of their own.
+  { id: "page:src/app/panel/error.tsx#default", guard: "public", covers: "static-only" },
+  { id: "page:src/app/panel/not-found.tsx#default", guard: "public", covers: "static-only" },
+  {
+    id: "page:src/app/panel/[...rest]/page.tsx#default",
+    guard: "read_operations",
+    covers: { file: browser("route-states"), needle: "/panel/no-existe" },
+  },
   {
     id: "page:src/app/panel/ejecuciones/page.tsx#default",
     guard: "read_operations",
@@ -155,7 +163,7 @@ export const MATRIX: readonly Row[] = [
   {
     id: "page:src/app/panel/cuenta/page.tsx#default",
     guard: "read_operations",
-    covers: { file: browser("navigation"), needle: "/panel/cuenta" },
+    covers: { file: browser("cuenta"), needle: "/panel/cuenta" },
   },
   {
     id: "page:src/app/panel/accesos/page.tsx#default",

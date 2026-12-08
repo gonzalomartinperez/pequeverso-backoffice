@@ -31,6 +31,8 @@ export type ColumnChartProps = {
   /** Written above the bars when true (stacked totals; use with at most 14 columns). */
   valueLabels?: boolean;
   marker?: Marker | null;
+  /** Words for a column without a value, in the legend and the table (default: "Sin dato" / "No disponible"). */
+  gapLabel?: string;
   /** Reading of the table twin. */
   twin: { caption: string; headLabel: string };
   className?: string;
@@ -64,7 +66,7 @@ export function ColumnChart(props: ColumnChartProps) {
   const hasGaps = model.columns.some((c) => c.gaps.length > 0);
   return (
     <figure
-      className="chart-frame m-0 min-w-0 rounded-md border border-sys-line bg-sys-surface p-3"
+      className="chart-frame m-0 min-w-0 rounded-card border border-sys-line bg-sys-surface p-3"
       data-testid={props.testId}
     >
       <figcaption id={`${id}-title`} className="text-small font-extrabold text-sys-fg">
@@ -83,7 +85,7 @@ export function ColumnChart(props: ColumnChartProps) {
         {hasGaps ? (
           <li className="flex items-center gap-1.5">
             <GapSwatch id={`${id}-key-gap`} />
-            {es.charts.gapLegend}
+            {props.gapLabel ?? es.charts.gapLegend}
           </li>
         ) : null}
         {model.marker ? (
@@ -234,7 +236,7 @@ export function ColumnChart(props: ColumnChartProps) {
         caption={twin.caption}
         headLabel={twin.headLabel}
         columns={series.map((s) => s.label)}
-        rows={twinRows(rows, format, f.UNAVAILABLE)}
+        rows={twinRows(rows, format, props.gapLabel ?? f.UNAVAILABLE)}
       />
     </figure>
   );

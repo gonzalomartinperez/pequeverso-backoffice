@@ -21,161 +21,247 @@ export function findVoseo(text: string): string[] {
   ).filter((word) => words.has(word));
 }
 
+type Select = (copy: CopyString, context: CopyContext) => boolean;
+type CodeState = { braces: number; previous: string };
+
+const REGEX_PREVIOUS = /^(?:|=|\(|\[|\{|:|,|;|!|\?|return|=>)$/;
+const JSX_PREVIOUS = /^(?:|=|\(|\[|\{|:|,|;|\?|>|return|&|\|)$/;
+const ESCAPES: Record<string, string> = { n: "\n", r: "\r", t: "\t", "\n": "" };
+
+/** Small lexer state machine behind `extractCopyStrings`; one method per token kind. */
+class CopyLexer {
+  private i = 0;
+  private line = 1;
+  private readonly result: CopyString[] = [];
+  private readonly source: string;
+  private readonly select: Select | undefined;
+
+  constructor(source: string, select?: Select) {
+    this.source = source;
+    this.select = select;
+  }
+
+  run(): CopyString[] {
+    this.code();
+    return this.result;
+  }
+
+  private get more(): boolean {
+    return this.i < this.source.length;
+  }
+
+  private get current(): string {
+    return this.source[this.i] ?? "";
+  }
+
+  private take(): string {
+    const char = this.source[this.i++] ?? "";
+    if (char === "\n") this.line++;
+    return char;
+  }
+
+  private add(text: string, startLine: number, context: CopyContext): void {
+    const leading = text.match(/^\s*/)?.[0] ?? "";
+    const copy = { line: startLine + (leading.match(/\n/g)?.length ?? 0), text: text.trim() };
+    if (copy.text && (!this.select || this.select(copy, context))) this.result.push(copy);
+  }
+
+  private escaped(): string {
+    const char = this.take();
+    const rest = this.source.slice(this.i);
+    const unicode = char === "u" ? rest.match(/^(?:\{([\da-f]+)\}|([\da-f]{4}))/i) : null;
+    const hex = char === "x" ? rest.match(/^([\da-f]{2})/i) : null;
+    const match = unicode ?? hex;
+    if (match) {
+      this.i += match[0].length;
+      const point = Number.parseInt(match[1] ?? match[2] ?? "", 16);
+      return point <= 0x10ffff ? String.fromCodePoint(point) : "";
+    }
+    return ESCAPES[char] ?? char;
+  }
+
+  private literal(quote: string, skip = false): void {
+    this.take();
+    let startLine = this.line;
+    let offset = this.i;
+    let text = "";
+    const emit = () => {
+      if (!skip) this.add(text, startLine, { kind: "literal", offset });
+    };
+    while (this.more) {
+      if (this.current === quote) {
+        this.take();
+        break;
+      }
+      if (this.current === "\\") {
+        this.take();
+        text += this.escaped();
+      } else if (quote === "`" && this.source.startsWith("${", this.i)) {
+        emit();
+        text = "";
+        this.take();
+        this.take();
+        this.code(true);
+        startLine = this.line;
+        offset = this.i;
+      } else text += this.take();
+    }
+    emit();
+  }
+
+  /** Consumes an opening, closing or self-closing tag; true when no children follow. */
+  private jsxTag(): boolean {
+    this.take(); // <
+    const closing = this.current === "/";
+    if (closing) this.take();
+    let selfClosing = false;
+    while (this.more && this.current !== ">") {
+      if (this.current === '"' || this.current === "'") this.literal(this.current);
+      else if (this.current === "{") {
+        this.take();
+        this.code(true);
+      } else {
+        selfClosing = this.current === "/";
+        this.take();
+      }
+    }
+    if (this.current === ">") this.take();
+    return closing || selfClosing;
+  }
+
+  private jsxText(): void {
+    const startLine = this.line;
+    const offset = this.i;
+    let text = "";
+    while (this.more && this.current !== "<" && this.current !== "{") text += this.take();
+    this.add(text, startLine, { kind: "jsxText", offset });
+  }
+
+  private jsx(): void {
+    if (this.jsxTag()) return;
+    while (this.more) {
+      if (this.source.startsWith("</", this.i)) {
+        this.jsx();
+        return;
+      }
+      if (this.current === "<") this.jsx();
+      else if (this.current === "{") {
+        this.take();
+        this.code(true);
+      } else this.jsxText();
+    }
+  }
+
+  /** Skips a line or block comment; false when none starts here. */
+  private skipComment(): boolean {
+    if (this.source.startsWith("//", this.i)) {
+      while (this.more && this.current !== "\n") this.take();
+      return true;
+    }
+    if (!this.source.startsWith("/*", this.i)) return false;
+    this.take();
+    this.take();
+    while (this.more && !this.source.startsWith("*/", this.i)) this.take();
+    if (this.more) {
+      this.take();
+      this.take();
+    }
+    return true;
+  }
+
+  /** Ignores a regex body, including escaped slashes and character classes, and its flags. */
+  private skipRegex(): void {
+    this.take();
+    let characterClass = false;
+    while (this.more) {
+      const part = this.take();
+      if (part === "\\") this.take();
+      else if (part === "[") characterClass = true;
+      else if (part === "]") characterClass = false;
+      else if (part === "/" && !characterClass) break;
+    }
+    while (/[a-z]/i.test(this.current)) this.take();
+  }
+
+  private startsJsx(char: string, previous: string): boolean {
+    const rest = this.source.slice(this.i);
+    return (
+      char === "<" &&
+      JSX_PREVIOUS.test(previous) &&
+      /^<(?:[A-Za-z][\w.:-]*(?:\s|\/?>)|>)/.test(rest) &&
+      !/^<[\w,\s]+>\s*\([^)]*\)\s*(?::[^=]+)?=>/.test(rest)
+    );
+  }
+
+  private word(): string {
+    let token = "";
+    while (this.more && /[\w$]/.test(this.current)) token += this.take();
+    return token;
+  }
+
+  /** True when a `}` closes the template or JSX expression this call started in. */
+  private brace(state: CodeState, char: string, expression: boolean): boolean {
+    if (char === "{") {
+      state.braces++;
+      this.take();
+      state.previous = "{";
+      return false;
+    }
+    this.take();
+    if (expression && state.braces === 0) return true;
+    state.braces--;
+    state.previous = "}";
+    return false;
+  }
+
+  /** One token of code; true when the enclosing expression ended. */
+  private codeStep(state: CodeState, expression: boolean): boolean {
+    const char = this.current;
+    if (this.skipComment()) return false;
+    if (char === "/" && REGEX_PREVIOUS.test(state.previous)) {
+      this.skipRegex();
+      state.previous = "regex";
+    } else if (char === '"' || char === "'" || char === "`") {
+      // A module specifier follows import/from, or import( (including import types).
+      const specifier = state.previous === "from" || state.previous === "import";
+      this.literal(char, specifier || state.previous === "import(");
+      state.previous = "literal";
+    } else if (this.startsJsx(char, state.previous)) {
+      this.jsx();
+      state.previous = "jsx";
+    } else if (char === "{" || char === "}") return this.brace(state, char, expression);
+    else if (/[\w$]/.test(char)) state.previous = this.word();
+    else {
+      this.take();
+      if (!/\s/.test(char))
+        state.previous = char === "(" && state.previous === "import" ? "import(" : char;
+    }
+    return false;
+  }
+
+  private code(expression = false): void {
+    const state: CodeState = { braces: 0, previous: "" };
+    while (this.more) if (this.codeStep(state, expression)) return;
+  }
+}
+
 /** Conservative copy candidates: all literals and JSX text, without language guessing.
  * Small lexer, not a TS parser: JSX is recognized by an opening tag/fragment.
  * Template expressions recurse into code; only their literal segments become copy.
  */
-export function extractCopyStrings(
-  source: string,
-  select?: (copy: CopyString, context: CopyContext) => boolean,
-): CopyString[] {
-  const result: CopyString[] = [];
-  let i = 0;
-  let line = 1;
-  const take = () => {
-    const char = source[i++] ?? "";
-    if (char === "\n") line++;
-    return char;
-  };
-  const add = (text: string, startLine: number, context: CopyContext) => {
-    const leading = text.match(/^\s*/)?.[0] ?? "";
-    const copy = { line: startLine + (leading.match(/\n/g)?.length ?? 0), text: text.trim() };
-    if (copy.text && (!select || select(copy, context))) result.push(copy);
-  };
-  const escaped = () => {
-    const char = take();
-    const unicode =
-      char === "u" ? source.slice(i).match(/^(?:\{([\da-f]+)\}|([\da-f]{4}))/i) : null;
-    const hex = char === "x" ? source.slice(i).match(/^([\da-f]{2})/i) : null;
-    const match = unicode ?? hex;
-    if (match) {
-      i += match[0].length;
-      const point = Number.parseInt(match[1] ?? match[2] ?? "", 16);
-      return point <= 0x10ffff ? String.fromCodePoint(point) : "";
-    }
-    return ({ n: "\n", r: "\r", t: "\t", "\n": "" } as Record<string, string>)[char] ?? char;
-  };
-  function literal(quote: string, skip = false): void {
-    take();
-    let startLine = line;
-    let offset = i;
-    let text = "";
-    while (i < source.length) {
-      if (source[i] === quote) {
-        take();
-        break;
-      }
-      if (source[i] === "\\") {
-        take();
-        text += escaped();
-      } else if (quote === "`" && source.startsWith("${", i)) {
-        if (!skip) add(text, startLine, { kind: "literal", offset });
-        text = "";
-        take();
-        take();
-        code(true);
-        startLine = line;
-        offset = i;
-      } else text += take();
-    }
-    if (!skip) add(text, startLine, { kind: "literal", offset });
-  }
-  function jsx(): void {
-    take(); // <
-    const closing = source[i] === "/";
-    if (closing) take();
-    let selfClosing = false;
-    while (i < source.length && source[i] !== ">") {
-      if (source[i] === '"' || source[i] === "'") literal(source[i] ?? "");
-      else if (source[i] === "{") {
-        take();
-        code(true);
-      } else {
-        selfClosing = source[i] === "/";
-        take();
-      }
-    }
-    if (source[i] === ">") take();
-    if (closing || selfClosing) return;
-    while (i < source.length) {
-      if (source.startsWith("</", i)) {
-        jsx();
-        return;
-      }
-      if (source[i] === "<") jsx();
-      else if (source[i] === "{") {
-        take();
-        code(true);
-      } else {
-        const startLine = line;
-        const offset = i;
-        let text = "";
-        while (i < source.length && source[i] !== "<" && source[i] !== "{") text += take();
-        add(text, startLine, { kind: "jsxText", offset });
-      }
-    }
-  }
-  function code(expression = false): void {
-    let braces = 0;
-    let previous = "";
-    while (i < source.length) {
-      const char = source[i] ?? "";
-      if (source.startsWith("//", i)) {
-        while (i < source.length && source[i] !== "\n") take();
-      } else if (source.startsWith("/*", i)) {
-        take();
-        take();
-        while (i < source.length && !source.startsWith("*/", i)) take();
-        if (i < source.length) {
-          take();
-          take();
-        }
-      } else if (char === "/" && /^(?:|=|\(|\[|\{|:|,|;|!|\?|return|=>)$/.test(previous)) {
-        // Ignore regex bodies, including escaped slashes and character classes.
-        take();
-        let characterClass = false;
-        while (i < source.length) {
-          const part = take();
-          if (part === "\\") take();
-          else if (part === "[") characterClass = true;
-          else if (part === "]") characterClass = false;
-          else if (part === "/" && !characterClass) break;
-        }
-        while (/[a-z]/i.test(source[i] ?? "")) take();
-        previous = "regex";
-      } else if (char === '"' || char === "'" || char === "`") {
-        // A module specifier follows import/from, or import( (including import types).
-        literal(char, previous === "from" || previous === "import" || previous === "import(");
-        previous = "literal";
-      } else if (
-        char === "<" &&
-        /^(?:|=|\(|\[|\{|:|,|;|\?|>|return|&|\|)$/.test(previous) &&
-        /^<(?:[A-Za-z][\w.:-]*(?:\s|\/?>)|>)/.test(source.slice(i)) &&
-        !/^<[\w,\s]+>\s*\([^)]*\)\s*(?::[^=]+)?=>/.test(source.slice(i))
-      ) {
-        jsx();
-        previous = "jsx";
-      } else if (char === "{") {
-        braces++;
-        take();
-        previous = "{";
-      } else if (char === "}") {
-        take();
-        if (expression && braces === 0) return;
-        braces--;
-        previous = "}";
-      } else if (/[\w$]/.test(char)) {
-        let token = "";
-        while (i < source.length && /[\w$]/.test(source[i] ?? "")) token += take();
-        previous = token;
-      } else {
-        take();
-        if (!/\s/.test(char)) previous = char === "(" && previous === "import" ? "import(" : char;
-      }
-    }
-  }
-  code();
-  return result;
+export function extractCopyStrings(source: string, select?: Select): CopyString[] {
+  return new CopyLexer(source, select).run();
+}
+
+const isCopyFile = (name: string) => /\.(?:ts|tsx)$/.test(name) && !/\.(?:test|spec)\./.test(name);
+
+function findingsIn(root: string, path: string): Finding[] {
+  const file = relative(root, path).split("\\").join("/");
+  const found: Finding[] = [];
+  for (const copy of extractCopyStrings(readFileSync(path, "utf8")))
+    for (const [offset, text] of copy.text.split("\n").entries())
+      for (const word of findVoseo(text)) found.push({ file, line: copy.line + offset, word });
+  return found;
 }
 
 export function scanRepository(root: string): Finding[] {
@@ -185,22 +271,7 @@ export function scanRepository(root: string): Finding[] {
       const path = join(directory, entry.name);
       if (entry.isDirectory()) {
         if (!/^(?:tests?|__tests__)$/.test(entry.name)) walk(path);
-      } else if (
-        entry.isFile() &&
-        /\.(?:ts|tsx)$/.test(entry.name) &&
-        !/\.(?:test|spec)\./.test(entry.name)
-      ) {
-        for (const copy of extractCopyStrings(readFileSync(path, "utf8"))) {
-          for (const [offset, text] of copy.text.split("\n").entries()) {
-            for (const word of findVoseo(text))
-              findings.push({
-                file: relative(root, path).split("\\").join("/"),
-                line: copy.line + offset,
-                word,
-              });
-          }
-        }
-      }
+      } else if (entry.isFile() && isCopyFile(entry.name)) findings.push(...findingsIn(root, path));
     }
   }
   walk(join(root, "src"));

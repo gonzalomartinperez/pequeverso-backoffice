@@ -1,5 +1,5 @@
 "use client";
-import { es } from "#shared/i18n/es.ts";
+import { es } from "#shared/i18n/messages/client.ts";
 import { Menu, type MenuItem } from "#shared/kit/menu.tsx";
 import type { Preferences } from "#shared/lib/preferences.ts";
 import { authClient } from "../auth-client.ts";

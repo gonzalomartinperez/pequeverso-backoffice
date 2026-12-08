@@ -1,5 +1,5 @@
 import type { Route } from "next";
-import { es } from "#shared/i18n/es.ts";
+import { es } from "#shared/i18n/messages/client.ts";
 
 /** The six destinations of the shared information architecture (design playbook section 3). */
 export const DESTINATIONS = [

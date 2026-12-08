@@ -1,25 +1,47 @@
 {
-  "$comment": "Bundle ratchet (M2.8). baseline = measured by scripts/check-bundle.ts on the production build (next build --webpack, Next 16.4.4, gzip level 9); values may only go down. budgets = testing.md targets, warn-only until --enforce is switched on.",
-  "source": "scripts/check-bundle.ts local measurement, 2026-12-05, develop 5b068a2 plus M5.7 (/panel routes re-measured; /ingresar, /, /_* keep the 2026-11-14 values and exceed them on develop already)",
-  "mode": "warn",
+  "$comment": "Bundle ratchet (M2.8), ENFORCED since 2026-12-05 (audit task 7): scripts/check-bundle.ts in the build job fails the PR on a regression past baseline (+ regressionToleranceBytes), on a route over budget that is not in budgetUnmet, on a route without a baseline and on a baselined route missing from the build. Measured on the production build (next build --webpack, Next 16.4.4, gzip level 9).",
+  "source": "CI run 47558976986 (develop 5b55c6c, includes #185), job Production build, step Bundle size; identical bytes in PR run 47557662401. Re-baselined from the 2026-12-05 local measurement (develop 5b068a2) UPWARD for every route (about +0.7 KB on /panel routes, /ingresar +11.8 KB since 2026-11-14) because the local numbers were not CI numbers and the code has grown; the values may only go down from here. /_global-error, /_not-found and / are unchanged.",
+  "mode": "enforce",
+  "rebaseline": {
+    "ciRun": "47903579770",
+    "reason": "New route /panel/[...rest] (catch-all not-found state added by the route-states work) recorded at its CI-measured 178093 B gz from the Production build of bulk/20261207-1 (PR 217). It shares the /panel shell and is identical to /panel (178093), so this is a new route, not growth of an existing one; no existing baseline is raised. Still over the 174080 budget like the other panel routes (budgetUnmet). M5.6 only: /panel/analitica 182795 -> 183512 B (CI Production build of PR 201). The page copy grew the Spanish dictionary (+473 B gz), which client components ship whole on every /panel route; the other routes stay inside the 512 B tolerance. Earlier note: re-recorded from the CI Production build of develop 5b55c6c (the previous values were a local measurement from 5b068a2); routes grew since, and /panel/accesos/auditoria is new. The 170 KB rubric budget is unchanged and unmet (see budgetUnmet)."
+  },
+  "regressionToleranceBytes": 512,
   "budgets": {
     "routeFirstLoadGzBytes": 174080,
     "fontsBytes": 163840
+  },
+  "budgetUnmet": {
+    "$comment": "UNMET RUBRIC TARGET: every /panel route is 177.6-184.5 KB gz first-load (181-189 KB in bytes), above the 170 KB (174,080 B) budget. The budget in `budgets` is NOT raised; these routes are exempt from the budget check only, and still may not grow past `baseline`. Gated on an owner decision (audit final report section 4, question 1): raise the route budget to about 190 KB by ADR, or require a 7-13 KB cut of the shared shell. Remove each route from this list when it fits the budget.",
+    "routes": [
+      "/panel",
+      "/panel/accesos",
+      "/panel/accesos/auditoria",
+      "/panel/analitica",
+      "/panel/catalogo",
+      "/panel/consumo",
+      "/panel/cuenta",
+      "/panel/ejecuciones",
+      "/panel/ejecuciones/[id]",
+      "/panel/[...rest]"
+    ]
   },
   "baseline": {
     "routes": {
       "/_global-error": 133026,
       "/_not-found": 133026,
-      "/ingresar": 156179,
+      "/ingresar": 168002,
       "/": 133026,
-      "/panel/accesos": 186144,
-      "/panel/analitica": 182109,
-      "/panel/cuenta": 182609,
-      "/panel": 181145,
-      "/panel/catalogo": 183356,
-      "/panel/consumo": 182307,
-      "/panel/ejecuciones/[id]": 187144,
-      "/panel/ejecuciones": 184929
+      "/panel/accesos/auditoria": 188949,
+      "/panel/accesos": 187027,
+      "/panel/analitica": 183512,
+      "/panel/cuenta": 183295,
+      "/panel": 181831,
+      "/panel/catalogo": 184099,
+      "/panel/consumo": 182992,
+      "/panel/ejecuciones/[id]": 187830,
+      "/panel/ejecuciones": 185614,
+      "/panel/[...rest]": 178093
     },
     "fontsBytes": 67696,
     "rechartsGzBytes": 0,

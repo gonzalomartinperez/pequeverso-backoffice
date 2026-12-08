@@ -1,10 +1,22 @@
 {
   "version": 1,
-  "kitHash": "c81d440fcd769dd36e81ed905bfb4bb3035fffb42c4286b93540c38d78958237",
+  "kitHash": "15a8d2374b18840d826b5c8f4d702ba8a9af03715ab37ed1a5f14bcaf2791700",
   "files": [
     {
+      "path": "src/shared/kit/badge.tsx",
+      "sha256": "b092f6e84d441664963a1dd13bdda991449cffff35a5e82d9f9eda401f393598"
+    },
+    {
+      "path": "src/shared/kit/button-styles.ts",
+      "sha256": "565dc34906a93368123fdd69ac849cd48000fe0cdc9ab0bc750c765ed4ffbcf1"
+    },
+    {
       "path": "src/shared/kit/button.tsx",
-      "sha256": "67cb844b9afd898421fd3ddae0923a29e883dd71ddd2073e0781a7c91639e1f7"
+      "sha256": "4842ef871c09baff926a379b96c00b15414c3d5fce6bd69a5a8dab02877a533d"
+    },
+    {
+      "path": "src/shared/kit/callout.tsx",
+      "sha256": "54c661aa9b301c120c2137e53090ad31c9d0d67fb7e1909295f101f708d8aa4d"
     },
     {
       "path": "src/shared/kit/dialog.tsx",
@@ -36,7 +48,7 @@
     },
     {
       "path": "src/shared/kit/status-pill.tsx",
-      "sha256": "ea32be95b9cdfb30fd9dd896e65f26725047664b40b1cc97403f939b1de19ed2"
+      "sha256": "1a0ed5a0cb1400dfa9983cdad9f13012bde9ce3073c3807d80675f776db83eeb"
     },
     {
       "path": "src/shared/kit/switch.tsx",
@@ -60,7 +72,7 @@
     },
     {
       "path": "src/shared/tokens/structure.tokens.json",
-      "sha256": "0e92a9407632cb24e222ca141fdc651b375cc883bd64206c8a70d3aa73543250"
+      "sha256": "ead3d75977c68d6afabfca2e09fe4f7d6af54d0a8fde0525ef9291c8d8b6fa66"
     }
   ]
 }

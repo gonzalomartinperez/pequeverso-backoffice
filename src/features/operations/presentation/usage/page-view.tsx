@@ -1,7 +1,7 @@
 import { es } from "#shared/i18n/es.ts";
+import { Badge } from "#shared/kit/badge.tsx";
 import { KitCard } from "#shared/kit/kit-card.tsx";
 import * as f from "#shared/lib/format.ts";
-import { Badge } from "#shared/ui/badge.tsx";
 import type { OpsReading } from "../../application/ports.ts";
 import { OpsFrame } from "../reading.tsx";
 import { type KeyLine, keyLine } from "./budget-model.ts";
@@ -30,7 +30,7 @@ function Line({ line, synthetic }: { line: KeyLine; synthetic: boolean }) {
           es.operations.budget.noReading(f.UNAVAILABLE)
         )}
       </p>
-      {synthetic ? <Badge tone="quiet">{es.consumo.syntheticBadge}</Badge> : null}
+      {synthetic ? <Badge>{es.consumo.syntheticBadge}</Badge> : null}
     </KitCard>
   );
 }
