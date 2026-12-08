@@ -41,7 +41,7 @@ test "$ready" = 1 || { echo "stack did not become ready" >&2; exit 1; }
 
 status=0
 docker run --rm --init --ipc=host --network host --user "$(id -u):$(id -g)" \
-  -e HOME=/tmp -e CI="${CI:-}" -e VISUAL_BASELINES="${VISUAL_BASELINES:-}" -v "$PWD":/work -w /work "$IMAGE" \
+  -e HOME=/tmp -e CI="${CI:-}" -v "$PWD":/work -w /work "$IMAGE" \
   npx playwright test --config playwright.visual.config.ts "$@" || status=$?
 # The stack must still be alive at the end: a crash mid-run would make the pixels meaningless.
 kill -0 "$stack" 2>/dev/null || { echo "stack exited during the visual run" >&2; status=1; }
