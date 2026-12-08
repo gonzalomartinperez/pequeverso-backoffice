@@ -30,7 +30,7 @@ Option 2.
   cycle check fails the reverse edge). New IAM use cases (M4.6) are wired in `auth.ts`.
 - The container builds the HTTP adapters per call, not once per process: the adapter carries the
   per-request trace context and nothing about an operations reading may be shared between
-  requests or users (no server cache, ADR 0011 when written). The memoized state is only the
+  requests or users (no server cache, [ADR 0011](0011-no-server-cache-for-operations-reads.md)). The memoized state is only the
   parsed configuration and the observability registry.
 - `server/env.ts` is the only module in `src/` that reads `process.env`. It parses the full
   configuration once per process (`config()`) and exposes two raw checks the proxy needs on
