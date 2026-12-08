@@ -17,7 +17,7 @@ import { type AccessDeps, type Actor, resolveActor } from "../features/auth/appl
 import type { AccountDeps } from "../features/auth/application/account.ts";
 import { type Action, can } from "../features/auth/domain/access.ts";
 import { config } from "./env.ts";
-import { log } from "./log.ts";
+import { log, reasonOf } from "./log.ts";
 import { currentRequestId } from "./request-context.ts";
 
 /** Composition root for authentication and access (server only). */
@@ -123,7 +123,7 @@ export async function requireActor(action: Action): Promise<Actor> {
     actor = await currentActor();
   } catch (error) {
     if (isRedirectOrDynamic(error)) throw error;
-    log("access_check_failed", {}, await currentRequestId(), "error");
+    log("access_check_failed", { reason: reasonOf(error) }, await currentRequestId(), "error");
     redirect("/ingresar?error=unavailable");
   }
   if (!actor) redirect("/ingresar");

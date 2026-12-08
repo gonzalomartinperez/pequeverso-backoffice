@@ -57,18 +57,23 @@ function size(file: string, cache: Map<string, ChunkSize>, rel: string): ChunkSi
   return chunk;
 }
 
+function decodeChunkSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
 /** Manifests may list `%5Bid%5D` where the file on disk is `[id]`; decode each path segment. */
 function decodeChunkPath(path: string): string {
-  return path
-    .split("/")
-    .map((segment) => {
-      try {
-        return decodeURIComponent(segment);
-      } catch {
-        return segment;
-      }
-    })
-    .join("/");
+  return path.split("/").map(decodeChunkSegment).join("/");
+}
+
+function addModuleChunks(paths: Set<string>, chunks: unknown): void {
+  if (!Array.isArray(chunks)) return;
+  for (const chunk of chunks)
+    if (typeof chunk === "string" && chunk.endsWith(".js")) paths.add(decodeChunkPath(chunk));
 }
 
 function readClientManifestChunks(file: string): string[] {
@@ -78,12 +83,8 @@ function readClientManifestChunks(file: string): string[] {
   runInNewContext(readFileSync(file, "utf8"), sandbox);
   const entry = Object.values(sandbox.__RSC_MANIFEST ?? {})[0];
   const paths = new Set<string>();
-  for (const module of Object.values(entry?.clientModules ?? {})) {
-    const chunks = (module as { chunks?: unknown }).chunks;
-    if (!Array.isArray(chunks)) continue;
-    for (const chunk of chunks)
-      if (typeof chunk === "string" && chunk.endsWith(".js")) paths.add(decodeChunkPath(chunk));
-  }
+  for (const module of Object.values(entry?.clientModules ?? {}))
+    addModuleChunks(paths, (module as { chunks?: unknown }).chunks);
   return [...paths];
 }
 
@@ -107,6 +108,10 @@ function listFonts(directories: string[]): { path: string; bytes: number }[] {
   return files;
 }
 
+function isRecharts(dist: string, rel: string): boolean {
+  return readFileSync(join(dist, rel), "utf8").includes(RECHARTS_MARKER);
+}
+
 export function measureBundle(dist: string, publicDir: string): BundleReport {
   const buildManifest = JSON.parse(readFileSync(join(dist, "build-manifest.json"), "utf8"));
   const appPaths: Record<string, string> = JSON.parse(
@@ -119,8 +124,6 @@ export function measureBundle(dist: string, publicDir: string): BundleReport {
   const routes: RouteSize[] = [];
   const rechartsRoutes = new Set<string>();
   const rechartsChunks = new Map<string, ChunkSize>();
-  const isRecharts = (rel: string) =>
-    readFileSync(join(dist, rel), "utf8").includes(RECHARTS_MARKER);
 
   for (const appPath of Object.keys(appPaths).sort()) {
     if (!appPath.endsWith("/page")) continue;
@@ -140,7 +143,7 @@ export function measureBundle(dist: string, publicDir: string): BundleReport {
       gzBytes: sizes.reduce((sum, c) => sum + c.gzBytes, 0),
     });
     for (const chunk of sizes)
-      if (isRecharts(chunk.path)) {
+      if (isRecharts(dist, chunk.path)) {
         rechartsChunks.set(chunk.path, chunk);
         rechartsRoutes.add(route);
       }
@@ -159,36 +162,45 @@ export function measureBundle(dist: string, publicDir: string): BundleReport {
   };
 }
 
-/** Failures and documented unmet-budget notices, as plain sentences. */
-export function evaluateBundle(report: BundleReport, ratchet: BundleRatchet = {}): BundleVerdict {
-  const routeBudget = ratchet.budgets?.routeFirstLoadGzBytes ?? ROUTE_BUDGET_GZ_BYTES;
-  const fontBudget = ratchet.budgets?.fontsBytes ?? FONT_BUDGET_BYTES;
-  const tolerance = ratchet.regressionToleranceBytes ?? 0;
-  const unmetRoutes = new Set(ratchet.budgetUnmet?.routes ?? []);
-  const baselines = ratchet.baseline?.routes;
-  const violations: string[] = [];
-  const unmet: string[] = [];
-  for (const route of report.routes) {
-    if (route.gzBytes > routeBudget) {
-      const sentence = `${route.route}: first-load JS ${route.gzBytes} B gz exceeds budget ${routeBudget}`;
-      if (unmetRoutes.has(route.route)) unmet.push(`${sentence} (documented unmet target)`);
-      else violations.push(sentence);
-    }
-    const baseline = baselines?.[route.route];
-    if (baseline !== undefined && route.gzBytes > baseline + tolerance)
-      violations.push(
-        `${route.route}: first-load JS ${route.gzBytes} B gz regressed from ${baseline}` +
-          (tolerance ? ` (tolerance ${tolerance} B)` : ""),
-      );
-    if (baselines && baseline === undefined)
+function checkRouteBudget(
+  route: RouteSize,
+  routeBudget: number,
+  unmetRoutes: Set<string>,
+  verdict: BundleVerdict,
+): void {
+  if (!(route.gzBytes > routeBudget)) return;
+  const sentence = `${route.route}: first-load JS ${route.gzBytes} B gz exceeds budget ${routeBudget}`;
+  if (unmetRoutes.has(route.route)) verdict.unmet.push(`${sentence} (documented unmet target)`);
+  else verdict.violations.push(sentence);
+}
+
+function checkRouteBaseline(
+  route: RouteSize,
+  baselines: Record<string, number> | undefined,
+  tolerance: number,
+  violations: string[],
+): void {
+  const baseline = baselines?.[route.route];
+  if (baseline === undefined) {
+    if (baselines)
       violations.push(
         `${route.route}: no baseline in quality/ratchets/bundle.json (record the CI-measured ${route.gzBytes} B gz)`,
       );
+    return;
   }
-  const measured = new Set(report.routes.map((r) => r.route));
-  for (const route of Object.keys(baselines ?? {}))
-    if (!measured.has(route))
-      violations.push(`${route}: baselined route is missing from the build (partial measurement)`);
+  if (route.gzBytes > baseline + tolerance)
+    violations.push(
+      `${route.route}: first-load JS ${route.gzBytes} B gz regressed from ${baseline}` +
+        (tolerance ? ` (tolerance ${tolerance} B)` : ""),
+    );
+}
+
+function checkAssets(
+  report: BundleReport,
+  ratchet: BundleRatchet,
+  fontBudget: number,
+  violations: string[],
+): void {
   if (report.fonts.bytes > fontBudget)
     violations.push(`fonts: ${report.fonts.bytes} B exceeds budget ${fontBudget}`);
   const fontBaseline = ratchet.baseline?.fontsBytes;
@@ -199,7 +211,28 @@ export function evaluateBundle(report: BundleReport, ratchet: BundleRatchet = {}
     violations.push(
       `recharts chunk: ${report.recharts.gzBytes} B gz regressed from ${rechartsBaseline}`,
     );
-  return { violations, unmet };
+}
+
+/** Failures and documented unmet-budget notices, as plain sentences. */
+export function evaluateBundle(report: BundleReport, ratchet: BundleRatchet = {}): BundleVerdict {
+  const routeBudget = ratchet.budgets?.routeFirstLoadGzBytes ?? ROUTE_BUDGET_GZ_BYTES;
+  const fontBudget = ratchet.budgets?.fontsBytes ?? FONT_BUDGET_BYTES;
+  const tolerance = ratchet.regressionToleranceBytes ?? 0;
+  const unmetRoutes = new Set(ratchet.budgetUnmet?.routes ?? []);
+  const baselines = ratchet.baseline?.routes;
+  const verdict: BundleVerdict = { violations: [], unmet: [] };
+  for (const route of report.routes) {
+    checkRouteBudget(route, routeBudget, unmetRoutes, verdict);
+    checkRouteBaseline(route, baselines, tolerance, verdict.violations);
+  }
+  const measured = new Set(report.routes.map((r) => r.route));
+  for (const route of Object.keys(baselines ?? {}))
+    if (!measured.has(route))
+      verdict.violations.push(
+        `${route}: baselined route is missing from the build (partial measurement)`,
+      );
+  checkAssets(report, ratchet, fontBudget, verdict.violations);
+  return verdict;
 }
 
 /** Every budget overrun and regression that fails the gate. */
@@ -238,26 +271,32 @@ export function renderMarkdown(
   return lines.join("\n");
 }
 
+function flag(argv: string[], name: string): string | undefined {
+  const index = argv.indexOf(name);
+  return index >= 0 ? argv[index + 1] : undefined;
+}
+
+function annotateVerdict({ violations, unmet }: BundleVerdict): void {
+  const annotations = { error: violations, notice: unmet };
+  for (const [level, messages] of Object.entries(annotations))
+    for (const message of messages)
+      console.log(process.env.GITHUB_ACTIONS ? `::${level} title=bundle::${message}` : message);
+}
+
 function run(argv: string[]): number {
-  const flag = (name: string) => {
-    const index = argv.indexOf(name);
-    return index >= 0 ? argv[index + 1] : undefined;
-  };
-  const dist = flag("--dist") ?? ".next";
-  const ratchetPath = flag("--ratchet") ?? "quality/ratchets/bundle.json";
+  const dist = flag(argv, "--dist") ?? ".next";
+  const ratchetPath = flag(argv, "--ratchet") ?? "quality/ratchets/bundle.json";
   const ratchet: BundleRatchet = JSON.parse(readFileSync(ratchetPath, "utf8"));
-  const report = measureBundle(dist, flag("--public") ?? "public");
-  const { violations, unmet } = evaluateBundle(report, ratchet);
+  const report = measureBundle(dist, flag(argv, "--public") ?? "public");
+  const verdict = evaluateBundle(report, ratchet);
+  const { violations, unmet } = verdict;
   const markdown = renderMarkdown(report, violations, unmet);
   console.log(markdown);
-  const jsonPath = flag("--json");
+  const jsonPath = flag(argv, "--json");
   if (jsonPath) writeFileSync(jsonPath, `${JSON.stringify(report, null, 2)}\n`);
   if (process.env.GITHUB_STEP_SUMMARY)
     writeFileSync(process.env.GITHUB_STEP_SUMMARY, `${markdown}\n`, { flag: "a" });
-  const annotate = (level: string, message: string) =>
-    console.log(process.env.GITHUB_ACTIONS ? `::${level} title=bundle::${message}` : message);
-  for (const violation of violations) annotate("error", violation);
-  for (const note of unmet) annotate("notice", note);
+  annotateVerdict(verdict);
   return violations.length ? 1 : 0;
 }
 
