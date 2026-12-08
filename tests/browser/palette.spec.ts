@@ -30,8 +30,13 @@ async function openReady(page: Page, path = "/panel") {
 
 /** Presses `key` (the page is ready: see `openReady`) and waits for `target`. */
 async function pressUntil(page: Page, key: string, target: ReturnType<typeof palette>) {
-  await page.keyboard.press(key);
-  await expect(target).toBeVisible();
+  // Re-presses only while the target is not visible (a toggle key cannot close it again): the first
+  // press after a close or a fresh load can land while focus is still settling (seen as a 7 s
+  // timeout on chromium in CI), the same race `goKeys` retries.
+  await expect(async () => {
+    if (!(await target.isVisible())) await page.keyboard.press(key);
+    await expect(target).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
 }
 
 /**
@@ -97,6 +102,8 @@ test("the palette is open within 100 ms of the shortcut (best of three warm open
   }
   // Best of three: the budget is the interface's own latency, not CPU contention on a shared runner.
   const message = `samples ms: ${samples.map(Math.round)}`;
+  // Printed for every engine so the CI log is the evidence for the budget.
+  console.log(`palette open latency (${test.info().project.name}) ${message}`);
   expect(Math.min(...samples), message).toBeGreaterThanOrEqual(0);
   expect(Math.min(...samples), message).toBeLessThanOrEqual(100);
 });
