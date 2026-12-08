@@ -93,7 +93,7 @@ function Runs({ window }: { window: RunWindow }) {
                   {failures.map(([code, n]) => (
                     <tr key={code}>
                       <th scope="row" className={`${td} text-left font-normal`}>
-                        <code>{code}</code> · {f.reason(code)}
+                        {f.reason(code)}
                       </th>
                       <td className={td}>{f.count(n)}</td>
                     </tr>

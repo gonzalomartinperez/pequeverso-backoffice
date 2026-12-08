@@ -37,6 +37,17 @@ function ipv6(value: string): number[] | null {
   return groups.map((group) => Number.parseInt(group, 16));
 }
 
+const UNSPECIFIED_PREFIXES: ReadonlySet<string> = new Set(["0:0:0::/48", "0.0.0.0/24"]);
+
+/**
+ * The prefix worth showing: a loopback or unspecified address reduces to an all-zero prefix
+ * (`0:0:0::/48`, `0.0.0.0/24`) that says nothing about where the session comes from, so it is
+ * withheld like an unparseable address.
+ */
+export function visiblePrefix(prefix: string | null): string | null {
+  return prefix === null || UNSPECIFIED_PREFIXES.has(prefix) ? null : prefix;
+}
+
 /**
  * Network prefix of a client address for display: `203.0.113.0/24` or `2001:db8:85a3::/48`.
  * IPv4-mapped IPv6 addresses are shown as IPv4. Anything unparseable is withheld (null).

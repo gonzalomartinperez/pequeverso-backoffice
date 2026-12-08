@@ -6,6 +6,7 @@ import {
   decodeAuditCursor,
   encodeAuditCursor,
   ipPrefix,
+  visiblePrefix,
 } from "../domain/sessions.ts";
 import type { Actor } from "./access.ts";
 import type { AuditEntry, AuditStore, Clock, SessionStore } from "./ports.ts";
@@ -38,7 +39,7 @@ export async function listSessions(
     createdAt: record.createdAt,
     lastSeenAt: record.updatedAt,
     expiresAt: record.expiresAt,
-    network: ipPrefix(record.ipAddress),
+    network: visiblePrefix(ipPrefix(record.ipAddress)),
     ...agentSummary(record.userAgent),
     current: record.id === currentSessionId,
   }));

@@ -318,7 +318,7 @@ describe("window facts", () => {
       ["budget_exhausted", "busy", "timeout"],
     );
     assert.equal(bars[0]?.share, 50);
-    assert.match(bars[0]?.label ?? "", /^budget_exhausted · /);
+    assert.equal(bars[0]?.label, "Se alcanzó el presupuesto");
     assert.match(bars[0]?.text ?? "", /^2 \(50 %\)$/);
     assert.deepEqual(failureBars({}), []);
   });

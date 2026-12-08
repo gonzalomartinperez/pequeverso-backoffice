@@ -23,6 +23,7 @@ import {
   decodeAuditCursor,
   encodeAuditCursor,
   ipPrefix,
+  visiblePrefix,
 } from "../../src/features/auth/domain/sessions.ts";
 import { propertyOptions } from "./support/property.ts";
 
@@ -31,6 +32,22 @@ const viewer: Actor = { id: "u-viewer", email: "viewer@example.test", role: "vie
 const NOW = new Date("2026-11-22T12:00:00Z");
 
 describe("session privacy reductions", () => {
+  it("withholds an all-zero prefix (loopback or unspecified) and keeps real ones", () => {
+    assert.equal(visiblePrefix(ipPrefix("::1")), null);
+    assert.equal(visiblePrefix(ipPrefix("::")), null);
+    assert.equal(visiblePrefix(ipPrefix("0.0.0.0")), null);
+    assert.equal(visiblePrefix(null), null);
+    assert.equal(visiblePrefix("0:0:0::/48"), null);
+    assert.equal(visiblePrefix("0.0.0.0/24"), null);
+    // Near misses are real prefixes and stay visible.
+    assert.equal(visiblePrefix("0:0:1::/48"), "0:0:1::/48");
+    assert.equal(visiblePrefix("0.0.1.0/24"), "0.0.1.0/24");
+    assert.equal(visiblePrefix("0.0.0.0/8"), "0.0.0.0/8");
+    assert.equal(visiblePrefix(ipPrefix("203.0.113.77")), "203.0.113.0/24");
+    assert.equal(visiblePrefix(ipPrefix("2001:db8:85a3::1")), "2001:db8:85a3::/48");
+    assert.equal(visiblePrefix(ipPrefix("10.0.0.5")), "10.0.0.0/24");
+  });
+
   it("cuts IPv4 to /24 and IPv6 to /48, and shows mapped IPv4 as IPv4", () => {
     assert.equal(ipPrefix("203.0.113.77"), "203.0.113.0/24");
     assert.equal(ipPrefix(" 10.1.2.3 "), "10.1.2.0/24");
