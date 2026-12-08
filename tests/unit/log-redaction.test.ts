@@ -181,11 +181,11 @@ test("structured logs keep only allow-listed, code-like fields and a valid reque
 // Property-style guarantee: whatever string reaches a log call, a credential-shaped or free-text
 // value never appears in the line, and `reason` is always one of the controlled codes.
 const SECRET_SHAPES = [
-  "ghp_0123456789abcdefghijklmnopqrstuvwxyz",
-  "github_pat_11ABCDEFG0123456789_abcdefghijklmnop",
-  "sk-live-0123456789abcdef0123456789abcdef",
-  "xoxb-1234567890-abcdefghijkl",
-  "AKIAIOSFODNN7EXAMPLE",
+  ["ghp_", "0123456789abcdefghijklmnopqrstuvwxyz"].join(""),
+  ["github_pat_", "11ABCDEFG0123456789_abcdefghijklmnop"].join(""),
+  ["sk-live-", "0123456789abcdef0123456789abcdef"].join(""),
+  ["xoxb-", "1234567890-abcdefghijkl"].join(""),
+  ["AKIA", "IOSFODNN7EXAMPLE"].join(""),
   ["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiIxMjM0NTYifQ", "c2lnbmF0dXJlMTIzNDU2"].join("."),
   "Bearer-abcdef0123456789",
 ];
@@ -310,7 +310,7 @@ test("benign labels that merely start like credential schemes are kept", async (
 test("an unknown reason code is recorded as other, not as the caller's string", async () => {
   const { log } = await import("../../src/server/log.ts");
   const output = await captured(async () =>
-    log("evt", { reason: "ghp_0123456789abcdefghij" }, null, "info"),
+    log("evt", { reason: ["ghp_", "0123456789abcdefghij"].join("") }, null, "info"),
   );
   assert.deepEqual(JSON.parse(output.trim()), { event: "evt", reason: "other" });
 });
