@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync } from "node:fs";
 import { describe, it } from "node:test";
 import {
-  BASELINES_COMMITTED,
   expectedBaselines,
   ROUTES,
   STATE_ROUTES,
@@ -51,17 +50,10 @@ describe("visual matrix definition", () => {
 });
 
 describe("visual baselines on disk", () => {
-  it("are exactly the matrix once committed; none may exist before", () => {
+  it("are exactly the matrix: none missing, none extra", () => {
     const found = present();
     const expected = expectedBaselines().sort();
-    if (!BASELINES_COMMITTED) {
-      assert.deepEqual(
-        found,
-        [],
-        "no baseline may be committed while BASELINES_COMMITTED is false",
-      );
-      return;
-    }
+    assert.equal(found.length, expected.length, "PNG count equals the manifest");
     const missing = expected.filter((name) => !found.includes(name));
     const extra = found.filter((name) => !expected.includes(name));
     assert.deepEqual({ missing, extra }, { missing: [], extra: [] });

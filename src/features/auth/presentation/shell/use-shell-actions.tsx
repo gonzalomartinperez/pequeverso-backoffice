@@ -98,6 +98,7 @@ export function useShellActions({
     helpOpen,
     setHelpOpen,
     announcement,
+    announce: setAnnouncement,
     commands,
     run,
     trigger,

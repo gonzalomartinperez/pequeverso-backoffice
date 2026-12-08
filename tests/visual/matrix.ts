@@ -3,9 +3,6 @@
 // (tests/unit/visual-manifest.test.ts) all read the same list. A baseline exists for exactly
 // the names `expectedBaselines()` returns; nothing else may live in the baseline folder.
 
-/** Baselines are committed (flip in the PR that adds the PNGs). Until then the matrix is skipped. */
-export const BASELINES_COMMITTED = false;
-
 /** One instant for the whole run: the server, the fake IdP, the mock API and the page share it. */
 export const FROZEN_NOW = "2027-01-15T12:00:00.000Z";
 

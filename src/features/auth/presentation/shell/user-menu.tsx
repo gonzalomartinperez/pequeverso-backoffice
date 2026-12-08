@@ -1,8 +1,8 @@
 "use client";
+import { useRef, useState } from "react";
 import { es } from "#shared/i18n/messages/client.ts";
 import { Menu, type MenuItem } from "#shared/kit/menu.tsx";
 import type { Preferences } from "#shared/lib/preferences.ts";
-import { authClient } from "../auth-client.ts";
 import type { Choose } from "./preference-client.ts";
 
 /**
@@ -17,6 +17,7 @@ export function UserMenu({
   choose,
   chooseKeys,
   onAccount,
+  onNotice,
 }: {
   email: string;
   owner: boolean;
@@ -24,7 +25,11 @@ export function UserMenu({
   choose: Choose;
   chooseKeys: (value: Preferences["keys"]) => void;
   onAccount: () => void;
+  /** The shell's polite announcer: failures reach screen readers through it. */
+  onNotice: (message: string) => void;
 }) {
+  const [signOutFailed, setSignOutFailed] = useState(false);
+  const signingOut = useRef(false);
   const role = owner ? es.common.owner : es.common.viewer;
   const items: MenuItem[] = [
     ...(["system", "light", "dark"] as const).map((value) => ({
@@ -53,8 +58,22 @@ export function UserMenu({
       id: "sign-out",
       label: es.shell.signOut,
       destructive: true,
+      keepOpen: true,
       onSelect: async () => {
-        await authClient.signOut();
+        if (signingOut.current) return;
+        signingOut.current = true;
+        setSignOutFailed(false);
+        try {
+          const { authClient } = await import("../auth-client.ts");
+          const result = await authClient.signOut();
+          if (result.error) throw new Error(result.error.message);
+        } catch {
+          // The session is still open: say so, inside the menu and through the announcer.
+          signingOut.current = false;
+          setSignOutFailed(true);
+          onNotice(es.shell.signOutFailed);
+          return;
+        }
         window.location.assign("/ingresar");
       },
     },
@@ -74,6 +93,11 @@ export function UserMenu({
           <div className="border-b border-sys-line px-3 py-2 text-label">
             <p className="max-w-56 truncate font-semibold text-sys-fg">{email}</p>
             <p className="text-sys-fg-secondary">{role}</p>
+            {signOutFailed ? (
+              <p data-testid="sign-out-error" className="mt-1 text-sys-critical-fg">
+                {es.shell.signOutFailed}
+              </p>
+            ) : null}
           </div>
         }
         trigger={

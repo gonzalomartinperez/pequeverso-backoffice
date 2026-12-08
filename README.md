@@ -2,15 +2,15 @@
 <div align="center">
   <img src="public/brand/brand-isotipo-w96-cf729aa6.webp" alt="" width="56" height="56">
   <h1>Pequeverso backoffice</h1>
-  <p>Private operations panel for the Pequeverso shopping assistant: OAuth access, roles and a live dashboard.</p>
+  <p>Private operations panel for the Pequeverso shopping assistant: invitation-only OAuth access, roles, run history, spend and catalog freshness, in a Spanish (es-419) interface.</p>
   <a href="https://github.com/gonzalomartinperez/pequeverso-backoffice/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/gonzalomartinperez/pequeverso-backoffice/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/gonzalomartinperez/pequeverso-backoffice/releases"><img alt="Release" src="https://img.shields.io/github/v/release/gonzalomartinperez/pequeverso-backoffice"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/gonzalomartinperez/pequeverso-backoffice"></a>
 </div>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/verification/backoffice/desktop-dashboard-dark.png">
-  <img src="docs/verification/backoffice/desktop-dashboard.png" alt="Operations dashboard rendered from synthetic fixture data, showing availability, catalog freshness, usage and spend.">
+  <source media="(prefers-color-scheme: dark)" srcset="tests/visual/baselines/resumen-dark-1280.png">
+  <img src="tests/visual/baselines/resumen-light-1280.png" alt="Resumen rendered from synthetic fixture data: the three answers, spend against the monthly budget, the last seven days of runs and what needs review.">
 </picture>
 
 ## Why
@@ -24,12 +24,13 @@ adapter boundary. Missing values read "No disponible" and fixture data is labell
 
 ## Highlights
 
-- OAuth sign-in (Google, GitHub) with invitation-only admission, no passwords and no implicit account linking.
-- Roles and sessions stored in PostgreSQL through append-only migrations in `migrations/`.
-- Operations dashboard with health, catalog freshness, runs, latency, tokens and spend, plus an optional telemetry panel.
-- Independently disabled site-activity report over bounded aggregates, behind the same IAM guard.
-- Architecture boundaries enforced by `scripts/check-boundaries.ts` as part of `npm test`.
-- One required CI aggregate (`ci-gate`) over the profiles described in [docs/ci.md](docs/ci.md).
+- OAuth sign-in (Google, GitHub) with invitation-only admission, no passwords and no implicit account linking; roles and sessions live in PostgreSQL through append-only migrations in `migrations/`.
+- Resumen answers three questions first (is the assistant answering, how much budget is left, what needs review). Ejecuciones has a filterable list, a peek sheet and a run detail. Consumo shows spend against the monthly budget with a projection, and Catálogo shows freshness and the price-expiry marker. A missing reading says "No disponible", never zero, and fixture data is labelled synthetic.
+- Accesos manages members and invitations with typed confirmation, a sessions card, an audit trail and an owner-only CSV export. Actividad del sitio is an independently disabled report over bounded aggregates, behind the same IAM guard.
+- Command palette with keyboard shortcuts, light and dark themes, reduced motion respected, and charts drawn as owned SVG with a data-table twin for every chart.
+- A documented design system: generated tokens checked for contrast and colour-vision distance, an owned kit on native elements, and a literal lint ([design system](docs/design-system.md)).
+- Accessibility is tested with axe on the panel routes and their states, plus zoom, enlarged text, forced colours and wide screens.
+- Architecture boundaries enforced by `scripts/check-boundaries.ts` as part of `npm test`; one required CI aggregate (`ci-gate`) over the profiles described in [docs/ci.md](docs/ci.md).
 
 ## Architecture
 

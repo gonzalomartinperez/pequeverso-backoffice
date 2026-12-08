@@ -251,6 +251,7 @@ export const es = {
     unknownPage: "Página no disponible",
     account: "Cuenta",
     signOut: "Salir",
+    signOutFailed: "No se pudo cerrar la sesión. Inténtalo de nuevo.",
     preferenceFailed: "No se pudo guardar la preferencia.",
     refreshed: "Datos actualizados",
     palette: {
