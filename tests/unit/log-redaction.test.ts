@@ -175,5 +175,142 @@ test("structured logs keep only allow-listed, code-like fields and a valid reque
     reason: "db_down",
     count: 2,
   });
-  assert.deepEqual(second, { event: "invalid_event" });
+  assert.deepEqual(second, { event: "invalid_event", reason: "other" });
+});
+
+// Property-style guarantee: whatever string reaches a log call, a credential-shaped or free-text
+// value never appears in the line, and `reason` is always one of the controlled codes.
+const SECRET_SHAPES = [
+  "ghp_0123456789abcdefghijklmnopqrstuvwxyz",
+  "github_pat_11ABCDEFG0123456789_abcdefghijklmnop",
+  "sk-live-0123456789abcdef0123456789abcdef",
+  "xoxb-1234567890-abcdefghijkl",
+  "AKIAIOSFODNN7EXAMPLE",
+  ["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiIxMjM0NTYifQ", "c2lnbmF0dXJlMTIzNDU2"].join("."),
+  "Bearer-abcdef0123456789",
+];
+
+test("property: a credential-shaped value never reaches a log line through any field", async () => {
+  const { default: fc } = await import("fast-check");
+  const { propertyOptions } = await import("./support/property.ts");
+  const { log } = await import("../../src/server/log.ts");
+  await fc.assert(
+    fc.asyncProperty(
+      fc.constantFrom(...SECRET_SHAPES),
+      fc.constantFrom("reason", "outcome", "operation", "status", "code", "email", "token"),
+      fc.string({ maxLength: 4 }),
+      async (secret, field, suffix) => {
+        const value = secret + suffix.replace(/[^\w-]/g, "");
+        const output = await captured(async () => {
+          log("some_event", { [field]: value }, "req-12345678", "info");
+          log(value, { [field]: value }, value, "info");
+        });
+        assert.ok(output.trim().length > 0, "nothing was logged");
+        assert.ok(!output.includes(secret), `leaked ${secret} via ${field}`);
+      },
+    ),
+    propertyOptions("property"),
+  );
+});
+
+test("property: reason is always a controlled code and free text never survives", async () => {
+  const { default: fc } = await import("fast-check");
+  const { propertyOptions } = await import("./support/property.ts");
+  const { log, LOG_REASONS } = await import("../../src/server/log.ts");
+  await fc.assert(
+    fc.asyncProperty(fc.string(), async (text) => {
+      const output = await captured(async () =>
+        log("evt", { reason: text, outcome: text }, null, "info"),
+      );
+      const line = JSON.parse(output.trim().split("\n")[0] ?? "{}");
+      assert.ok((LOG_REASONS as readonly string[]).includes(line.reason ?? "other"));
+      if (line.outcome !== undefined) assert.match(line.outcome, /^[A-Za-z0-9_.:-]{1,64}$/);
+    }),
+    propertyOptions("property"),
+  );
+});
+
+test("reasonOf maps codes and names through fixed tables, never the message", async () => {
+  const { reasonOf, LOG_REASONS } = await import("../../src/server/log.ts");
+  const secret = "planted.reason@example.test";
+  const named = (name: string) => Object.assign(new Error(secret), { name });
+  const coded = (code: string) => Object.assign(new Error(secret), { code });
+  assert.equal(reasonOf(named("TimeoutError")), "timeout");
+  assert.equal(reasonOf(named("AbortError")), "timeout");
+  assert.equal(reasonOf(named("OpsPayloadError")), "invalid_payload");
+  assert.equal(reasonOf(new SyntaxError(secret)), "invalid_payload");
+  for (const code of ["ECONNREFUSED", "ECONNRESET", "ENOTFOUND", "57P01"])
+    assert.equal(reasonOf(coded(code)), "db_down", code);
+  for (const code of ["ETIMEDOUT", "57014"]) assert.equal(reasonOf(coded(code)), "timeout", code);
+  assert.equal(reasonOf(new Error("x", { cause: coded("ECONNREFUSED") })), "db_down");
+  assert.equal(reasonOf(new TypeError(secret)), "unexpected");
+  assert.equal(reasonOf(coded("EUNKNOWN")), "unexpected");
+  assert.equal(reasonOf(coded("constructor")), "unexpected");
+  assert.equal(reasonOf(new Error(secret)), "unexpected");
+  assert.equal(reasonOf("not an error"), "unexpected");
+  assert.equal(reasonOf(null), "unexpected");
+  assert.ok(!JSON.stringify(reasonOf(new Error(secret))).includes(secret));
+  for (const error of [named("TimeoutError"), coded("57P01"), new Error(secret), null])
+    assert.ok((LOG_REASONS as readonly string[]).includes(reasonOf(error)));
+});
+
+test("reasonOf survives errors whose properties throw or are not strings", async () => {
+  const { reasonOf } = await import("../../src/server/log.ts");
+  const hostile = {
+    get name(): string {
+      throw new Error("boom");
+    },
+    get cause(): unknown {
+      throw new Error("boom");
+    },
+  };
+  assert.equal(reasonOf(hostile), "unexpected");
+  assert.equal(reasonOf({ name: 42, code: { toString: () => "ECONNREFUSED" } }), "unexpected");
+  assert.equal(reasonOf(Object.create(null)), "unexpected");
+});
+
+test("every controlled reason code is reachable from reasonOf", async () => {
+  const { reasonOf, LOG_REASONS } = await import("../../src/server/log.ts");
+  const reachable = new Set<string>(["other"]); // "other" is the replacement for unknown reasons
+  for (const error of [
+    Object.assign(new Error("x"), { code: "ECONNREFUSED" }),
+    Object.assign(new Error("x"), { name: "TimeoutError" }),
+    new SyntaxError("x"),
+    new Error("x"),
+  ])
+    reachable.add(reasonOf(error));
+  assert.deepEqual([...reachable].sort(), [...LOG_REASONS].sort());
+});
+
+test("benign labels that merely start like credential schemes are kept", async () => {
+  const { log } = await import("../../src/server/log.ts");
+  const labels = [
+    "basic_search",
+    "bearer_missing",
+    "database.connection.refused",
+    "host-abc123.region.internal",
+  ];
+  const output = await captured(async () => {
+    for (const label of labels) log(label, { operation: label }, null, "info");
+  });
+  const lines = output
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  assert.deepEqual(
+    lines.map((line) => line.event),
+    labels,
+  );
+  assert.deepEqual(
+    lines.map((line) => line.operation),
+    labels,
+  );
+});
+
+test("an unknown reason code is recorded as other, not as the caller's string", async () => {
+  const { log } = await import("../../src/server/log.ts");
+  const output = await captured(async () =>
+    log("evt", { reason: "ghp_0123456789abcdefghij" }, null, "info"),
+  );
+  assert.deepEqual(JSON.parse(output.trim()), { event: "evt", reason: "other" });
 });
