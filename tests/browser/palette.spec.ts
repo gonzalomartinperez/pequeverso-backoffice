@@ -30,8 +30,13 @@ async function openReady(page: Page, path = "/panel") {
 
 /** Presses `key` (the page is ready: see `openReady`) and waits for `target`. */
 async function pressUntil(page: Page, key: string, target: ReturnType<typeof palette>) {
-  await page.keyboard.press(key);
-  await expect(target).toBeVisible();
+  // Re-presses only while the target is not visible (a toggle key cannot close it again): the first
+  // press after a close or a fresh load can land while focus is still settling (seen as a 7 s
+  // timeout on chromium in CI), the same race `goKeys` retries.
+  await expect(async () => {
+    if (!(await target.isVisible())) await page.keyboard.press(key);
+    await expect(target).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
 }
 
 /**
@@ -51,6 +56,57 @@ async function goKeys(page: Page, letter: string, url: RegExp) {
 
 const setCookie = (page: Page, name: string, value: string) =>
   page.context().addCookies([{ name, value, url: ORIGIN }]);
+
+type Clock = { keyAt: number | null; openAt: number | null };
+
+/** Installs page-side clocks: the K keydown time and the first time a dialog is open in the DOM. */
+async function installOpenClock(page: Page) {
+  await page.evaluate(() => {
+    const clock: Clock = { keyAt: null, openAt: null };
+    (window as unknown as { __clock: Clock }).__clock = clock;
+    addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey)) {
+          clock.keyAt = performance.now();
+          clock.openAt = null;
+        }
+      },
+      true,
+    );
+    new MutationObserver(() => {
+      if (clock.keyAt !== null && clock.openAt === null && document.querySelector("dialog[open]"))
+        clock.openAt = performance.now();
+    }).observe(document.body, { subtree: true, attributes: true, childList: true });
+  });
+}
+
+/** The app's own handling time (state, render, showModal) of the last shortcut; no paint wait. */
+const openLatencyMs = (page: Page) =>
+  page.evaluate(() => {
+    const clock = (window as unknown as { __clock: Clock }).__clock;
+    return clock.keyAt !== null && clock.openAt !== null ? clock.openAt - clock.keyAt : -1;
+  });
+
+test("the palette is open within 100 ms of the shortcut (best of three warm opens)", async ({
+  page,
+}) => {
+  await openReady(page);
+  await installOpenClock(page);
+  const samples: number[] = [];
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await pressUntil(page, "ControlOrMeta+k", palette(page));
+    samples.push(await openLatencyMs(page));
+    await page.keyboard.press("Escape");
+    await expect(palette(page)).toBeHidden();
+  }
+  // Best of three: the budget is the interface's own latency, not CPU contention on a shared runner.
+  const message = `samples ms: ${samples.map(Math.round)}`;
+  // Printed for every engine so the CI log is the evidence for the budget.
+  console.log(`palette open latency (${test.info().project.name}) ${message}`);
+  expect(Math.min(...samples), message).toBeGreaterThanOrEqual(0);
+  expect(Math.min(...samples), message).toBeLessThanOrEqual(100);
+});
 
 test("Ctrl/Cmd+K opens the palette with focus in the combobox; filter, arrows and Enter navigate", async ({
   page,

@@ -257,3 +257,23 @@ test("analytics cards and disclosures reflow with 200 percent text @mobile", asy
   }
   expect(await cspViolations(page)).toEqual([]);
 });
+
+test("Resumen on a phone shows the verdict, the sentence and the first figure above the fold @mobile", async ({
+  page,
+}) => {
+  const fold = 844;
+  await page.setViewportSize({ width: 390, height: fold });
+  await openPanel(page);
+  await expect(page.getByTestId("sentence")).toBeVisible();
+  const bottom = async (id: string) => {
+    const box = await page.getByTestId(id).boundingBox();
+    return box ? box.y + box.height : Number.POSITIVE_INFINITY;
+  };
+  await expect.poll(() => bottom("stamp")).toBeLessThanOrEqual(fold);
+  await expect.poll(() => bottom("sentence")).toBeLessThanOrEqual(fold);
+  // The first tile starts in view: its figure is readable without scrolling.
+  await expect
+    .poll(async () => (await page.getByTestId("kpi-completed").boundingBox())?.y ?? fold)
+    .toBeLessThan(fold);
+  await expect(page.getByTestId("kpi-completed")).toBeInViewport();
+});
