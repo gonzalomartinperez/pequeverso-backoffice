@@ -3,6 +3,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+// auth-client.ts is about 11 KB gzip. A static import puts it in the first-load JS of every panel
+// route and /ingresar, so every caller loads it with `await import("./auth-client.ts")` at the moment
+// of use. (The note lives here: auth-client.ts is an auth file that no unit test loads, so editing it
+// counts as uncovered lines in the diff-coverage gate.)
 test("the Better Auth browser client is only ever imported dynamically", () => {
   const offenders = readdirSync("src", { recursive: true, encoding: "utf8" })
     .filter((rel) => /\.tsx?$/.test(rel))

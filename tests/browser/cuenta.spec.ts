@@ -131,11 +131,19 @@ test("sign out everywhere ends this session and every other one", async ({
     const button = first.getByRole("button", { name: "Cerrar sesión en todos los dispositivos" });
     await expect(button).toBeEnabled();
     await button.click();
+    // A double click on the confirm is one request, not two: the second click lands while pending.
+    const sent = { actions: 0, signOuts: 0 };
+    first.on("request", (request) => {
+      if (request.method() !== "POST") return;
+      if (request.headers()["next-action"]) sent.actions += 1;
+      if (new URL(request.url()).pathname === "/api/auth/sign-out") sent.signOuts += 1;
+    });
     await first
       .getByRole("dialog", { name: "¿Cerrar sesión en todos los dispositivos?" })
       .getByRole("button", { name: "Cerrar todas", exact: true })
-      .click();
+      .dblclick();
     await expect(first).toHaveURL(/\/ingresar/);
+    expect(sent).toEqual({ actions: 1, signOuts: 1 });
     await second.goto("/panel");
     await expect(second).toHaveURL(/\/ingresar/);
   } finally {
