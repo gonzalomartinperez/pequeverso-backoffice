@@ -321,3 +321,24 @@ test("a failed sign-out keeps the session, the menu open and says so inline and 
   await expect(page.locator("p[aria-live=polite]")).toHaveText(/No se pudo cerrar la sesión/);
   expect(new URL(page.url()).pathname).toBe("/panel");
 });
+
+for (const width of [320, 390]) {
+  test(`the top bar shows the whole brand name at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await openPanel(page);
+    const brand = page.locator("header").getByText("Pequeverso", { exact: true });
+    await expect(brand).toBeVisible();
+    const fit = await brand.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      return {
+        clipped: node.scrollWidth > node.clientWidth,
+        inside: box.left >= 0 && box.right <= window.innerWidth,
+        ellipsis: getComputedStyle(node).textOverflow === "ellipsis",
+      };
+    });
+    expect(fit).toEqual({ clipped: false, inside: true, ellipsis: false });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+  });
+}

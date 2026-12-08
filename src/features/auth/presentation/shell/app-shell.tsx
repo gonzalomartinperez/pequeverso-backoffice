@@ -11,6 +11,7 @@ import { BrandMark } from "#shared/ui/brand-mark.tsx";
 import { Breadcrumbs } from "./breadcrumbs.tsx";
 import { CommandPalette, PaletteTrigger } from "./command-palette.tsx";
 import type { Choose } from "./preference-client.ts";
+import { PreferencesProvider } from "./preferences-context.tsx";
 import { ShortcutsHelp } from "./shortcuts-help.tsx";
 import { SidebarNav } from "./sidebar-nav.tsx";
 import { useSetPreference } from "./use-preference.tsx";
@@ -96,7 +97,7 @@ export function AppShell({
   const brand = (
     <span className="flex min-w-0 items-center gap-2.5">
       <BrandMark size={32} />
-      <span className="truncate font-display text-card-title font-bold text-sys-fg">
+      <span className="font-display text-card-title font-bold whitespace-nowrap text-sys-fg">
         {es.common.brand}
       </span>
     </span>
@@ -143,8 +144,9 @@ export function AppShell({
             >
               <MenuIcon aria-hidden="true" />
             </IconButton>
-            {/* basis-0: the brand yields first; at extreme text zoom the controls wrap to a second row. */}
-            <span className="min-w-0 flex-1 basis-0 sm:hidden">{brand}</span>
+            {/* The wordmark is never truncated: when it does not fit beside the controls (320 px, extreme
+                text zoom) the controls wrap to a second row instead. */}
+            <span className="min-w-max flex-auto sm:hidden">{brand}</span>
             <div className="hidden min-w-0 sm:block">
               <Breadcrumbs pathname={pathname} />
             </div>
@@ -171,7 +173,9 @@ export function AppShell({
             tabIndex={-1}
             className="shell-gutter shell-bottom pt-6 outline-none"
           >
-            <div className="mx-auto max-w-6xl">{children}</div>
+            <PreferencesProvider value={{ preferences: { ...choices, keys }, choose, chooseKeys }}>
+              <div className="mx-auto max-w-6xl">{children}</div>
+            </PreferencesProvider>
           </main>
         </div>
       </div>

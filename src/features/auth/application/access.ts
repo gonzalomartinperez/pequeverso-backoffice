@@ -11,9 +11,11 @@ import {
   removalBlock,
   routeSignUp,
 } from "../domain/access.ts";
+import { cleanDisplayName } from "../domain/profile.ts";
 import type { AccessStore, Clock, InvitationConsumer, Member, Secrets } from "./ports.ts";
 
-export type Actor = { id: string; email: string; role: Role };
+/** `name` is the provider display name, already cleaned; absent when there is none. */
+export type Actor = { id: string; email: string; role: Role; name?: string };
 
 export type AccessDeps = {
   store: AccessStore;
@@ -150,11 +152,13 @@ export async function removeMember(
 /** Role of an authenticated account, re-read from storage on every request (no cached role). */
 export async function resolveActor(
   deps: AccessDeps,
-  session: { userId: string; email: string; emailVerified: boolean } | null,
+  session: { userId: string; email: string; emailVerified: boolean; name?: unknown } | null,
 ): Promise<Actor | null> {
   if (!session?.emailVerified) return null;
   const role = await deps.store.memberRole(session.userId);
-  return role ? { id: session.userId, email: session.email, role } : null;
+  if (!role) return null;
+  const name = cleanDisplayName(session.name);
+  return { id: session.userId, email: session.email, role, ...(name ? { name } : {}) };
 }
 
 export type Decision =

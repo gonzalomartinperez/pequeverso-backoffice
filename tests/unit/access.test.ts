@@ -373,6 +373,23 @@ describe("access use cases", () => {
     assert.equal((await resolveActor(deps, session))?.role, "viewer");
     assert.equal(await resolveActor(deps, null), null);
   });
+
+  it("carries the cleaned provider name on the actor, and nothing when there is none", async () => {
+    const { deps } = setup();
+    const session = { userId: "u-owner", email: "owner@example.test", emailVerified: true };
+    assert.deepEqual(await resolveActor(deps, { ...session, name: " Ana\u202e  Pérez " }), {
+      id: "u-owner",
+      email: "owner@example.test",
+      role: "owner",
+      name: "Ana Pérez",
+    });
+    for (const name of [undefined, null, "", "\u200b", 42])
+      assert.deepEqual(await resolveActor(deps, { ...session, name }), {
+        id: "u-owner",
+        email: "owner@example.test",
+        role: "owner",
+      });
+  });
 });
 
 describe("decide", () => {
