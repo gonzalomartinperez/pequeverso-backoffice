@@ -24,8 +24,10 @@ runs everything. A unit test keeps every tracked file inside some profile.
 | `build` | Production build | code, contract, workflow | `next build` once; the `.next` output is the browser job's artifact |
 | `database` | Database tests | code, database paths, contract, workflow | Mandatory PostgreSQL migrations and IAM integration suite, merged coverage and its gates |
 | `container` | Container verification | container paths, workflow | Bake build of both images, metadata, image gates, smoke and restore drill |
-| `browser` | Browser tests | code, contract, workflow | The build artifact (served on port 3241 with product analytics reads OFF and on port 3242 with them ON, same database and mock), disposable PostgreSQL, fake identity provider, synthetic ops data; pull requests run chromium and mobile-webkit (iPhone 15), push and merge queue run all projects |
-| `visual` | Visual tests | code, contract, workflow | `scripts/visual.sh`: the production stack on the runner, Playwright inside the digest-pinned image matching `@playwright/test`, frozen clock, `maxDiffPixelRatio` 0.002. The sign-in baselines are throwaway infrastructure proof (M2.7), replaced by the approved M5 baselines; regenerate them only through `npm run test:visual -- --update-snapshots` |
+| `browser` | Browser tests (1/3 to 3/3) | code, contract, workflow | The build artifact (served on port 3241 with product analytics reads OFF and on port 3242 with them ON, same database and mock), disposable PostgreSQL, fake identity provider, synthetic ops data; sharded three ways by spec file; pull requests run chromium and mobile-webkit (iPhone 15), push and merge queue run all projects; `PW_FAIL_ON_FLAKY=1` makes a pass on retry fail the job |
+| `lighthouse` | Lighthouse | code, contract, workflow | Reuses the build artifact; `/ingresar` and `/panel`, mobile and desktop, median of 5, budgets enforced (see Performance budgets) |
+| `attest` | Release-candidate provenance and SBOM | push to develop or main | Attests build provenance and the CycloneDX SBOM of the saved release-candidate image archive and verifies both with `gh attestation verify` (see Image gates); pull requests only record that it is push-only |
+| `visual` | Visual tests | code, contract, workflow | `scripts/visual.sh`: the production stack on the runner (frozen clock, `tests/visual/frozen-clock.ts`), Playwright inside the digest-pinned image matching `@playwright/test`, `maxDiffPixelRatio` 0.002. Projects: the legacy sign-in proof (M2.7) and the M5.9 `matrix` (`tests/visual/matrix.ts`: 100 baselines), which is skipped until its baselines are committed (`BASELINES_COMMITTED`); regenerate baselines only through `npm run test:visual -- --update-snapshots` with `VISUAL_BASELINES=generate` |
 | `ci-gate` | ci-gate | always | Fails on a failed or cancelled job and on a skipped job the profile expected |
 | `checks` | Required checks | always | Compatibility alias: green only when `ci-gate` is green |
 
@@ -57,7 +59,7 @@ and admits a viewer, and stores both sessions under the gitignored `tests/browse
 engine projects chromium, firefox, webkit, mobile-webkit (iPhone 15) and mobile-chromium (Pixel 7),
 all depending on `setup`. Pull requests run `npm run test:browser:pr` (chromium and mobile-webkit)
 and install only those engines; push, merge queue and manual runs run every project, which is the
-nightly engine set; `browser-nightly.yml` (not a ci-gate prerequisite) runs every project on a schedule, with `failOnFlakyTests`, and on pull requests that touch it. GitHub schedules only fire from `main`, so the schedule activates at M7.
+nightly engine set; `browser-nightly.yml` (not a ci-gate prerequisite) runs every project on a schedule, with `failOnFlakyTests`, and on pull requests that touch it. GitHub fires schedules from the default branch, which is `develop`, so it runs nightly (latest schedule run 47872499618, 2026-12-07, success).
 `retries: 1` on CI; a pass on retry is flaky and `failOnFlakyTests` (`PW_FAIL_ON_FLAKY=1`) fails the
 job on every pull request and push. The JSON reports keep every attempt and are uploaded as the
 `playwright-results` artifact; the scorecard counts them as `flake.count` (ratchet 0,
@@ -90,9 +92,10 @@ reporting the new workflow verified.
 
 The `mutation` job and the `mutation-nightly` workflow run StrykerJS on `node:test` through the
 tap-runner over the scope in `stryker.config.json` ([ADR 0018](decisions/0018-test-runner-decision.md)).
-`mutation-nightly` is not a `ci-gate` prerequisite: GitHub runs `schedule` only from `main`, which
-is frozen until M7, so the schedule activates at M7. Its `pull_request` trigger runs when a PR
-changes `.github/workflows/mutation-nightly.yml`.
+`mutation-nightly` is not a `ci-gate` prerequisite. GitHub fires `schedule` from the default branch,
+which is `develop`, so it runs every night (run 47660909256 on 2026-12-06 and run 47874075769 on
+2026-12-07 both succeeded). Its `pull_request` trigger also runs when a PR changes
+`.github/workflows/mutation-nightly.yml`.
 Locally: `nice npm run test:mutation` (full) or `npm run test:mutation -- --mutate <file>`.
 
 ## Merged coverage gate
@@ -228,8 +231,8 @@ now. CodeQL uses the repository's default setup (no workflow file), an owner set
 fails the job on any remaining High alert; Medium and lower stay visible in the HTML and JSON
 report artifact (`zap-reports`, 14 days). It is not a `ci-gate` prerequisite. The baseline does
 not attack; an active scan and spider-driven coverage of every panel route are follow-ups.
-`schedule` runs only from `main` (M7); until then the pull-request trigger, limited to the
-workflow and its helper scripts, and `workflow_dispatch` run it. The pinned digest moves in a
+It runs nightly from `develop` (the default branch; run 47906246702 on 2026-12-07 succeeded); the
+pull-request trigger, limited to the workflow and its helper scripts, and `workflow_dispatch` also run it. The pinned digest moves in a
 normal task PR (resolve it from the registry without pulling).
 
 ## Quality nightly (scorecard and contract drift)
@@ -262,8 +265,10 @@ from the API repository's `develop` branch over public raw GitHub URLs (no token
 byte drift against `contracts/*/source.json` and runs this repository's own validators on the API's
 examples. Any drift or breakage fails the job and is written to the job summary; no issue is
 opened (that would need `issues: write`) and pins are never updated automatically: re-pin in a
-normal task PR. `schedule` runs only from `main` (M7); until then the pull-request trigger, limited
-to the workflow, the two scripts and `quality/**`, and `workflow_dispatch` run it.
+normal task PR. `schedule` runs nightly from `develop` (the default branch); the pull-request trigger, limited
+to the workflow, the two scripts and `quality/**`, and `workflow_dispatch` also run it. The latest
+scheduled run of `quality-nightly` on 2026-12-07 (run 47901094586) **failed**; its cause is not
+recorded here yet.
 
 ## Expected-red tests
 
@@ -298,6 +303,14 @@ not part of **Required checks**.
 [Dependency policy](../.github/workflows/dependency-policy.yml) remains read-only and manual by
 default. It checks trusted policy code from the default branch and does not approve or merge PRs.
 A matching title, label or successful CI run alone is not dependency-update authorization.
+
+**Known issue (external, owner action).** Every `Dependency policy` run ends in `startup_failure`
+with no job started, and the run page says "likely failed because of a workflow file issue". The
+first failure is run 47477023812 (2026-12-05T04:08:31Z); the 597 earlier runs were fine through
+2026-11-30, and the workflow file has not changed since 2026-10-17. A probe with the same body and
+trigger block under `push` and `pull_request` validated, and the Actions and ruleset settings were
+checked, so the file is not the cause. It is not a required check. Owner action: look for a new
+banner in Settings, Actions, General, or contact GitHub Support citing run 47914501126.
 
 Keep workflow names unique and reserve `ci-gate` and **Required checks** for the CI workflow. If a future
 required context changes, first produce a green new context, then have the authorized owner add it

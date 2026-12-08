@@ -1,8 +1,8 @@
 # Nightly OWASP ZAP baseline (passive) scan of the preview stack: production build + disposable
 # PostgreSQL + mock ops + fake identity provider (SYNTHETIC data, TEST ONLY). It is NOT a ci-gate
 # prerequisite. Two scans: anonymous routes, and the panel with a fake-IdP owner session cookie.
-# `schedule` runs only from the default branch (main, frozen until M7): the pull_request trigger,
-# limited to this workflow and its helpers, lets the PR prove it until the schedule activates.
+# `schedule` runs only from the default branch (develop): the pull_request trigger,
+# limited to this workflow and its helpers, lets a PR prove a change before it reaches develop.
 name: zap-nightly
 
 on:

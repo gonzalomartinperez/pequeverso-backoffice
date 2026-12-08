@@ -132,6 +132,19 @@ test("a bundle route above its baseline fails, and warn mode only warns", () => 
   assert.equal(buildScorecard(withBundle("enforce", 100), meta).summary.regressions, 0);
 });
 
+test("a bundle route within regressionToleranceBytes of its baseline is not a regression", () => {
+  const run = (gz: number): Inputs => ({
+    ratchets: {
+      ...ratchets,
+      bundle: { ...bundleRatchet("enforce"), regressionToleranceBytes: 512 },
+    },
+    local,
+    bundle: bundleArtifact(gz),
+  });
+  assert.equal(buildScorecard(run(612), meta).summary.regressions, 0);
+  assert.equal(buildScorecard(run(613), meta).summary.regressions, 1);
+});
+
 test("a bundle artifact without a usable baseline or complete routes throws", () => {
   const run = (bundleRatchetValue: unknown, bundle: Record<string, unknown>) =>
     buildScorecard(

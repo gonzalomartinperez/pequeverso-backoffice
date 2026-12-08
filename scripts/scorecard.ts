@@ -173,6 +173,10 @@ function bundleReadings(
   const sizes = new Map<string, unknown>(
     (artifact.routes as Json[]).map((r) => [String(r.route), r.gzBytes]),
   );
+  // The CI gate (check-bundle.ts) allows regressionToleranceBytes over a route baseline; the scorecard
+  // judges routes by the same rule so a rebuild that differs by a few bytes is not a regression here.
+  const tolerance =
+    typeof ratchet?.regressionToleranceBytes === "number" ? ratchet.regressionToleranceBytes : 0;
   const out: Reading[] = [];
   const gaps: Gap[] = [];
   for (const [route, max] of Object.entries(base.routes)) {
@@ -191,7 +195,7 @@ function bundleReadings(
       );
       continue;
     }
-    out.push(reading("D6", id, sizes.get(route), need(max, route), "lower", ratchet));
+    out.push(reading("D6", id, sizes.get(route), need(max, route) + tolerance, "lower", ratchet));
   }
   const fonts = isObject(artifact.fonts) ? artifact.fonts.bytes : undefined;
   const recharts = isObject(artifact.recharts) ? artifact.recharts.gzBytes : undefined;
