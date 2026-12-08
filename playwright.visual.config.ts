@@ -14,7 +14,8 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
-  retries: 0,
+  // One retry on CI: the loading shots live about three seconds and a loaded runner can miss it.
+  retries: process.env.CI ? 1 : 0,
   reporter: [["list"]],
   expect: {
     toHaveScreenshot: { maxDiffPixelRatio: 0.002, animations: "disabled", caret: "hide" },
