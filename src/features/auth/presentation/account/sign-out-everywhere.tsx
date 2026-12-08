@@ -2,7 +2,6 @@
 
 import { es } from "#shared/i18n/messages/client.ts";
 import { ConfirmDialog } from "../access/confirm-dialog.tsx";
-import { authClient } from "../auth-client.ts";
 
 /**
  * Ends every other session on the server, then this one, and leaves for the sign-in page. The
@@ -23,7 +22,13 @@ export function SignOutEverywhere({ endOthers }: { endOthers: () => Promise<{ ok
       action={async () => {
         const result = await endOthers();
         if (!result.ok) return result;
-        await authClient.signOut().catch(() => null);
+        try {
+          // Loaded now, not with the page: the client is only needed at this moment.
+          const { authClient } = await import("../auth-client.ts");
+          await authClient.signOut();
+        } catch {
+          // Others are already ended: leave anyway, the next request settles this session.
+        }
         window.location.assign("/ingresar");
         return { ok: true };
       }}
