@@ -115,6 +115,7 @@ const isJudgedReason = (reason: string | undefined): boolean => reason === judge
 
 const isObject = (v: unknown): v is Json =>
   typeof v === "object" && v !== null && !Array.isArray(v);
+const objectOrEmpty = (v: unknown): Json => (isObject(v) ? v : {});
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const need = (v: unknown, label: string): number => {
   const n = num(v);
@@ -243,6 +244,55 @@ function bundleExemptionGaps(artifact: Json, ratchet: Json | undefined): Gap[] {
   });
 }
 
+function lighthouseMedian(results: Json, name: string): Json | null {
+  const entry = results[name];
+  return isObject(entry) && isObject(entry.median) ? entry.median : null;
+}
+
+function lighthouseTargetGap(
+  metric: Reading,
+  budget: number | null,
+  replacement: number | null,
+): Gap | undefined {
+  if (replacement === null || budget === null) return;
+  const { id, value, better } = metric;
+  const missed = better === "lower" ? value > budget : value < budget;
+  if (missed)
+    return g(
+      "D6",
+      `${id}.target`,
+      `UNMET rubric target (owner-gated exemption): measured ${value} against the ${budget} budget, gated at ${replacement}`,
+      "M5.7",
+    );
+  return undefined;
+}
+
+function lighthouseScenarioReadings(
+  name: string,
+  baseline: unknown,
+  results: Json,
+  budgets: Json,
+  exempt: Json,
+  ratchet: Json | undefined,
+): { readings: Reading[]; gaps: Gap[] } {
+  const median = lighthouseMedian(results, name);
+  if (!median || !isObject(baseline)) throw new Error(`lighthouse artifact lacks ${name}`);
+  const out: Reading[] = [];
+  const gaps: Gap[] = [];
+  for (const [key, recorded] of Object.entries(baseline)) {
+    const better = lighthouseBetter(key);
+    const budget = num(budgets[key]);
+    const replacement = num(exempt[key]);
+    const limitValue = replacement ?? budget ?? need(recorded, `${name}.${key}`);
+    const id = `lighthouse.${name}.${key}`;
+    const metric = reading("D6", id, median[key], limitValue, better, ratchet);
+    out.push(metric);
+    const gap = lighthouseTargetGap(metric, budget, replacement);
+    if (gap) gaps.push(gap);
+  }
+  return { readings: out, gaps };
+}
+
 /**
  * Lighthouse medians are gated against the budget of lighthouse.json (the same limit the CI job
  * enforces), not against the recorded baseline: medians move a few percent between identical runs,
@@ -261,37 +311,23 @@ function lighthouseReadings(
     );
   if (artifact.complete !== true || !isObject(artifact.results))
     throw new Error("lighthouse artifact is incomplete or has no results");
-  const budgets = isObject(ratchet?.budgets) ? ratchet.budgets : {};
-  const unmet = isObject(ratchet?.unmetBudgets) ? ratchet.unmetBudgets : {};
-  const out: Reading[] = [];
-  const gaps: Gap[] = [];
-  for (const [name, baseline] of Object.entries(scenarios)) {
-    const entry = (artifact.results as Json)[name];
-    const median = isObject(entry) && isObject(entry.median) ? entry.median : null;
-    if (!median || !isObject(baseline)) throw new Error(`lighthouse artifact lacks ${name}`);
-    const exempt = isObject(unmet[name]) ? (unmet[name] as Json) : {};
-    for (const [key, recorded] of Object.entries(baseline)) {
-      const better = lighthouseBetter(key);
-      const budget = num(budgets[key]);
-      const replacement = num(exempt[key]);
-      const limitValue = replacement ?? budget ?? need(recorded, `${name}.${key}`);
-      const value = need(median[key], `lighthouse.${name}.${key}`);
-      out.push(reading("D6", `lighthouse.${name}.${key}`, value, limitValue, better, ratchet));
-      if (replacement !== null && budget !== null) {
-        const missed = better === "lower" ? value > budget : value < budget;
-        if (missed)
-          gaps.push(
-            g(
-              "D6",
-              `lighthouse.${name}.${key}.target`,
-              `UNMET rubric target (owner-gated exemption): measured ${value} against the ${budget} budget, gated at ${replacement}`,
-              "M5.7",
-            ),
-          );
-      }
-    }
-  }
-  return { readings: out, gaps };
+  const { results } = artifact;
+  const budgets = objectOrEmpty(ratchet?.budgets);
+  const unmet = objectOrEmpty(ratchet?.unmetBudgets);
+  const measured = Object.entries(scenarios).map(([name, baseline]) =>
+    lighthouseScenarioReadings(
+      name,
+      baseline,
+      results,
+      budgets,
+      objectOrEmpty(unmet[name]),
+      ratchet,
+    ),
+  );
+  return {
+    readings: measured.flatMap((scenario) => scenario.readings),
+    gaps: measured.flatMap((scenario) => scenario.gaps),
+  };
 }
 
 function mutationReadings(
@@ -526,23 +562,24 @@ export function buildScorecard(input: Inputs, meta: { commit: string | null; now
   };
 }
 
-/** Minimal JSON Schema subset ($ref, type, enum, const, required, properties, items, oneOf, additionalProperties). */
-export function validate(schema: Json, value: unknown, at = "$", root: Json = schema): string[] {
-  if (typeof schema.$ref === "string") {
-    const target = schema.$ref
-      .replace("#/", "")
-      .split("/")
-      .reduce<unknown>((n, k) => (n as Json)?.[k], root);
-    return isObject(target)
-      ? validate(target, value, at, root)
-      : [`${at}: unresolved ${schema.$ref}`];
-  }
-  const errors: string[] = [];
-  const type = schema.type as string | undefined;
+function validateReference(ref: string, value: unknown, at: string, root: Json): string[] {
+  const target = ref
+    .replace("#/", "")
+    .split("/")
+    .reduce<unknown>((n, k) => (n as Json)?.[k], root);
+  return isObject(target) ? validate(target, value, at, root) : [`${at}: unresolved ${ref}`];
+}
+
+function schemaTypeError(type: unknown, value: unknown, at: string): string | undefined {
   const actual = value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
   const ok = (t: string) => t === actual || (t === "integer" && Number.isInteger(value));
-  const types = type ? [type].flat() : [];
-  if (types.length && !types.some(ok)) return [`${at}: expected ${types.join("|")}, got ${actual}`];
+  const types = type ? [type as string].flat() : [];
+  if (types.length && !types.some(ok)) return `${at}: expected ${types.join("|")}, got ${actual}`;
+  return undefined;
+}
+
+function schemaValueErrors(schema: Json, value: unknown, at: string, root: Json): string[] {
+  const errors: string[] = [];
   if (Array.isArray(schema.enum) && !schema.enum.includes(value)) errors.push(`${at}: not in enum`);
   if ("const" in schema && schema.const !== value)
     errors.push(`${at}: must be ${String(schema.const)}`);
@@ -552,16 +589,31 @@ export function validate(schema: Json, value: unknown, at = "$", root: Json = sc
     ).length;
     if (hits !== 1) errors.push(`${at}: matches ${hits} of oneOf, expected 1`);
   }
-  if (isObject(value)) {
-    const props = isObject(schema.properties) ? schema.properties : {};
-    for (const key of (schema.required as string[] | undefined) ?? [])
-      if (!(key in value)) errors.push(`${at}.${key}: required`);
-    for (const [key, sub] of Object.entries(props))
-      if (key in value) errors.push(...validate(sub as Json, value[key], `${at}.${key}`, root));
-    if (schema.additionalProperties === false)
-      for (const key of Object.keys(value))
-        if (!(key in props)) errors.push(`${at}.${key}: not allowed`);
-  }
+  return errors;
+}
+
+function validateProperties(schema: Json, value: Json, at: string, root: Json): string[] {
+  const errors: string[] = [];
+  const props = objectOrEmpty(schema.properties);
+  for (const key of (schema.required as string[] | undefined) ?? [])
+    if (!(key in value)) errors.push(`${at}.${key}: required`);
+  for (const [key, sub] of Object.entries(props))
+    if (key in value) errors.push(...validate(sub as Json, value[key], `${at}.${key}`, root));
+  if (schema.additionalProperties !== false) return errors;
+  return errors.concat(
+    Object.keys(value)
+      .filter((key) => !(key in props))
+      .map((key) => `${at}.${key}: not allowed`),
+  );
+}
+
+/** Minimal JSON Schema subset ($ref, type, enum, const, required, properties, items, oneOf, additionalProperties). */
+export function validate(schema: Json, value: unknown, at = "$", root: Json = schema): string[] {
+  if (typeof schema.$ref === "string") return validateReference(schema.$ref, value, at, root);
+  const typeError = schemaTypeError(schema.type, value, at);
+  if (typeError) return [typeError];
+  const errors = schemaValueErrors(schema, value, at, root);
+  if (isObject(value)) return errors.concat(validateProperties(schema, value, at, root));
   if (Array.isArray(value) && isObject(schema.items))
     for (const [i, item] of value.entries())
       errors.push(...validate(schema.items as Json, item, `${at}[${i}]`, root));
@@ -731,42 +783,54 @@ export function rebaselined(base: Json, current: Json): boolean {
   );
 }
 
-/** Ratchets that got looser than at the base revision; a file new at the base is not compared. */
-export function loosening(
+function isLooser(base: number, current: unknown, better: Better, slack: number): boolean {
+  if (typeof current !== "number") return true;
+  return better === "lower" ? current > base * (1 + slack) : current < base * (1 - slack);
+}
+
+type CompareRatchet = (
+  base: unknown,
+  current: unknown,
+  at: string,
+  key: string,
+  better: Better,
+  slack?: number,
+) => void;
+
+function walkRatchet(
   name: string,
-  base: Json,
-  current: Json,
-  renames: ReadonlyMap<string, string> = new Map(),
-): string[] {
+  out: string[],
+  base: unknown,
+  current: unknown,
+  at: string,
+  key: string,
+  better: Better,
+  slack = 0,
+): void {
+  if (isObject(base)) {
+    const currentEntries = isObject(current) ? current : undefined;
+    for (const [k, v] of Object.entries(base))
+      walkRatchet(name, out, v, currentEntries?.[k], `${at}.${k}`, k, better, slack);
+    return;
+  }
+  if (typeof base !== "number") return;
+  const direction = name === "lighthouse" ? lighthouseBetter(key) : better;
+  if (!isLooser(base, current, direction, slack)) return;
+  const allowance = slack ? ` by more than ${slack * 100}%` : "";
+  out.push(
+    `${name}.${at}: ${String(current)} is looser than ${base}${allowance} at the base revision`,
+  );
+}
+
+function warnWindowLoosening(name: string, base: Json, current: Json): string[] {
+  // Switching an enforced file to warn, restarting or lengthening the warn window silences regressions.
+  if (modeOf(current) !== "warn") return [];
   const out: string[] = [];
-  const walk = (b: unknown, c: unknown, at: string, key: string, better: Better, slack = 0) => {
-    if (typeof b === "number") {
-      const dir = name === "lighthouse" ? lighthouseBetter(key) : better;
-      const w =
-        typeof c === "number"
-          ? dir === "lower"
-            ? c > b * (1 + slack)
-            : c < b * (1 - slack)
-          : true;
-      if (w)
-        out.push(
-          `${name}.${at}: ${String(c)} is looser than ${b}${slack ? ` by more than ${slack * 100}%` : ""} at the base revision`,
-        );
-    } else if (isObject(b))
-      for (const [k, v] of Object.entries(b))
-        walk(v, isObject(c) ? c[k] : undefined, `${at}.${k}`, k, better, slack);
-  };
-  const keys = LOCAL.filter(([, , f]) => f === name).map(([, , , k]) => k);
-  // Switching an enforced file to warn, restarting or lengthening the warn window, or raising a
-  // budget silences later regressions just as much as a looser number does.
-  if (modeOf(base) === "enforce" && modeOf(current) === "warn")
+  if (modeOf(base) === "enforce")
     out.push(`${name}.mode: "warn" is looser than "enforce" at the base revision`);
-  // The warn window only matters while the file is in warn mode; an enforced file has none.
-  const warnWindow = modeOf(current) === "warn";
-  if (warnWindow && typeof base.warnSince === "string" && current.warnSince !== base.warnSince)
+  if (typeof base.warnSince === "string" && current.warnSince !== base.warnSince)
     out.push(`${name}.warnSince: ${String(current.warnSince)} differs from ${base.warnSince}`);
   if (
-    warnWindow &&
     typeof base.enforceAfterDays === "number" &&
     !(
       typeof current.enforceAfterDays === "number" &&
@@ -776,92 +840,188 @@ export function loosening(
     out.push(
       `${name}.enforceAfterDays: ${String(current.enforceAfterDays)} is looser than ${base.enforceAfterDays}`,
     );
-  if (isObject(base.budgets))
-    for (const [k, v] of Object.entries(base.budgets))
-      walk(
-        v,
-        isObject(current.budgets) ? current.budgets[k] : undefined,
-        `budgets.${k}`,
-        k,
-        "lower",
-      );
-  if (name === "coverage")
-    for (const k of Object.keys(base)) walk(base[k], current[k], k, k, "higher");
-  else if (name === "mutation") {
-    const scoreValue = (values: unknown) => {
-      const entry = Array.isArray(values)
-        ? values.find((value: unknown) => isObject(value) && value.key === "score")
-        : undefined;
-      return isObject(entry) ? entry.value : undefined;
-    };
-    walk(scoreValue(base.values), scoreValue(current.values), "values.score", "score", "higher");
-    // Two base floors landing on one path keep the stricter one.
-    const files: Json = {};
-    for (const [k, v] of Object.entries(isObject(base.files) ? base.files : {})) {
-      const to = renames.get(k) ?? k;
-      const seen = files[to];
-      files[to] = typeof seen === "number" && typeof v === "number" ? Math.max(seen, v) : v;
-    }
-    walk(files, current.files, "files", "files", "higher");
-  } else if (name === "bundle" || name === "lighthouse") {
-    // A documented CI re-baseline may raise a value by at most REBASELINE_SLACK; otherwise none.
-    const slack = rebaselined(base, current) ? REBASELINE_SLACK : 0;
-    for (const [k, v] of Object.entries(isObject(base.baseline) ? base.baseline : {}))
-      walk(
-        v,
-        isObject(current.baseline) ? current.baseline[k] : undefined,
-        `baseline.${k}`,
-        k,
-        "lower",
-        slack,
-      );
-    // An exemption list or a tolerance is a budget loosened by another name; only a documented CI
-    // re-baseline (reviewed in the PR) may add or raise one.
-    if (rebaselined(base, current)) {
-      // exemptions accompany the documented re-baseline
-    } else if (name === "bundle") {
-      const routes = (file: Json) =>
-        isObject(file.budgetUnmet) && Array.isArray(file.budgetUnmet.routes)
-          ? (file.budgetUnmet.routes as unknown[])
-          : [];
-      for (const route of routes(current))
-        if (!routes(base).includes(route))
-          out.push(
-            `bundle.budgetUnmet.routes: ${String(route)} is a new exemption from the budget`,
-          );
-      walk(
-        typeof base.regressionToleranceBytes === "number" ? base.regressionToleranceBytes : 0,
-        typeof current.regressionToleranceBytes === "number" ? current.regressionToleranceBytes : 0,
-        "regressionToleranceBytes",
-        "regressionToleranceBytes",
-        "lower",
-      );
-    } else if (isObject(current.unmetBudgets)) {
-      const before = isObject(base.unmetBudgets) ? base.unmetBudgets : {};
-      for (const [scenario, metrics] of Object.entries(current.unmetBudgets)) {
-        if (!isObject(metrics)) continue;
-        for (const [metric, value] of Object.entries(metrics)) {
-          const old = isObject(before[scenario]) ? (before[scenario] as Json)[metric] : undefined;
-          if (typeof value !== "number" || typeof old !== "number")
-            out.push(
-              `lighthouse.unmetBudgets.${scenario}.${metric}: is a new exemption from the budget`,
-            );
-          else walk(old, value, `unmetBudgets.${scenario}.${metric}`, metric, "lower");
-        }
-      }
-    }
-  } else if (name === "flake") walk(base.count, current.count, "count", "count", "lower");
-  else if (name === "ci-duration")
-    for (const k of ["p50Minutes", "p95Minutes"]) walk(base[k], current[k], k, k, "lower");
-  else if (name === "security")
-    walk(
-      isObject(base.openHighCritical) ? base.openHighCritical.limit : undefined,
-      isObject(current.openHighCritical) ? current.openHighCritical.limit : undefined,
-      "openHighCritical.limit",
-      "limit",
-      "lower",
+  return out;
+}
+
+function compareEntries(
+  base: unknown,
+  current: unknown,
+  at: string,
+  compare: CompareRatchet,
+  slack = 0,
+): void {
+  if (!isObject(base)) return;
+  const currentEntries = isObject(current) ? current : undefined;
+  for (const [key, value] of Object.entries(base))
+    compare(value, currentEntries?.[key], `${at}.${key}`, key, "lower", slack);
+}
+
+function mutationScoreValue(values: unknown): unknown {
+  const entry = Array.isArray(values)
+    ? values.find((value: unknown) => isObject(value) && value.key === "score")
+    : undefined;
+  return isObject(entry) ? entry.value : undefined;
+}
+
+function compareMutation(
+  base: Json,
+  current: Json,
+  renames: ReadonlyMap<string, string>,
+  compare: CompareRatchet,
+): void {
+  compare(
+    mutationScoreValue(base.values),
+    mutationScoreValue(current.values),
+    "values.score",
+    "score",
+    "higher",
+  );
+  // Two base floors landing on one path keep the stricter one.
+  const files: Json = {};
+  for (const [key, value] of Object.entries(objectOrEmpty(base.files))) {
+    const to = renames.get(key) ?? key;
+    const seen = files[to];
+    files[to] =
+      typeof seen === "number" && typeof value === "number" ? Math.max(seen, value) : value;
+  }
+  compare(files, current.files, "files", "files", "higher");
+}
+
+function bundleExemptionRoutes(file: Json): readonly unknown[] {
+  return isObject(file.budgetUnmet) && Array.isArray(file.budgetUnmet.routes)
+    ? file.budgetUnmet.routes
+    : [];
+}
+
+function compareBundleExemptions(
+  base: Json,
+  current: Json,
+  compare: CompareRatchet,
+  out: string[],
+): void {
+  const before = bundleExemptionRoutes(base);
+  for (const route of bundleExemptionRoutes(current))
+    if (!before.includes(route))
+      out.push(`bundle.budgetUnmet.routes: ${String(route)} is a new exemption from the budget`);
+  compare(
+    typeof base.regressionToleranceBytes === "number" ? base.regressionToleranceBytes : 0,
+    typeof current.regressionToleranceBytes === "number" ? current.regressionToleranceBytes : 0,
+    "regressionToleranceBytes",
+    "regressionToleranceBytes",
+    "lower",
+  );
+}
+
+function compareLighthouseExemptions(
+  base: Json,
+  current: Json,
+  compare: CompareRatchet,
+  out: string[],
+): void {
+  if (!isObject(current.unmetBudgets)) return;
+  const before = objectOrEmpty(base.unmetBudgets);
+  for (const [scenario, metrics] of Object.entries(current.unmetBudgets)) {
+    if (!isObject(metrics)) continue;
+    compareLighthouseScenarioExemptions(
+      scenario,
+      objectOrEmpty(before[scenario]),
+      metrics,
+      compare,
+      out,
     );
-  else for (const k of keys) walk(base[k], current[k], k, k, "lower");
+  }
+}
+
+function compareLighthouseScenarioExemptions(
+  scenario: string,
+  base: Json,
+  current: Json,
+  compare: CompareRatchet,
+  out: string[],
+): void {
+  for (const [metric, value] of Object.entries(current)) {
+    const old = base[metric];
+    const at = `unmetBudgets.${scenario}.${metric}`;
+    if (typeof value !== "number" || typeof old !== "number")
+      out.push(`lighthouse.${at}: is a new exemption from the budget`);
+    else compare(old, value, at, metric, "lower");
+  }
+}
+
+function comparePerformance(
+  name: "bundle" | "lighthouse",
+  base: Json,
+  current: Json,
+  compare: CompareRatchet,
+  out: string[],
+): void {
+  // A documented CI re-baseline also permits exemptions and tolerance changes.
+  const hasRebaseline = rebaselined(base, current);
+  compareEntries(
+    base.baseline,
+    current.baseline,
+    "baseline",
+    compare,
+    hasRebaseline ? REBASELINE_SLACK : 0,
+  );
+  if (hasRebaseline) return;
+  if (name === "bundle") compareBundleExemptions(base, current, compare, out);
+  else compareLighthouseExemptions(base, current, compare, out);
+}
+
+function compareKeys(
+  keys: string[],
+  base: Json,
+  current: Json,
+  better: Better,
+  compare: CompareRatchet,
+): void {
+  for (const key of keys) compare(base[key], current[key], key, key, better);
+}
+
+function alertLimit(file: Json): unknown {
+  return isObject(file.openHighCritical) ? file.openHighCritical.limit : undefined;
+}
+
+/** Ratchets that got looser than at the base revision; a file new at the base is not compared. */
+export function loosening(
+  name: string,
+  base: Json,
+  current: Json,
+  renames: ReadonlyMap<string, string> = new Map(),
+): string[] {
+  const out = warnWindowLoosening(name, base, current);
+  const compare: CompareRatchet = walkRatchet.bind(undefined, name, out);
+  compareEntries(base.budgets, current.budgets, "budgets", compare);
+  switch (name) {
+    case "coverage":
+      compareKeys(Object.keys(base), base, current, "higher", compare);
+      break;
+    case "mutation":
+      compareMutation(base, current, renames, compare);
+      break;
+    case "bundle":
+    case "lighthouse":
+      comparePerformance(name, base, current, compare, out);
+      break;
+    case "flake":
+      compareKeys(["count"], base, current, "lower", compare);
+      break;
+    case "ci-duration":
+      compareKeys(["p50Minutes", "p95Minutes"], base, current, "lower", compare);
+      break;
+    case "security":
+      compare(alertLimit(base), alertLimit(current), "openHighCritical.limit", "limit", "lower");
+      break;
+    default:
+      compareKeys(
+        LOCAL.filter(([, , file]) => file === name).map(([, , , key]) => key),
+        base,
+        current,
+        "lower",
+        compare,
+      );
+  }
   return out;
 }
 
