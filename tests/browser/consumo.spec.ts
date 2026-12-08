@@ -78,7 +78,7 @@ test("the window tabs switch between 24 h and 30 días with the facts of each", 
   await expect(tabs.getByRole("tab", { name: "24 h" })).toHaveAttribute("aria-selected", "true");
   const day = page.getByTestId("window-24");
   await expect(day).toBeVisible();
-  await expect(day.getByText("budget_exhausted")).toBeVisible();
+  await expect(day.getByText("Se alcanzó el presupuesto").first()).toBeVisible();
   await expect(day.getByText("1,8 s / 4,2 s")).toBeVisible();
   await tabs.getByRole("tab", { name: "24 h" }).focus();
   await page.keyboard.press("ArrowRight");

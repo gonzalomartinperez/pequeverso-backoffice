@@ -304,7 +304,7 @@ export const es = {
   },
   invitation: {
     verifiedEmail: "E-mail verificado de la persona",
-    viewerOption: "Lectura (viewer)",
+    viewerOption: "Solo lectura",
     ownerOption: "Propietario (owner)",
     create: "Crear invitación",
     copied: "Copiado",

@@ -41,6 +41,16 @@ function ipv6(value: string): number[] | null {
  * Network prefix of a client address for display: `203.0.113.0/24` or `2001:db8:85a3::/48`.
  * IPv4-mapped IPv6 addresses are shown as IPv4. Anything unparseable is withheld (null).
  */
+/**
+ * The prefix worth showing: a loopback or unspecified address reduces to an all-zero prefix
+ * (`0:0:0::/48`, `0.0.0.0/24`) that says nothing about where the session comes from, so it is
+ * withheld like an unparseable address.
+ */
+export function visiblePrefix(prefix: string | null): string | null {
+  if (prefix === null) return null;
+  return /^0(?:[.:]0)*(?:::|\.0)?\/(?:24|48)$/.test(prefix) ? null : prefix;
+}
+
 export function ipPrefix(address: string | null | undefined): string | null {
   if (typeof address !== "string") return null;
   const value = address.trim();

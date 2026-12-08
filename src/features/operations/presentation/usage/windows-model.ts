@@ -38,7 +38,7 @@ export function failureBars(failures: RunWindow["failures"]): HBarItem[] {
     const share = percent(count, total) ?? 0;
     return {
       id: code,
-      label: `${code} · ${f.reason(code)}`,
+      label: f.reason(code),
       text: es.consumo.windows.share(f.count(count), f.pct(share)),
       share,
     };

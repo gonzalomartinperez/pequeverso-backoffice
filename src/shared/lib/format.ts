@@ -87,9 +87,15 @@ export function knownReason(code: string): string | null {
   return Object.hasOwn(REASONS, code) ? (REASONS[code] ?? null) : null;
 }
 
+/** An undescribed code kept readable: `some_new_code` becomes "Some new code". */
+export function readableCode(code: string): string {
+  const words = code.replaceAll(/[_-]+/g, " ").trim();
+  return words ? `${words.charAt(0).toUpperCase()}${words.slice(1)}` : code;
+}
+
 export function reason(code: string | null): string {
   if (code == null) return es.format.noReason;
-  return knownReason(code) ?? code;
+  return knownReason(code) ?? readableCode(code);
 }
 
 export function windowLabel(hours: number): string {
