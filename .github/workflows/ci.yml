@@ -606,7 +606,10 @@ jobs:
           TEST_DATABASE_URL: postgres://backoffice:ci-only@127.0.0.1:5432/backoffice_test
         run: |
           set -euo pipefail
-          mapfile -t specs < <(git diff --name-only --diff-filter=AM HEAD^1 HEAD -- 'tests/browser/*.spec.ts')
+          # Capture first: a failing git diff inside process substitution would not stop the step.
+          changed=$(git diff --name-only --diff-filter=AMR HEAD^1 HEAD -- 'tests/browser/*.spec.ts')
+          mapfile -t specs <<< "$changed"
+          if [ -z "$changed" ]; then specs=(); fi
           if [ "${#specs[@]}" -eq 0 ]; then
             echo "No browser spec changed."
             exit 0
@@ -631,7 +634,7 @@ jobs:
           name: playwright-results-${{ matrix.shard }}
           path: playwright-json/*.json
           retention-days: 30
-          if-no-files-found: warn
+          if-no-files-found: error # the flake count needs every shard report
 
   lighthouse:
     # Enforced (audit task 7): the production build from the build job on the preview stack (real

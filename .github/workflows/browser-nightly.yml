@@ -1,9 +1,9 @@
 # Nightly browser suite: every Playwright project (chromium, firefox, webkit, mobile-webkit and
 # mobile-chromium/Pixel 7) against the production build, disposable PostgreSQL, fake identity
 # provider and SYNTHETIC ops data. It is NOT a ci-gate prerequisite (pull requests run the
-# chromium + mobile-webkit set in ci.yml). `schedule` runs only from the default branch (main,
-# frozen until M7): the pull_request trigger, limited to this workflow and the browser suite
-# config, lets the PR prove it until the schedule activates.
+# chromium + mobile-webkit set in ci.yml). `schedule` runs only from the default branch (develop):
+# the pull_request trigger, limited to this workflow and the browser suite config, lets a PR
+# prove a change to it before it reaches develop.
 name: browser-nightly
 
 on:
