@@ -96,7 +96,7 @@ export function AppShell({
   const brand = (
     <span className="flex min-w-0 items-center gap-2.5">
       <BrandMark size={32} />
-      <span className="truncate font-display text-card-title font-bold text-sys-fg">
+      <span className="font-display text-card-title font-bold whitespace-nowrap text-sys-fg">
         {es.common.brand}
       </span>
     </span>
@@ -143,8 +143,9 @@ export function AppShell({
             >
               <MenuIcon aria-hidden="true" />
             </IconButton>
-            {/* basis-0: the brand yields first; at extreme text zoom the controls wrap to a second row. */}
-            <span className="min-w-0 flex-1 basis-0 sm:hidden">{brand}</span>
+            {/* The wordmark is never truncated: when it does not fit beside the controls (320 px, extreme
+                text zoom) the controls wrap to a second row instead. */}
+            <span className="min-w-max flex-auto sm:hidden">{brand}</span>
             <div className="hidden min-w-0 sm:block">
               <Breadcrumbs pathname={pathname} />
             </div>

@@ -48,6 +48,43 @@ export const CVD_MIN_DISTANCE = 0.045;
 
 type Theme = Record<string, string>;
 
+type ThemeCheck = {
+  name: "light" | "dark";
+  theme: Theme;
+  errors: string[];
+};
+
+type ContrastPair = readonly [foreground: string, floor: number];
+
+const CHART_SERIES = [1, 2, 3, 4, 5] as const;
+const GROUND_CONTRAST: readonly ContrastPair[] = [
+  ["fg", 7],
+  ["fg-secondary", 7],
+  ["fg-muted", 4.5],
+  ["fg-link", 4.5],
+  ["accent-text", 4.5],
+  ["ring", 3],
+  ["line-control", 3],
+  ["viz-axis", 4.5],
+  ["viz-withheld", 3],
+  ...CHART_SERIES.map((n): ContrastPair => [`viz-${n}`, 3]),
+  ...STATUSES.flatMap((status): ContrastPair[] => [
+    [status, 4.5],
+    [`${status}-line`, 3],
+  ]),
+];
+
+const FILL_TEXT_CONTRAST: readonly ContrastPair[] = [
+  ["fg", 7],
+  ["fg-secondary", 4.5],
+];
+const FILL_DETAIL_CONTRAST: readonly ContrastPair[] = [
+  ["fg-muted", 4.5],
+  ["fg-link", 4.5],
+  ["accent-text", 4.5],
+  ["ring", 3],
+];
+
 function resolve(packs: Packs, value: string): string {
   const ref = /^\{ref\.([\w-]+)\}$/.exec(value);
   if (!ref?.[1]) return value;
@@ -56,13 +93,15 @@ function resolve(packs: Packs, value: string): string {
   return String(leaf[1].$value);
 }
 
+function readTheme(packs: Packs, tree: never): Theme {
+  return Object.fromEntries(
+    flatten(tree).map(([name, leaf]) => [name, resolve(packs, String(leaf.$value))]),
+  );
+}
+
 export function themes(packs: Packs): Record<"light" | "dark", Theme> {
   const sys = packs.atelier.sys as Record<"light" | "dark", never>;
-  const read = (tree: never) =>
-    Object.fromEntries(
-      flatten(tree).map(([name, leaf]) => [name, resolve(packs, String(leaf.$value))]),
-    );
-  return { light: read(sys.light), dark: read(sys.dark) };
+  return { light: readTheme(packs, sys.light), dark: readTheme(packs, sys.dark) };
 }
 
 /** Opaque colour of `key`, composited over `ground` when it carries alpha. */
@@ -80,85 +119,110 @@ export function checkTokens(packs: Packs = loadPacks(), committedCss?: string): 
   }
 }
 
+function checkSemanticKeys({ name, theme, errors }: ThemeCheck): boolean {
+  const missing = REQUIRED_KEYS.filter((key) => !(key in theme));
+  const extra = Object.keys(theme).filter(
+    (key) => !(REQUIRED_KEYS as readonly string[]).includes(key),
+  );
+  for (const key of missing) errors.push(`${name}: semantic key missing: ${key}`);
+  for (const key of extra) errors.push(`${name}: unknown semantic key: ${key}`);
+  return missing.length === 0;
+}
+
+function checkContrast(
+  { name, errors }: ThemeCheck,
+  label: string,
+  fg: Rgb,
+  bg: Rgb,
+  floor: number,
+) {
+  const ratio = contrast(fg, bg);
+  if (ratio < floor) errors.push(`${name}: ${label} ${ratio.toFixed(2)}:1 is below ${floor}:1`);
+}
+
+function checkContrastPairs(
+  check: ThemeCheck,
+  background: string,
+  bg: Rgb,
+  pairs: readonly ContrastPair[],
+) {
+  for (const [key, floor] of pairs) {
+    checkContrast(check, `${key} on ${background}`, solid(check.theme, key, bg), bg, floor);
+  }
+}
+
+function checkSurfaceContrast(check: ThemeCheck, surface: Rgb) {
+  const { theme } = check;
+  for (const status of STATUSES) {
+    const soft = solid(theme, `${status}-soft`, surface);
+    checkContrast(
+      check,
+      `${status}-fg on ${status}-soft`,
+      solid(theme, `${status}-fg`, soft),
+      soft,
+      4.5,
+    );
+  }
+
+  // Tinted fills. `highlight` is a marker behind emphasised words only: no muted text on it.
+  const fills = [
+    "surface-hover",
+    "surface-selected",
+    "accent-soft",
+    ...STATUSES.map((status) => `${status}-soft`),
+  ];
+  for (const key of [...fills, "highlight"]) {
+    checkContrastPairs(check, key, solid(theme, key, surface), FILL_TEXT_CONTRAST);
+  }
+  for (const key of fills) {
+    checkContrastPairs(check, key, solid(theme, key, surface), FILL_DETAIL_CONTRAST);
+  }
+
+  const accent = solid(theme, "accent", surface);
+  checkContrast(check, "fg-on-accent on accent", solid(theme, "fg-on-accent", accent), accent, 7);
+  for (const key of ["critical", "critical-fg"]) {
+    checkContrast(check, `surface on ${key}`, surface, solid(theme, key, surface), 4.5);
+  }
+  checkContrast(check, "accent-fg on accent", solid(theme, "accent-fg", accent), accent, 7);
+}
+
+function checkChartDistance({ name, theme, errors }: ThemeCheck, surface: Rgb) {
+  const marks = CHART_SERIES.map((n) => solid(theme, `viz-${n}`, surface));
+  for (const kind of CVD) {
+    const seen = marks.map((mark) => simulate(mark, kind));
+    for (let a = 0; a < seen.length; a += 1) {
+      for (let b = a + 1; b < seen.length; b += 1) {
+        const gap = distance(seen[a] as Rgb, seen[b] as Rgb);
+        if (gap < CVD_MIN_DISTANCE) {
+          errors.push(
+            `${name}: viz-${a + 1} and viz-${b + 1} differ by ${gap.toFixed(3)} under ${kind}`,
+          );
+        }
+      }
+    }
+  }
+}
+
+function checkTheme(check: ThemeCheck) {
+  if (!checkSemanticKeys(check)) return;
+
+  const { name, theme, errors } = check;
+  if (parseColor(theme.canvas ?? "").alpha !== 1) errors.push(`${name}: canvas must be opaque`);
+  const canvas = solid(theme, "canvas", [1, 1, 1]);
+  for (const ground of GROUNDS) {
+    checkContrastPairs(check, ground, solid(theme, ground, canvas), GROUND_CONTRAST);
+  }
+
+  const surface = solid(theme, "surface", canvas);
+  checkSurfaceContrast(check, surface);
+  checkChartDistance(check, surface);
+}
+
 function runChecks(packs: Packs, committedCss?: string): string[] {
   const errors: string[] = [];
   const all = themes(packs);
   for (const name of ["light", "dark"] as const) {
-    const theme = all[name];
-    const missing = REQUIRED_KEYS.filter((key) => !(key in theme));
-    const extra = Object.keys(theme).filter(
-      (key) => !(REQUIRED_KEYS as readonly string[]).includes(key),
-    );
-    for (const key of missing) errors.push(`${name}: semantic key missing: ${key}`);
-    for (const key of extra) errors.push(`${name}: unknown semantic key: ${key}`);
-    if (missing.length > 0) continue;
-
-    if (parseColor(theme.canvas ?? "").alpha !== 1) errors.push(`${name}: canvas must be opaque`);
-    const canvas = solid(theme, "canvas", [1, 1, 1]);
-    const ground = (key: string) => solid(theme, key, canvas);
-    const need = (label: string, fg: Rgb, bg: Rgb, floor: number) => {
-      const ratio = contrast(fg, bg);
-      if (ratio < floor) errors.push(`${name}: ${label} ${ratio.toFixed(2)}:1 is below ${floor}:1`);
-    };
-    for (const g of GROUNDS) {
-      const bg = ground(g);
-      need(`fg on ${g}`, solid(theme, "fg", bg), bg, 7);
-      need(`fg-secondary on ${g}`, solid(theme, "fg-secondary", bg), bg, 7);
-      need(`fg-muted on ${g}`, solid(theme, "fg-muted", bg), bg, 4.5);
-      need(`fg-link on ${g}`, solid(theme, "fg-link", bg), bg, 4.5);
-      need(`accent-text on ${g}`, solid(theme, "accent-text", bg), bg, 4.5);
-      need(`ring on ${g}`, solid(theme, "ring", bg), bg, 3);
-      need(`line-control on ${g}`, solid(theme, "line-control", bg), bg, 3);
-      need(`viz-axis on ${g}`, solid(theme, "viz-axis", bg), bg, 4.5);
-      need(`viz-withheld on ${g}`, solid(theme, "viz-withheld", bg), bg, 3);
-      for (const n of [1, 2, 3, 4, 5])
-        need(`viz-${n} on ${g}`, solid(theme, `viz-${n}`, bg), bg, 3);
-      for (const s of STATUSES) {
-        need(`${s} on ${g}`, solid(theme, s, bg), bg, 4.5);
-        need(`${s}-line on ${g}`, solid(theme, `${s}-line`, bg), bg, 3);
-      }
-    }
-    const surface = ground("surface");
-    for (const s of STATUSES) {
-      const soft = solid(theme, `${s}-soft`, surface);
-      need(`${s}-fg on ${s}-soft`, solid(theme, `${s}-fg`, soft), soft, 4.5);
-    }
-    // Tinted fills. `highlight` is a marker behind emphasised words only: no muted text on it.
-    const fills = [
-      "surface-hover",
-      "surface-selected",
-      "accent-soft",
-      ...STATUSES.map((s) => `${s}-soft`),
-    ];
-    for (const key of [...fills, "highlight"]) {
-      const bg = solid(theme, key, surface);
-      need(`fg on ${key}`, solid(theme, "fg", bg), bg, 7);
-      need(`fg-secondary on ${key}`, solid(theme, "fg-secondary", bg), bg, 4.5);
-    }
-    for (const key of fills) {
-      const bg = solid(theme, key, surface);
-      for (const text of ["fg-muted", "fg-link", "accent-text"])
-        need(`${text} on ${key}`, solid(theme, text, bg), bg, 4.5);
-      need(`ring on ${key}`, solid(theme, "ring", bg), bg, 3);
-    }
-    const accent = solid(theme, "accent", surface);
-    need("fg-on-accent on accent", solid(theme, "fg-on-accent", accent), accent, 7);
-    for (const key of ["critical", "critical-fg"])
-      need(`surface on ${key}`, surface, solid(theme, key, surface), 4.5);
-    need("accent-fg on accent", solid(theme, "accent-fg", accent), accent, 7);
-
-    const marks = [1, 2, 3, 4, 5].map((n) => solid(theme, `viz-${n}`, surface));
-    for (const kind of CVD) {
-      const seen = marks.map((mark) => simulate(mark, kind));
-      for (let a = 0; a < seen.length; a += 1)
-        for (let b = a + 1; b < seen.length; b += 1) {
-          const gap = distance(seen[a] as Rgb, seen[b] as Rgb);
-          if (gap < CVD_MIN_DISTANCE)
-            errors.push(
-              `${name}: viz-${a + 1} and viz-${b + 1} differ by ${gap.toFixed(3)} under ${kind}`,
-            );
-        }
-    }
+    checkTheme({ name, theme: all[name], errors });
   }
   const css = committedCss ?? readFileSync(THEME_PATH, "utf8");
   if (css !== buildThemeCss(packs)) errors.push("theme.css is stale: run `npm run tokens:build`");
